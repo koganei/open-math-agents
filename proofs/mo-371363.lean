@@ -3,15 +3,10 @@ import Mathlib
 
 namespace OMA.P_mo_371363
 
-private lemma main_proof :
-    ∀ d : ℕ, 1 ≤ d →
-      ∃ c : ℝ, 0 < c ∧
-        ∀ (X : Set (EuclideanSpace ℝ (Fin d))), Bornology.IsBounded X →
-          ∀ n : ℕ, 1 ≤ n →
-            ∃ (r : ℝ) (centers : Fin n → EuclideanSpace ℝ (Fin d)),
-              0 ≤ r ∧
-              r ≤ c * Metric.diam X / (n : ℝ) ^ ((1 : ℝ) / (d : ℝ)) ∧
-              X ⊆ ⋃ i : Fin n, Metric.closedBall (centers i) r := by
+end OMA.P_mo_371363
+
+open OMA.P_mo_371363 in
+theorem OMA.solution : type_of% @OMA.S_mo_371363.main := by
   intro d hd
   have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
   refine ⟨2 * Real.sqrt (d : ℝ), by positivity, ?_⟩
@@ -153,8 +148,3 @@ private lemma main_proof :
           _ = r := by
             dsimp [r]
             ring
-
-end OMA.P_mo_371363
-
-theorem OMA.solution : type_of% @OMA.S_mo_371363.main :=
-  OMA.P_mo_371363.main_proof
