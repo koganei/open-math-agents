@@ -125,33 +125,6 @@ private lemma chain_min (v u b : ℕ) (hb : b ∈ chain (v+1) u) : 2^v*u ≤ b :
     · exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by decide : 2≤3) _)
     · simpa only [pow_succ,Nat.mul_assoc] using ih _ _ hb
 
-private lemma later_min (i k t : ℕ) (hi : 3^(2*k+1) ≤ 4*i+3) (ht : t ∈ row i) :
-    4^k ≤ t := by
-  obtain ⟨v,u,hu,he⟩ := Nat.exists_eq_pow_mul_and_not_dvd (by omega : 4*i+3≠0) 3 (by decide)
-  change t ∈ run (4*i+3) at ht
-  rw [he,run_chain _ _ hu] at ht
-  rw [he] at hi
-  have h4 : 4^k=2^(2*k) := by rw [pow_mul]; norm_num
-  rw [h4]
-  cases v with
-  | zero =>
-    simp [chain] at ht
-    subst t
-    simpa only [pow_zero,one_mul] using
-      (le_trans (le_trans (Nat.pow_le_pow_left (by decide : 2≤3) (2*k))
-        (Nat.pow_le_pow_right (by decide : 0<3) (by omega : 2*k≤2*k+1))) hi)
-  | succ v =>
-    refine le_trans ?_ (chain_min v u _ ht)
-    have hu0 : 1 ≤ u := Nat.pos_of_ne_zero (by rintro rfl; exact hu (dvd_zero _))
-    by_cases hv : 2*k ≤ v
-    · exact le_trans (Nat.pow_le_pow_right (by decide : 0<2) hv) (by simpa using Nat.mul_le_mul_left (2^v) hu0)
-    · obtain ⟨r,hr⟩ := Nat.exists_eq_add_of_le (by omega : v ≤ 2*k)
-      have ha : 3^(v+1)*3^r ≤ 3^(v+1)*u := by
-        simpa only [←pow_add,show v+1+r=2*k+1 by omega] using hi
-      have hb := Nat.le_of_mul_le_mul_left ha (by positivity)
-      rw [hr,pow_add]
-      exact Nat.mul_le_mul_left _ ((Nat.pow_le_pow_left (by decide : 2≤3) r).trans hb)
-
 private abbrev L (i : ℕ) := (row i).length
 private abbrev S (i : ℕ) := (rows i).length
 
@@ -268,7 +241,6 @@ private lemma special (k : ℕ) : a (pos k) = 4^k := by
     show pos k-1-(rows r).length=4*k+1 by change pos k-1-S r=4*k+1; omega]
   exact congrArg (fun o : Option ℕ => o.getD 0) hend
 
-
 end Fischer
 
 namespace OMA.P338186
@@ -383,7 +355,6 @@ theorem main' : ∀ a : ℕ → ℕ, (PowerSeries.mk fun n => (a n : ℚ)) *
   intro a h k
   rw [gf_eq a h k, A_eq]
   exact Fischer.special k
-
 
 end OMA.P338186
 
