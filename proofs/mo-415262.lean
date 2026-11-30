@@ -5,11 +5,10 @@ open OMA.S_mo_415262
 
 namespace M2A
 
-theorem sol : ∀ (𝔸 : Type) [NormedRing 𝔸] [NormedAlgebra ℂ 𝔸] [CompleteSpace 𝔸] (A B : 𝔸)
-    (a : ℕ → ℂ), A * B + B * A = 0 → Summable (fun k => ‖a k‖ * ‖A + B‖ ^ k) →
-      ∑' k, a k • (A + B) ^ k =
-        ∑' k, a (2 * k) • (A ^ 2 + B ^ 2) ^ k +
-          (A + B) * ∑' k, a (2 * k + 1) • (A ^ 2 + B ^ 2) ^ k := by
+end M2A
+
+open M2A in
+theorem OMA.solution : type_of% @OMA.S_mo_415262.main := by
   intro 𝔸 _ _ _ A B a hAB hs
   set x := A + B with hx
   have hsq : x ^ 2 = A ^ 2 + B ^ 2 := by
@@ -58,7 +57,3 @@ theorem sol : ∀ (𝔸 : Type) [NormedRing 𝔸] [NormedAlgebra ℂ 𝔸] [Comp
   have hsplit := HasSum.even_add_odd (f := fun k => a k • x ^ k) hFe.hasSum hFo.hasSum
   rw [e1, e2] at hsplit
   rw [hsplit.tsum_eq, hG.tsum_mul_left]
-
-end M2A
-
-theorem OMA.solution : type_of% @OMA.S_mo_415262.main := M2A.sol
