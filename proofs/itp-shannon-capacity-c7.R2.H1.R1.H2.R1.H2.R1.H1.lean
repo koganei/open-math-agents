@@ -907,57 +907,13 @@ abbrev origin : Mode := (0,false)
 def feature (t : Mode) (a : Fin 7) := phi 3 t a
 def theta := lovaszThetaOddCycle 7
 theorem theta_pos : 0<theta := ShannonOddCycle.theta_pos (k:=3) (by decide)
-theorem origin_feature (a : Fin 7) : feature origin a=1 := phi_one (k:=3) (by decide) a
-theorem feature_abs (t : Mode) (a : Fin 7) : |feature t a| ≤ 1 := by
-  have h : weight 3 t.1 ≤ 1 := by
-    have hc := ccos_pos (k:=3) (by decide)
-    have c1 := Real.cos_le_one (2*Real.pi*(t.1.val:ℝ)/(len 3:ℝ))
-    unfold weight ShannonOddCycle.theta lovaszThetaOddCycle
-    change (7*ccos 3/(1+ccos 3))/7*(1+Real.cos (2*Real.pi*(t.1.val:ℝ)/(len 3:ℝ))/ccos 3) ≤ 1
-    field_simp
-    nlinarith
-  have sq := Real.sq_sqrt (weight_nonneg (k:=3) (by decide) t.1)
-  have bound : Real.sqrt (weight 3 t.1) ≤ 1 := by nlinarith [Real.sqrt_nonneg (weight 3 t.1)]
-  unfold feature phi
-  rw [abs_mul,abs_of_nonneg (Real.sqrt_nonneg _)]
-  apply mul_le_one₀ bound (abs_nonneg _)
-  split
-  · exact abs_le.mpr ⟨Real.neg_one_le_sin _, Real.sin_le_one _⟩
-  · exact abs_le.mpr ⟨Real.neg_one_le_cos _, Real.cos_le_one _⟩
-
 
 def firstScale : ℝ := Real.sqrt (weight 3 1)
-theorem firstScale_pos : 0 < firstScale := by
-  apply Real.sqrt_pos.mpr
-  unfold weight
-  have hc := ccos_pos (k:=3) (by decide)
-  have ht := ShannonOddCycle.theta_pos (k:=3) (by decide)
-  have arg : 0 < Real.cos (2*Real.pi*(1:Fin (len 3)).val/(len 3:ℝ)) := by
-    apply Real.cos_pos_of_mem_Ioo
-    norm_num [len]
-    constructor <;> linarith [Real.pi_pos]
-  positivity
-theorem first_cos (a : Fin 7) :
-    feature (1,false) a = firstScale * Real.cos (2*Real.pi*a.val/7) := by
-  simp [feature, firstScale, phi,len]
-theorem first_sin (a : Fin 7) :
-    feature (1,true) a = firstScale * Real.sin (2*Real.pi*a.val/7) := by
-  simp [feature, firstScale, phi,len]
 
 def row {n : ℕ} (x : Word n) (s : Fin n→Mode) := ∏ i,feature (s i) (x i)
 
-theorem dot_row {n : ℕ} {C : Finset (Word n)}
-    (ind : (strongPow (cycleGraph 7) n).IsIndepSet (C:Set _))
-    {x y : Word n} (hx : x∈C) (hy : y∈C) :
-    ∑ s : Fin n→Mode,row x s*row y s = if x=y then theta^n else 0 := by
-  change (∑ s : Fin n→Mode, (∏ i,phi 3 (s i) (x i))*(∏ i,phi 3 (s i) (y i)))=_
-  rw [←prod_factor (k:=3) (by decide)]
-  split
-  next h => subst y; exact prod_diag (k:=3) x
-  next h => exact prod_off (k:=3) (by decide) ind hx hy h
 end
 end SevenCycleFourier
-
 
 namespace SevenCycleDual
 open Finset ComplexConjugate
@@ -1062,8 +1018,6 @@ theorem kernel_far (x : Letter) (a : x≠0) (b : x≠1) (d : x≠ -1) : kernel x
 end
 end SevenCycleDual
 
-
-
 namespace SevenCycleDual
 open Finset ComplexConjugate SimpleGraph OMA.S_itp_shannon_capacity_c7
 open scoped BigOperators
@@ -1147,8 +1101,6 @@ theorem energy {n : ℕ} (C : Finset (Block n))
 end
 end SevenCycleDual
 
-
-
 namespace SevenCycleParity
 open Finset SevenCycleDual ComplexConjugate
 open scoped BigOperators
@@ -1163,7 +1115,6 @@ theorem tone_difference {m : ℕ} (s x y : Block m) :
 
 end
 end SevenCycleParity
-
 
 open Polynomial OMA.S_itp_shannon_capacity_c7
 
@@ -1211,14 +1162,8 @@ theorem cubic_irr_int : Irreducible (cubic ℤ) := by
   have nz : ∀ t : ZMod 3, t^3+7*t^2-49*t+49 ≠ 0 := by decide
   exact nz r (by simpa [Polynomial.IsRoot,cubic] using h)
 
-theorem cubic_irr_rat : Irreducible (cubic ℚ) := by
-  simpa [cubic_map] using
-    ((cubic_monic ℤ).irreducible_iff_irreducible_map_fraction_map (K:=ℚ)).mp cubic_irr_int
-
 end
 end SevenCycleQuantitative
-
-
 
 namespace SevenCycleDual
 open Finset SimpleGraph Polynomial OMA.S_itp_shannon_capacity_c7
@@ -1289,37 +1234,8 @@ theorem two_modes {n : ℕ} (C : Finset (Block n))
   simp [term,hs,mz,zeroBias,other] at le
   linarith
 
-/-- A length-13 code in one nontrivial ternary affine hyperplane has fewer
-than 7^8 words. Its words need not be closed under addition. -/
-theorem hyperplane_bound (C : Finset (Block 13))
-    (ind : (strongPow (cycleGraph 7) 13).IsIndepSet (↑C : Set (Block 13)))
-    (s : Block 13) (hs : s≠0) (ternary : ∀ i,s i=0 ∨ s i=1 ∨ s i= -1)
-    (b : Letter) (h : ∀ x∈C,dot s x=b) : C.card < 7^8 := by
-  have coord (i : Fin 13) : 79/100 ≤ w (s i) := by
-    rcases ternary i with e|e|e <;> rw [e]
-    · rw [w_zero]; norm_num
-    · exact first_lower
-    · rw [w_neg]; exact first_lower
-  have lower : (79/100:ℝ)^13 ≤ mass s := by
-    calc _ = ∏ _i : Fin 13,(79/100:ℝ) := by rw [prod_const,card_univ,Fintype.card_fin]
-         _ ≤ _ := prod_le_prod (fun i _=>by norm_num) (fun i _=>coord i)
-  have up := pow_lt_pow_left₀ theta_interval.2 SevenCycleFourier.theta_pos.le (by decide : (13:ℕ)≠0)
-  have two := two_modes C ind s hs b h
-  by_contra! hc
-  have size : (7:ℝ)^8 ≤ (C.card:ℝ) := by exact_mod_cast hc
-  have cpos : 0 < (C.card:ℝ) := by linarith
-  have rate : (1+mass s)*(C.card:ℝ) ≤ theta^13 := by
-    apply le_of_mul_le_mul_right _ cpos
-    nlinarith only [two]
-  have num : (83/25:ℝ)^13 < (1+(79/100:ℝ)^13)*7^8 := by norm_num
-  have factor := mul_le_mul (show 1+(79/100:ℝ)^13 ≤ 1+mass s by linarith) size
-    (by positivity) (by linarith [mass_nonneg s])
-  linarith
-
 end
 end SevenCycleDual
-
-
 
 namespace SevenCycleRobust
 open Finset SimpleGraph OMA.S_itp_shannon_capacity_c7
@@ -1334,10 +1250,8 @@ def separating {d : ℕ} (G : SimpleGraph V) (x y : Fin d→V) : Finset (Fin d) 
 def robust {d : ℕ} (G : SimpleGraph V) (r : ℕ) (C : Finset (Fin d→V)) : Prop :=
   ∀ x∈C,∀ y∈C,x ≠ y → r < (separating G x y).card
 
-
 end
 end SevenCycleRobust
-
 
 namespace SevenCycleRobust
 open Finset SevenCycleDual SevenCycleFourier SevenCycleParity SimpleGraph ComplexConjugate OMA.S_itp_shannon_capacity_c7
@@ -1400,8 +1314,6 @@ theorem spectral_marginal {n r : ℕ} (C : Finset (Block n)) (safe : robust (cyc
 end
 end SevenCycleRobust
 
-
-
 namespace SevenCycleRobust
 open Finset SevenCycleDual SevenCycleFourier SimpleGraph OMA.S_itp_shannon_capacity_c7
 open scoped BigOperators
@@ -1455,8 +1367,6 @@ theorem erasure_orthogonal {n r : ℕ} (C : Finset (Block n)) (safe : robust (cy
 
 end
 end SevenCycleRobust
-
-
 
 namespace SevenCycleRobust
 open Finset SevenCycleDual SevenCycleFourier SimpleGraph OMA.S_itp_shannon_capacity_c7
@@ -1523,8 +1433,6 @@ theorem weighted_erasure_bound {n t : ℕ} (C : Finset (Block n)) (safe : robust
 end
 end SevenCycleRobust
 
-
-
 namespace SevenCycleRobust
 open Finset Polynomial SevenCycleDual SevenCycleFourier SimpleGraph OMA.S_itp_shannon_capacity_c7
 noncomputable section
@@ -1544,22 +1452,8 @@ theorem theta_decimal_window : 331766/100000 < theta ∧ theta < 331767/100000 :
     have k:=coeff (331767/100000) (by norm_num)
     nlinarith only [mul_nonneg (sub_nonneg.mpr bad) k,cubic]
 
-theorem seven_with_two_erasures {C : Finset (Block 7)} (safe : robust (cycleGraph 7) 2 C) : C.card≤256 := by
-  have bound := weighted_erasure_bound (t:=1) C safe
-  have sum : (∑ j∈range (1+1),(Nat.choose 7 j:ℝ)*(theta-1)^j)=1+7*(theta-1) := by
-    simp [sum_range_succ]
-  rw [sum] at bound
-  by_contra! more
-  have many : (257:ℝ)≤C.card := by exact_mod_cast more
-  have denom : 0≤1+7*(theta-1) := by linarith [theta_interval.1]
-  have cap := pow_le_pow_left₀ theta_pos.le theta_decimal_window.2.le 7
-  have bad : (331767/100000:ℝ)^7<257*(1+7*(331766/100000-1)) := by norm_num
-  nlinarith only [bound,cap,bad,theta_decimal_window.1,mul_nonneg (sub_nonneg.mpr many) denom]
-
 end
 end SevenCycleRobust
-
-
 
 namespace SevenCycleRobust
 open Finset SevenCycleFourier SevenCycleDual SimpleGraph OMA.S_itp_shannon_capacity_c7
@@ -1633,23 +1527,6 @@ theorem half_percent_all {n : ℕ} (large : 2000≤n) (C : Finset (Block n))
   have out := block_rate (Nat.div_pos large (by decide)) (show 2000*(n/2000)≤n by omega) C good
   have split := Nat.mod_add_div n 2000
   rwa [show n-2000*(n/2000)=n%2000 by omega] at out
-
-theorem half_percent_asymptotic {a : ℝ} (above : 3257/1000<a) :
-    ∃ N : ℕ,∀ n : ℕ,N≤n → ∀ C : Finset (Block n),robust (cycleGraph 7) (n/200) C → (C.card:ℝ)<a^n := by
-  let b : ℝ := 3257/1000
-  have bp : 0<b := by norm_num [b]
-  have ratio : 1<a/b := (lt_div_iff₀ bp).mpr (by simpa [b] using above)
-  obtain ⟨K,hK⟩ := pow_unbounded_of_one_lt (theta^2000) ratio
-  refine ⟨max 2000 K,?_⟩
-  intro n hn C safe
-  have lo := (le_max_left 2000 K).trans hn
-  have exp := (le_max_right 2000 K).trans hn
-  have tpow : theta^(n%2000)≤theta^2000 := pow_le_pow_right₀ (by linarith [theta_interval.1]) (Nat.mod_lt n (by decide)).le
-  have bpow : b^(2000*(n/2000))≤b^n := pow_le_pow_right₀ (by norm_num [b]) (Nat.mul_div_le n 2000)
-  calc (C.card:ℝ)<theta^(n%2000)*b^(2000*(n/2000)) := half_percent_all lo C safe
-       _ ≤ theta^2000*b^n := mul_le_mul tpow bpow (pow_nonneg bp.le _) (pow_nonneg theta_pos.le _)
-       _ < (a/b)^n*b^n := mul_lt_mul_of_pos_right (hK.trans_le (pow_le_pow_right₀ ratio.le exp)) (pow_pos bp _)
-       _ = a^n := by rw [←mul_pow,div_mul_cancel₀ a bp.ne']
 
 end
 end SevenCycleRobust
