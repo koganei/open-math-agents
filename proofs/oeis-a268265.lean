@@ -14,68 +14,6 @@ def pc (j : ℕ) : ℕ :=
 
 variable {P}
 
-/-- The arrays with image S correspond to the surjective patterns onto Fin S.card. -/
-theorem fiber_card (hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin k → Fin m),
-      P (fun i => e₁ (g i)) ↔ P (fun i => e₂ (g i)))
-    {n : ℕ} (S : Finset (Fin (n + 1))) :
-    ((Finset.univ.filter (fun x : Fin k → Fin (n + 1) => P (fun i => (x i : ℕ)))).filter
-      (fun x => Finset.univ.image x = S)).card = pc P S.card := by
-  symm
-  unfold pc
-  apply Finset.card_bij (fun g _ => fun i => S.orderEmbOfFin rfl (g i))
-  · intro g hg
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hg ⊢
-    obtain ⟨hs, hp⟩ := hg
-    refine ⟨?_, ?_⟩
-    · have h := hP S.card ((S.orderEmbOfFin rfl).trans (Fin.valOrderEmb (n + 1)))
-        (Fin.valOrderEmb S.card) g
-      simp only [RelEmbedding.trans_apply, Fin.valOrderEmb_apply] at h
-      exact h.2 hp
-    · ext y
-      simp only [Finset.mem_image, Finset.mem_univ, true_and]
-      constructor
-      · rintro ⟨i, rfl⟩
-        exact Finset.orderEmbOfFin_mem S rfl (g i)
-      · intro hy
-        have hy' : y ∈ Set.range (S.orderEmbOfFin rfl) := by
-          rw [Finset.range_orderEmbOfFin]
-          exact hy
-        obtain ⟨j, hj⟩ := hy'
-        obtain ⟨i, hi⟩ := hs j
-        exact ⟨i, by rw [hi, hj]⟩
-  · intro g₁ _ g₂ _ h
-    funext i
-    exact (S.orderEmbOfFin rfl).injective (congrFun h i)
-  · intro x hx
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx
-    obtain ⟨hp, himg⟩ := hx
-    have hmem : ∀ i, x i ∈ S := fun i => by
-      rw [← himg]
-      exact Finset.mem_image_of_mem x (Finset.mem_univ i)
-    have hx_eq : ∀ i, S.orderEmbOfFin rfl ((S.orderIsoOfFin rfl).symm ⟨x i, hmem i⟩) = x i := by
-      intro i
-      rw [← Finset.coe_orderIsoOfFin_apply, OrderIso.apply_symm_apply]
-    refine ⟨fun i => (S.orderIsoOfFin rfl).symm ⟨x i, hmem i⟩, ?_, ?_⟩
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      refine ⟨?_, ?_⟩
-      · intro j
-        have hj : S.orderEmbOfFin rfl j ∈ Finset.univ.image x := by
-          rw [himg]
-          exact Finset.orderEmbOfFin_mem S rfl j
-        simp only [Finset.mem_image, Finset.mem_univ, true_and] at hj
-        obtain ⟨i, hi⟩ := hj
-        refine ⟨i, ?_⟩
-        apply (S.orderEmbOfFin rfl).injective
-        show S.orderEmbOfFin rfl ((S.orderIsoOfFin rfl).symm ⟨x i, hmem i⟩) = S.orderEmbOfFin rfl j
-        rw [hx_eq]
-        exact hi
-      · have h := hP S.card ((S.orderEmbOfFin rfl).trans (Fin.valOrderEmb (n + 1)))
-          (Fin.valOrderEmb S.card) (fun i => (S.orderIsoOfFin rfl).symm ⟨x i, hmem i⟩)
-        simp only [RelEmbedding.trans_apply, Fin.valOrderEmb_apply, hx_eq] at h
-        exact h.1 hp
-    · funext i
-      exact hx_eq i
-
 end Patterns
 
 section Head
@@ -105,12 +43,6 @@ theorem card_by_head {j : ℕ} (Q : (Fin (k + 1) → Fin j) → Prop) [Decidable
       exact hq
     · show Fin.cons v (Fin.tail g) = g
       rw [← h0, Fin.cons_self_tail]
-
-/-- The number of surjective patterns g : Fin (k + 1) → Fin j with the property and g 0 = v. -/
-def pcs (j : ℕ) (v : Fin j) : ℕ :=
-  (Finset.univ.filter (fun h : Fin k → Fin j =>
-    Function.Surjective (Fin.cons v h : Fin (k + 1) → Fin j) ∧
-      P (fun i => ((Fin.cons v h : Fin (k + 1) → Fin j) i : ℕ)))).card
 
 end Head
 
