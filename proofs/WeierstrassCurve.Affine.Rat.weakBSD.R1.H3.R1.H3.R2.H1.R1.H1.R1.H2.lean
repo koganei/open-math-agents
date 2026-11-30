@@ -88,21 +88,6 @@ open IsDedekindDomain
 variable {R : Type*} [CommRing R] [IsDedekindDomain R]
   {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
 
-/-- A nonzero element of the fraction field of a Dedekind domain has trivial valuation at all
-but finitely many primes. -/
-lemma IsDedekindDomain.HeightOneSpectrum.finite_setOf_valuation_ne_one {x : K} (hx : x ≠ 0) :
-    {v : HeightOneSpectrum R | v.valuation K x ≠ 1}.Finite := by
-  refine ((Support.finite R x).union (Support.finite R x⁻¹)).subset fun v hv ↦ ?_
-  rcases lt_or_gt_of_ne hv with h | h
-  · refine .inr ?_
-    rw [Support, Set.mem_ofPred_eq, map_inv₀,
-      one_lt_inv₀ (zero_lt_iff.mpr ((Valuation.ne_zero_iff _).mpr hx))]
-    exact h
-  · exact .inl h
-
-lemma Set.unit_mono {S T : Set (HeightOneSpectrum R)} (hST : S ⊆ T) : S.unit K ≤ T.unit K :=
-  fun _ hx v hv ↦ hx v fun hvS ↦ hv (hST hvS)
-
 /-- Ideal-level divisibility characterization of `Associates.count`: the multiplicity of `v` in
 `J` is at least `k` iff `v ^ k` divides `J`. -/
 lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff_le {A : Type*} [CommRing A]
@@ -110,21 +95,6 @@ lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff_le {A : Type*} [CommRing A
     k ≤ (Associates.mk v.asIdeal).count (Associates.mk J).factors ↔ J ≤ v.asIdeal ^ k := by
   rw [← Associates.prime_pow_dvd_iff_le (Associates.mk_ne_zero.mpr hJ) v.associates_irreducible,
     ← Associates.mk_pow, Associates.mk_le_mk_iff_dvd, Ideal.dvd_iff_le]
-
-/-- Divisibility characterization of `Associates.count` for a height one prime: the `v`-adic
-valuation of `x` is at least `k` iff `x ∈ v ^ k`. -/
-lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff {A : Type*} [CommRing A]
-    [IsDedekindDomain A] (v : HeightOneSpectrum A) {x : A} (hx : x ≠ 0) (k : ℕ) :
-    k ≤ Associates.count (Associates.mk v.asIdeal) (Associates.mk (Ideal.span {x})).factors ↔
-      x ∈ v.asIdeal ^ k := by
-  rw [v.le_count_iff_le (fun h ↦ hx (Ideal.span_singleton_eq_bot.mp h)) k,
-    Ideal.span_singleton_le_iff_mem]
-
-/-- The `Multiplicative ℤ`-valued valuation of a unit is determined by the `ℤᵐ⁰`-valued one. -/
-lemma IsDedekindDomain.HeightOneSpectrum.valuationOfNeZero_eq_iff (v : HeightOneSpectrum R)
-    (u : Kˣ) (m : Multiplicative ℤ) :
-    v.valuationOfNeZero u = m ↔ v.valuation K (u : K) = (m : WithZero (Multiplicative ℤ)) := by
-  rw [← WithZero.coe_inj, valuationOfNeZero_eq]
 
 /-- The image of the class of a unit `u` under the `v`-adic valuation mod `n` is the class in
 `ZMod n` of the `v`-adic order of `u`. This is the computation rule that
@@ -443,7 +413,6 @@ end FractionalIdeal
 
 end
 /- ===== end EllipticCurves/Mathlib/FractionalIdeal.lean ===== -/
-
 
 open IsDedekindDomain NumberField FractionalIdeal
 
