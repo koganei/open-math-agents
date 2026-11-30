@@ -66,27 +66,6 @@ lemma not_sq_dvd_den (k p : ℕ) (hp : p.Prime) : ¬ p * p ∣ (bernoulli (2 * k
   not_sq_dvd_prod_primes (vsPrimes k) (fun _ hr => (Finset.mem_filter.mp hr).2.1) p hp
     (h.trans (den_dvd_prod k))
 
-/-- Main step: `m = 2k+1` with `p * p ∣ m` makes `N/m + D/m^2` non-integral. -/
-theorem den_ne_one (k p : ℕ) (hp : p.Prime) (hpm : p * p ∣ 2 * k + 1) :
-    (((bernoulli (2 * k)).num : ℚ) / ((2 * k + 1 : ℕ) : ℚ) +
-      ((bernoulli (2 * k)).den : ℚ) / ((2 * k + 1 : ℕ) : ℚ) ^ 2).den ≠ 1 := by
-  set y : ℚ := ((bernoulli (2 * k)).num : ℚ) / ((2 * k + 1 : ℕ) : ℚ) +
-      ((bernoulli (2 * k)).den : ℚ) / ((2 * k + 1 : ℕ) : ℚ) ^ 2 with hy
-  intro hden
-  have hc : ((y.num : ℤ) : ℚ) = y := Rat.coe_int_num_of_den_eq_one hden
-  set m : ℕ := 2 * k + 1 with hm
-  have hm0 : (m : ℚ) ≠ 0 := by positivity
-  set N : ℤ := (bernoulli (2 * k)).num
-  set D : ℕ := (bernoulli (2 * k)).den
-  have heq : (N : ℚ) * m + D = (y.num : ℚ) * m ^ 2 := by
-    rw [hc, hy]; field_simp
-  have heqZ : N * m + D = y.num * m ^ 2 := by exact_mod_cast heq
-  have hmD : (m : ℤ) ∣ (D : ℤ) := by
-    have : (D : ℤ) = m * (y.num * m - N) := by linear_combination heqZ
-    exact ⟨_, this⟩
-  have hmD' : m ∣ D := by exact_mod_cast hmD
-  exact not_sq_dvd_den k p hp (hpm.trans hmD')
-
 end BernNSF
 
 theorem OMA.solution : OMA.R_oeis_a235140_R1.H1 := by
