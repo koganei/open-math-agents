@@ -64,7 +64,6 @@ theorem pair_eligible {p q : ℕ} (hp : p.Prime) (hq : q.Prime) (ap : ¬Atom p) 
 
 end OMA.S_oeis_a123929
 
-
 namespace OMA.S_oeis_a123929
 open Finset Filter
 
@@ -77,27 +76,6 @@ theorem scan_card (n : ℕ) :
     have sn : n∉(scan n).skips := fun h => ((scan_bounds n).2 n h).2.false
     by_cases e : allowed (scan n) n <;> by_cases t : (scan n).takeNext=true <;>
       simp [scan,advance,e,t,card_insert_of_notMem,an,sn] at ih ⊢ <;> omega
-
-theorem infinite_atoms : {n : ℕ | Atom n}.Infinite := by
-  intro h
-  let t := h.toFinset
-  have bound (n:ℕ) : n.primeCounting' ≤ 2*t.card+1 := by
-    rw [←Nat.primesBelow_card_eq_primeCounting']
-    have inc : n.primesBelow⊆(scan n).atoms∪(scan n).skips := by
-      intro p ph
-      obtain ⟨lt,pp⟩ := Nat.mem_primesBelow.mp ph
-      exact (eligible_mem lt).mpr (prime_eligible pp)
-    have a : (scan n).atoms⊆t := fun j hj => h.mem_toFinset.mpr ((old_atom ((scan_bounds n).1 j hj).2).mp hj)
-    have cc := card_le_card inc
-    have uu := card_union_le (scan n).atoms (scan n).skips
-    have aa := card_le_card a
-    have ee := scan_card n
-    split at ee <;> omega
-  obtain ⟨n,hn⟩ := (Nat.tendsto_primeCounting'.eventually_ge_atTop (2*t.card+2)).exists
-  have := bound n
-  omega
-
-theorem sample : (scan 32).atoms = {3,5,8,13,17,22,28,31} := by decide +kernel
 
 end OMA.S_oeis_a123929
 
@@ -349,7 +327,6 @@ end OMA.S_oeis_a123929
 namespace OMA.S_oeis_a123929
 open Real Filter
 
-
 theorem exclude_rate {c : ℝ} (hc : 1<c) (ob : ∀d:ℝ, 1<d → ∀M:ℕ, ∃n≥M,
     (atom n:ℝ)<d*(n:ℝ)*log n) :
     ¬ Tendsto normalized atTop (nhds c) := by
@@ -411,19 +388,6 @@ theorem skipped_thin_of_lower {d : ℝ} (dp : 0<d)
   have g := mul_le_mul_of_nonneg_right bs sp
   change 4*C+4*k*log 3+3 ≤ t at hbig
   nlinarith only [f,g,ul,hbig,congrArg (fun x:ℝ => x*t) be]
-
-theorem skipped_ratio_tends_zero {c : ℝ} (hc : 0<c)
-    (h : Tendsto normalized atTop (nhds c)) :
-    Tendsto (fun n : ℕ => mass (skipPrimes n) / log (log (n:ℝ))) atTop (nhds 0) := by
-  let d := c/2
-  have dp : 0<d := by dsimp [d];linarith
-  have z := h.eventually_const_lt (show d<c by dsimp [d];linarith)
-  have low : ∀ᶠ n:ℕ in atTop,d*(n:ℝ)*log n ≤ atom n := by
-    filter_upwards [z,eventually_ge_atTop 2] with n hn h2
-    have m : (1:ℝ)<n := by exact_mod_cast (by omega : 1<n)
-    have e := (lt_div_iff₀ (mul_pos (lt_trans zero_lt_one m) (log_pos m))).mp hn
-    linarith
-  exact skipped_thin_of_lower dp low
 
 end OMA.S_oeis_a123929
 
@@ -639,15 +603,9 @@ theorem arbitrarily_below (c : ℝ) (hc : 1<c) (M : ℕ) :
   obtain ⟨D,hD⟩ := euler_estimate
   exact obstruction_of_euler D hD c hc M
 
-theorem lower_limit : liminf normalized atTop ≤ 1 :=
-  lower_limit_of_obstruction arbitrarily_below
-
 theorem no_limit_above_one {c : ℝ} (hc : 1<c) :
     ¬ Tendsto normalized atTop (nhds c) := exclude_rate hc arbitrarily_below
 
-theorem skipped_reciprocal_diverges : Tendsto (fun n : ℕ => mass (skipPrimes n)) atTop atTop := by
-  obtain ⟨D,hD⟩ := euler_estimate
-  exact skipped_diverges_of_euler D hD
 end OMA.S_oeis_a123929
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a123929.main) := by
