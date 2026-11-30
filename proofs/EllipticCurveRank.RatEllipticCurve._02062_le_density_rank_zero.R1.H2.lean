@@ -39,15 +39,11 @@ namespace WeierstrassCurve.Affine
 section MLFormula
 variable {R : Type*} {F : Type*} [CommRing R] [Field F] {W' : Affine R} {W : Affine F} [DecidableEq F]
 
-
 lemma addX_of_X_ne {x₁ y₁ x₂ y₂ : F} (hn : x₁ ≠ x₂) :
      W.addX x₁ x₂ (W.slope x₁ x₂ y₁ y₂) =
        ((y₁ - y₂) ^ 2 + W.a₁ * (y₁ - y₂) * (x₁ - x₂) - (W.a₂ + x₁ + x₂) * (x₁ - x₂) ^2) /
          (x₁ - x₂) ^ 2 := by
   grind only [addX, slope]
-
-
-
 
 lemma den_duplication_eq {x y : R} (h : W'.Equation x y) :
     4 * x ^ 3 + W'.b₂ * x ^ 2 + 2 * W'.b₄ * x + W'.b₆ = (2 * y + W'.a₁ * x + W'.a₃) ^ 2 := by
@@ -55,12 +51,10 @@ lemma den_duplication_eq {x y : R} (h : W'.Equation x y) :
   simp only [b₂, b₄, b₆]
   linear_combination -4 * Heq
 
-
 lemma den_duplication_eq_zero_iff [IsReduced R] {x y : R} (h : W'.Equation x y) :
     4 * x ^ 3 + W'.b₂ * x ^ 2 + 2 * W'.b₄ * x + W'.b₆ = 0 ↔ y = W'.negY x y := by
   rw [den_duplication_eq h, sq_eq_zero_iff, negY]
   grind only
-
 
 lemma den_duplication_ne_zero_or_num_duplication_ne_zero {x y : F} (h : W.Nonsingular x y) :
     4 * x ^ 3 + W.b₂ * x ^ 2 + 2 * W.b₄ * x + W.b₆ ≠ 0 ∨
@@ -79,7 +73,6 @@ lemma den_duplication_ne_zero_or_num_duplication_ne_zero {x y : F} (h : W.Nonsin
     rw [b₂, b₄, b₆] at H
     grobner
 
-
 lemma addX_self_of_Y_ne {x y : F} (h : W.Equation x y) (hn : y ≠ W.negY x y) :
     W.addX x x (W.slope x x y y) =
       (x ^ 4 - W.b₄ * x ^ 2 - 2 * W.b₆ * x - W.b₈) /
@@ -97,7 +90,6 @@ lemma addX_self_of_Y_ne {x y : F} (h : W.Equation x y) (hn : y ≠ W.negY x y) :
   rw [mul_div_cancel₀ _ <| pow_ne_zero 2 hn'', aux hn'', b₂, b₄, b₆, b₈]
   linear_combination -W.a₁ ^ 2 * (W.equation_iff x y).mp h
 
-
 end MLFormula
 
 namespace Point
@@ -105,18 +97,11 @@ section MLPoint
 variable {F : Type*} [Field F] {W : Affine F}
 variable [DecidableEq F]
 
-
 lemma xRep_add_self_of_Y_ne {x y : F} (h : W.Nonsingular x y) (hn : y ≠ W.negY x y) :
     (some x y h + some x y h).xRep =
       ![(x ^ 4 - W.b₄ * x ^ 2 - 2 * W.b₆ * x - W.b₈) /
         (4 * x ^ 3 + W.b₂ * x ^ 2 + 2 * W.b₄ * x + W.b₆), 1] := by
   simp only [add_self_of_Y_ne hn, ← addX_self_of_Y_ne h.1 hn, xRep_some]
-
-
-lemma xRep_add_self_of_Y_eq {x y : F} (h : W.Nonsingular x y) (hn : y = W.negY x y) :
-    (some x y h + some x y h).xRep = ![1, 0] := by
-  simp only [add_self_of_Y_eq hn, xRep_zero]
-
 
 lemma xRep_add_of_X_ne {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
     (hQ : W.Nonsingular xQ yQ) (hn : xP ≠ xQ) :
@@ -124,7 +109,6 @@ lemma xRep_add_of_X_ne {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
       ![((yP - yQ) ^ 2 + W.a₁ * (yP - yQ) * (xP - xQ) - (W.a₂ + xP + xQ) * (xP - xQ) ^2) /
          (xP - xQ) ^ 2, 1] := by
   simp only [add_of_X_ne (h₁ := hP) (h₂ := hQ) hn, xRep_some, addX_of_X_ne hn]
-
 
 lemma xRep_sub_of_X_ne {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
     (hQ : W.Nonsingular xQ yQ) (hn : xP ≠ xQ) :
@@ -135,7 +119,6 @@ lemma xRep_sub_of_X_ne {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
     add_of_X_ne (h₁ := hP) (h₂ := (nonsingular_neg ..).mpr hQ) hn, xRep_some,
     addX_of_X_ne hn]
   grind only [negY]
-
 
 end MLPoint
 end Point
@@ -158,7 +141,6 @@ lemma finite_preimage_xRep0 (x : F) : {P : W.Point | P.xRep 0 = x}.Finite := by
     | .some x' y h => simp_all [Point.xRep_some]
   exact (finite_preimage_xRep x).union (Set.finite_singleton 0) |>.subset this
 
-
 end MLQ
 end WeierstrassCurve.Affine
 
@@ -171,7 +153,6 @@ lemma sym2x_eq {P Q : W'.Point} :
       ![P.xRep 0 * Q.xRep 0, P.xRep 0 * Q.xRep 1 + P.xRep 1 * Q.xRep 0, P.xRep 1 * Q.xRep 1] :=
   (rfl)
 
-
 open Nat in
 lemma sym2x_self_eq_addSubMap (P : W'.Point) :
     sym2x P P = (addSubMap W' · |>.eval <| sym2x P 0) := by
@@ -183,7 +164,6 @@ section Field
 
 variable {F : Type*} [Field F] {W : Affine F}
 
-
 lemma addSubMap_sym2x_some_some {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
     (hQ : W.Nonsingular xQ yQ) :
     (addSubMap W · |>.eval <| sym2x (some xP yP hP) (some xQ yQ hQ)) =
@@ -192,7 +172,6 @@ lemma addSubMap_sym2x_some_some {xP yP xQ yQ : F} (hP : W.Nonsingular xP yP)
   ext i : 1
   fin_cases i <;> simp [addSubMap]
   ring
-
 
 lemma addSubMap_sym2x_some_self {x y : F} (h : W.Nonsingular x y) :
     (addSubMap W · |>.eval <| sym2x (some x y h) (some x y h)) =
@@ -203,7 +182,6 @@ lemma addSubMap_sym2x_some_self {x y : F} (h : W.Nonsingular x y) :
   fin_cases i <;> dsimp <;> ring
 
 variable [DecidableEq F]
-
 
 private lemma sym2x_add_self_zero (P : W.Point) :
     ∃ t : F, t ≠ 0 ∧ t • sym2x (P + P) 0 = (addSubMap W · |>.eval <| sym2x P P) := by
@@ -219,7 +197,6 @@ private lemma sym2x_add_self_zero (P : W.Point) :
       simp
     · have H' := (den_duplication_eq_zero_iff h.1).not.mpr H
       exact ⟨_, H', by simp [sym2x, xRep_add_self_of_Y_ne h H, mul_div_cancel₀ _ H']⟩
-
 
 lemma sym2x_add_sub_eq_addSubMap_sym2x (P Q : W.Point) :
     ∃ t : F, t ≠ 0 ∧ t • sym2x (P + Q) (P - Q) = (addSubMap W · |>.eval <| sym2x P Q) := by
@@ -245,7 +222,6 @@ lemma sym2x_add_sub_eq_addSubMap_sym2x (P Q : W.Point) :
 
 end Field
 
-
 end WeierstrassCurve.Affine.Point
 
 namespace WeierstrassCurve.Affine
@@ -255,7 +231,6 @@ open Height
 variable {F : Type*} [Field F] [AdmissibleAbsValues F] {W : Affine F}
 
 section NaiveHeight
-
 
 noncomputable def Point.mwHeight (P : W.Point) : ℝ :=
   logHeight P.xRep
@@ -285,7 +260,6 @@ lemma abs_logHeight_sym2x_sub_le :
 
 variable [W.IsElliptic]
 
-
 theorem approx_parallelogram_law [DecidableEq F] :
     ∃ C, ∀ (P Q : W.Point),
       |(P + Q).mwHeight + (P - Q).mwHeight - 2 * (P.mwHeight + Q.mwHeight)| ≤ C := by
@@ -314,28 +288,17 @@ instance [Northcott (logHeight₁ (K := F))] : Northcott (Point.mwHeight (F := F
 
 variable [Northcott (logHeight₁ (K := F))]
 
-variable (W) in
-
-lemma finite_mwHeight_le (B : ℝ) : {P : W.Point | P.mwHeight ≤ B}.Finite :=
-  Northcott.finite_le B
-
 end Northcott
 
 end WeierstrassCurve.Affine
 
-
 section M0
 
-
-
 section
-
-
 
 section Group
 
 variable {G H : Type*} [Group G] [Group H]
-
 
 def MonoidHom.ofMapMulMulEqOne {f : G → H} (hf₁ : f 1 = 1)
     (hf : ∀ a b c, a * b * c = 1 → f a * f b * f c = 1) :
@@ -354,12 +317,10 @@ lemma MonoidHom.coe_ofMapMulMulEqOne {f : G → H} (hf₁ : f 1 = 1)
     ⇑(ofMapMulMulEqOne hf₁ hf) = f :=
   rfl
 
-
 lemma Subgroup.finite_comap_of_injective {f : G →* H} (hf : Function.Injective f)
     (S : Subgroup H) [Finite S] : Finite (S.comap f) :=
   .of_injective (fun x ↦ (⟨f x, x.2⟩ : S)) fun _ _ h ↦
     Subtype.ext <| hf <| congrArg Subtype.val h
-
 
 instance Subgroup.instFinitePi {ι : Type*} [Finite ι] {G : ι → Type*} [(i : ι) → Group (G i)]
     {S : (i : ι) → Subgroup (G i)} [(i : ι) → Finite (S i)] :
@@ -381,7 +342,6 @@ lemma IsUnit.exists_pow_eq_unit_iff {a : α} (h : IsUnit a) (n : ℕ) :
     | zero => exact ⟨1, Units.ext (by simpa using hx)⟩
     | succ _ => exact ⟨(isUnit_pow_succ_iff.mp (hx ▸ h)).unit, Units.ext hx⟩
 
-
 theorem Squarefree.map {β : Type*} [Monoid β] (e : α ≃* β) {r : α} (h : Squarefree r) :
     Squarefree (e r) := by
   intro x ⟨c, hc⟩
@@ -393,21 +353,8 @@ end Units
 
 section modPow
 
-
-lemma IsAlgClosed.of_ringEquiv' {k K : Type*} [Field k] [Field K] [IsAlgClosed k]
-    (e : k ≃+* K) : IsAlgClosed K := by
-  refine IsAlgClosed.of_exists_root _ fun p _ hpi ↦ ?_
-  obtain ⟨z, hz⟩ := IsAlgClosed.exists_root (p.map (e.symm : K →+* k))
-    (by rw [Polynomial.degree_map]; exact (Polynomial.degree_pos_of_irreducible hpi).ne')
-  refine ⟨e z, (map_eq_zero_iff (e.symm : K →+* k) e.symm.injective).mp ?_⟩
-  rw [← Polynomial.eval₂_at_apply, ← Polynomial.eval_map,
-    show (e.symm : K →+* k) (e z) = z from e.symm_apply_apply z]
-  exact hz
-
-
 abbrev Units.modPow (α : Type*) [CommMonoid α] (n : ℕ) : Type _ :=
   αˣ ⧸ (powMonoidHom n : αˣ →* αˣ).range
-
 
 def QuotientGroup.congrRangePowMonoidHom {G H : Type*} [CommGroup G] [CommGroup H]
     (e : G ≃* H) (n : ℕ) :
@@ -445,20 +392,11 @@ lemma mk_eq_mk_iff {u v : αˣ} (n : ℕ) :
   simp only [QuotientGroup.eq, MonoidHom.mem_range, powMonoidHom_apply]
   exact ⟨fun ⟨w, hw⟩ ↦ ⟨w, by rw [hw]; group⟩, fun ⟨w, hw⟩ ↦ ⟨w, by rw [hw]; group⟩⟩
 
-
-lemma mk_eq_one_iff_isSquare {u : αˣ} :
-    (QuotientGroup.mk u : Units.modPow α 2) = 1 ↔ IsSquare (u : α) := by
-  rw [mk_eq_one_iff]
-  refine ⟨fun ⟨w, hw⟩ ↦ ⟨w, by rw [← hw]; push_cast [sq]; rfl⟩, fun ⟨s, hs⟩ ↦ ?_⟩
-  have hsu : IsUnit s := isUnit_of_mul_isUnit_left (hs ▸ u.isUnit)
-  exact ⟨hsu.unit, Units.ext (by rw [Units.val_pow_eq_pow_val, IsUnit.unit_spec, sq, ← hs])⟩
-
 @[simp]
 lemma pow_eq_one {n : ℕ} (m : Units.modPow α n) : m ^ n = 1 := by
   obtain ⟨u, rfl⟩ := mk'_surjective _ m
   rw [mk'_apply, ← mk_pow]
   exact (mk_eq_one_iff n).mpr ⟨u, rfl⟩
-
 
 lemma subsingleton_of_forall_exists_pow {n : ℕ} (h : ∀ u : αˣ, ∃ w : αˣ, w ^ n = u) :
     Subsingleton (Units.modPow α n) := by
@@ -468,14 +406,12 @@ lemma subsingleton_of_forall_exists_pow {n : ℕ} (h : ∀ u : αˣ, ∃ w : α�
     induction b using QuotientGroup.induction_on with
     | H w => rw [(mk_eq_one_iff n).mpr (h u), (mk_eq_one_iff n).mpr (h w)]
 
-
 lemma subsingleton_of_isAlgClosed (K : Type*) [Field K] [IsAlgClosed K] {n : ℕ} (hn : n ≠ 0) :
     Subsingleton (Units.modPow K n) := by
   refine subsingleton_of_forall_exists_pow fun u ↦ ?_
   obtain ⟨z, hz⟩ := IsAlgClosed.exists_pow_nat_eq (u : K) (Nat.pos_of_ne_zero hn)
   have hz0 : z ≠ 0 := fun h0 ↦ u.ne_zero (by rw [← hz, h0, zero_pow hn])
   exact ⟨Units.mk0 z hz0, Units.ext (by simp [hz])⟩
-
 
 def map (φ : α →* β) (n : ℕ) : Units.modPow α n →* Units.modPow β n :=
   QuotientGroup.map _ _ (Units.map φ) <| by
@@ -492,39 +428,14 @@ lemma map_id (n : ℕ) : map (MonoidHom.id α) n = MonoidHom.id (Units.modPow α
   ext
   simp
 
-lemma map_comp {γ : Type*} [CommMonoid γ] (ψ : β →* γ) (φ : α →* β) (n : ℕ) :
-    (map ψ n).comp (map φ n) = map (ψ.comp φ) n := by
-  ext
-  simp
-
 @[simp]
 lemma map_unit (φ : α →* β) (n : ℕ) (ha : IsUnit a) :
     map φ n (ha.unit : Units.modPow α n) = ((ha.map φ).unit : Units.modPow β n) := by
   rw [map, ← mk'_apply, map_mk']
   exact congrArg _ (Units.ext rfl)
 
-
 def congr (e : α ≃* β) (n : ℕ) : Units.modPow α n ≃* Units.modPow β n :=
   congrRangePowMonoidHom (Units.mapEquiv e) n
-
-
-lemma subsingleton_of_isAlgClosed_of_isIntegral (k K : Type*) [Field k] [IsAlgClosed k]
-    [CommRing K] [IsDomain K] [Algebra k K] [Algebra.IsIntegral k K] {n : ℕ} (hn : n ≠ 0) :
-    Subsingleton (Units.modPow K n) :=
-  have : Subsingleton (Units.modPow k n) := subsingleton_of_isAlgClosed k hn
-  (congr (RingEquiv.ofBijective (algebraMap k K)
-    IsAlgClosed.algebraMap_bijective_of_isIntegral).toMulEquiv n).symm.toEquiv.subsingleton
-
-
-lemma bijective_map {φ : α →* β} (hφ : Function.Bijective φ) (n : ℕ) :
-    Function.Bijective (map φ n) := by
-  have h : ⇑(map φ n) = ⇑(congr (MulEquiv.ofBijective φ hφ) n) := by
-    ext m
-    induction m using QuotientGroup.induction_on with
-    | H u => rfl
-  rw [h]
-  exact (congr (MulEquiv.ofBijective φ hφ) n).bijective
-
 
 noncomputable def piEquiv {ι : Type*} (α : ι → Type*) [(i : ι) → CommMonoid (α i)] (n : ℕ) :
     Units.modPow ((i : ι) → α i) n ≃* ((i : ι) → Units.modPow (α i) n) :=
@@ -543,16 +454,9 @@ end modPow
 
 section Ideal
 
-
-lemma Ideal.comap_ne_bot_of_comap_comap_ne_bot {R S T : Type*} [CommRing R] [CommRing S]
-    [CommRing T] {ρ : R →+* S} {φ : S →+* T} (hρ : Function.Injective ρ) {I : Ideal T}
-    (h : (I.comap φ).comap ρ ≠ ⊥) : I.comap φ ≠ ⊥ := fun h0 ↦
-  h (by rw [h0, ← RingHom.ker_eq_comap_bot, (RingHom.injective_iff_ker_eq_bot ρ).mp hρ])
-
 end Ideal
 
 section LinearAlgebra
-
 
 lemma linearIndependent_of_diagonal {ι A : Type*} [CommRing A] [NoZeroDivisors A]
     {u : ι → ι → A} (hd : ∀ i, u i i ≠ 0) (ho : ∀ i j, j ≠ i → u i j = 0) :
@@ -566,7 +470,6 @@ lemma linearIndependent_of_diagonal {ι A : Type*} [CommRing A] [NoZeroDivisors 
       (fun hni ↦ absurd hi hni),
     Pi.smul_apply, smul_eq_mul] at h
   exact (mul_eq_zero.mp h).resolve_right (hd i)
-
 
 theorem Matrix.det_blockDiagonal' {ι : Type*} [Fintype ι] [DecidableEq ι] {η : ι → Type*}
     [(i : ι) → Fintype (η i)] [(i : ι) → DecidableEq (η i)] {R : Type*} [CommRing R]
@@ -589,7 +492,6 @@ theorem Matrix.det_blockDiagonal' {ι : Type*} [Fintype ι] [DecidableEq ι] {η
   congr 1
   ext j j'
   simp [e, Matrix.toSquareBlock_def]
-
 
 theorem LinearMap.det_pi' {R : Type*} [CommRing R] {ι : Type*} [Fintype ι] {S : ι → Type*}
     [(i : ι) → AddCommGroup (S i)] [(i : ι) → Module R (S i)]
@@ -619,22 +521,12 @@ open Polynomial
 variable {L Γ : Type*} [CommRing L] [LinearOrderedCommGroupWithZero Γ] (v : Valuation L Γ)
   {t a b : L}
 
-lemma Valuation.map_natCast_le_one {R : Type*} [Ring R] (v : Valuation R Γ) (n : ℕ) :
-    v (n : R) ≤ 1 := by
-  induction n with
-  | zero => simp
-  | succ k ih =>
-    rw [Nat.cast_succ]
-    exact (v.map_add _ _).trans (max_le ih v.map_one.le)
-
-
 lemma Valuation.eq_one_of_mul_eq_one (ha : v a ≤ 1) (hb : v b ≤ 1) (hab : v (a * b) = 1) :
     v a = 1 := by
   refine le_antisymm ha ?_
   calc (1 : Γ) = v a * v b := by rw [← map_mul, hab]
     _ ≤ v a * 1 := by gcongr
     _ = v a := mul_one _
-
 
 lemma Valuation.map_eval_eq_of_one_lt {p : L[X]} (hp : p.Monic)
     (hcoeff : ∀ i < p.natDegree, v (p.coeff i) ≤ 1) (ht : 1 < v t) :
@@ -652,7 +544,6 @@ lemma Valuation.map_eval_eq_of_one_lt {p : L[X]} (hp : p.Monic)
       _ = v t ^ i := one_mul _
       _ < v t ^ n := pow_lt_pow_right₀ ht hi
   rw [heval, v.map_add_eq_of_lt_right hlt, map_pow]
-
 
 lemma Valuation.le_one_of_root_monic {p : L[X]} (hp : p.Monic)
     (hcoeff : ∀ i < p.natDegree, v (p.coeff i) ≤ 1) (hdeg : p.natDegree ≠ 0)
@@ -672,7 +563,6 @@ open IsDedekindDomain
 variable {R : Type*} [CommRing R] [IsDedekindDomain R]
   {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
 
-
 lemma IsDedekindDomain.HeightOneSpectrum.finite_setOf_valuation_ne_one {x : K} (hx : x ≠ 0) :
     {v : HeightOneSpectrum R | v.valuation K x ≠ 1}.Finite := by
   refine ((Support.finite R x).union (Support.finite R x⁻¹)).subset fun v hv ↦ ?_
@@ -683,20 +573,14 @@ lemma IsDedekindDomain.HeightOneSpectrum.finite_setOf_valuation_ne_one {x : K} (
     exact h
   · exact .inl h
 
-lemma Set.integer_mono {S T : Set (HeightOneSpectrum R)} (hST : S ⊆ T) :
-    S.integer K ≤ T.integer K :=
-  fun _ hx v hv ↦ hx v fun hvS ↦ hv (hST hvS)
-
 lemma Set.unit_mono {S T : Set (HeightOneSpectrum R)} (hST : S ⊆ T) : S.unit K ≤ T.unit K :=
   fun _ hx v hv ↦ hx v fun hvS ↦ hv (hST hvS)
-
 
 lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff_le {A : Type*} [CommRing A]
     [IsDedekindDomain A] (v : HeightOneSpectrum A) {J : Ideal A} (hJ : J ≠ ⊥) (k : ℕ) :
     k ≤ (Associates.mk v.asIdeal).count (Associates.mk J).factors ↔ J ≤ v.asIdeal ^ k := by
   rw [← Associates.prime_pow_dvd_iff_le (Associates.mk_ne_zero.mpr hJ) v.associates_irreducible,
     ← Associates.mk_pow, Associates.mk_le_mk_iff_dvd, Ideal.dvd_iff_le]
-
 
 lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff {A : Type*} [CommRing A]
     [IsDedekindDomain A] (v : HeightOneSpectrum A) {x : A} (hx : x ≠ 0) (k : ℕ) :
@@ -705,12 +589,10 @@ lemma IsDedekindDomain.HeightOneSpectrum.le_count_iff {A : Type*} [CommRing A]
   rw [v.le_count_iff_le (fun h ↦ hx (Ideal.span_singleton_eq_bot.mp h)) k,
     Ideal.span_singleton_le_iff_mem]
 
-
 lemma IsDedekindDomain.HeightOneSpectrum.valuationOfNeZero_eq_iff (v : HeightOneSpectrum R)
     (u : Kˣ) (m : Multiplicative ℤ) :
     v.valuationOfNeZero u = m ↔ v.valuation K (u : K) = (m : WithZero (Multiplicative ℤ)) := by
   rw [← WithZero.coe_inj, valuationOfNeZero_eq]
-
 
 lemma IsDedekindDomain.HeightOneSpectrum.dvd_toAdd_valuationOfNeZero (v : HeightOneSpectrum R)
     {n : ℕ} {u z : Kˣ} (h : v.valuation K (u : K) = v.valuation K (z : K) ^ n) :
@@ -721,20 +603,17 @@ lemma IsDedekindDomain.HeightOneSpectrum.dvd_toAdd_valuationOfNeZero (v : Height
     rw [valuationOfNeZero_eq, h]
   exact ⟨Multiplicative.toAdd (v.valuationOfNeZero z), by rw [hu]; simp [toAdd_pow]⟩
 
-
 lemma IsDedekindDomain.HeightOneSpectrum.valuationOfNeZeroMod_mk (v : HeightOneSpectrum R)
     (n : ℕ) (u : Kˣ) :
     v.valuationOfNeZeroMod n (QuotientGroup.mk u) =
       Multiplicative.ofAdd ((Multiplicative.toAdd (v.valuationOfNeZero u) : ℤ) : ZMod n) :=
   rfl
 
-
 lemma IsDedekindDomain.HeightOneSpectrum.valuationOfNeZeroMod_mk_eq_one_iff
     (v : HeightOneSpectrum R) (n : ℕ) (u : Kˣ) :
     v.valuationOfNeZeroMod n (QuotientGroup.mk u) = 1 ↔
       (n : ℤ) ∣ Multiplicative.toAdd (v.valuationOfNeZero u) := by
   rw [valuationOfNeZeroMod_mk, ofAdd_eq_one, ZMod.intCast_zmod_eq_zero_iff_dvd]
-
 
 lemma IsDedekindDomain.HeightOneSpectrum.valuation_algebraMap_eq_one_of_pow_eq_span
     {v w : HeightOneSpectrum R} (hne : w ≠ v) {n : ℕ} {π : R}
@@ -744,46 +623,11 @@ lemma IsDedekindDomain.HeightOneSpectrum.valuation_algebraMap_eq_one_of_pow_eq_s
   refine v.isMaximal.eq_of_le w.isPrime.ne_top (Ideal.IsPrime.le_of_pow_le (n := n) ?_)
   rwa [h, Ideal.span_le, Set.singleton_subset_iff]
 
-open WithZero in
-
-lemma IsDedekindDomain.HeightOneSpectrum.exp_neg_one_le_valuation_algebraMap
-    {R : Type*} [CommRing R] [IsDedekindDomain R] {K : Type*} [Field K] [Algebra R K]
-    [IsFractionRing R K] (v : HeightOneSpectrum R) {r : R} (hr : r ∉ v.asIdeal ^ 2) :
-    exp (-1 : ℤ) ≤ v.valuation K (algebraMap R K r) := by
-  rw [valuation_of_algebraMap]
-  have h2 : ¬ v.intValuation r ≤ exp (-((2 : ℕ) : ℤ)) := fun hc ↦
-    hr ((intValuation_le_pow_iff_mem v r 2).mp hc)
-  rw [intValuation_le_exp_iff_le_emultiplicity, not_le] at h2
-  rw [show (-1 : ℤ) = -((1 : ℕ) : ℤ) by norm_num,
-    exp_le_intValuation_iff_emultiplicity_le]
-  exact Order.le_of_lt_succ (by exact_mod_cast h2)
-
-
-lemma IsDedekindDomain.HeightOneSpectrum.notMem_pow_two_of_squarefree
-    {R : Type*} [CommRing R] [IsPrincipalIdealRing R] (v : HeightOneSpectrum R) {r : R}
-    (hr : Squarefree r) : r ∉ v.asIdeal ^ 2 := by
-  obtain ⟨p, hp⟩ := IsPrincipalIdealRing.principal v.asIdeal
-  intro hmem
-  rw [hp, Ideal.submodule_span_eq, Ideal.span_singleton_pow, Ideal.mem_span_singleton] at hmem
-  have hunit : IsUnit p := hr p (by rwa [← sq])
-  exact v.isPrime.ne_top <| by
-    rw [hp, Ideal.submodule_span_eq, Ideal.span_singleton_eq_top]
-    exact hunit
-
 variable (R) (B : Type*) [CommRing B] [IsDedekindDomain B] [Algebra R B]
-
 
 def IsDedekindDomain.HeightOneSpectrum.primesAbove (S : Set (HeightOneSpectrum R)) :
     Set (HeightOneSpectrum B) :=
   {w | ∃ v ∈ S, v.asIdeal = w.asIdeal.under R}
-
-
-
-
-lemma IsDedekindDomain.HeightOneSpectrum.primesAbove_mono {S T : Set (HeightOneSpectrum R)}
-    (hST : S ⊆ T) : primesAbove R B S ⊆ primesAbove R B T :=
-  fun _ ⟨v, hv, hva⟩ ↦ ⟨v, hST hv, hva⟩
-
 
 @[simp]
 lemma IsDedekindDomain.HeightOneSpectrum.primesAbove_empty :
@@ -802,7 +646,6 @@ lemma IsDedekindDomain.HeightOneSpectrum.mem_primesAbove_iff [Algebra.IsIntegral
   refine ⟨fun ⟨v, hv, hva⟩ ↦ ?_, fun hw ↦ ⟨w.under R, hw, rfl⟩⟩
   rwa [show w.under R = v from HeightOneSpectrum.ext hva.symm]
 
-
 lemma IsDedekindDomain.HeightOneSpectrum.primesAbove_finite [Algebra.IsIntegral R B]
     [Module.IsTorsionFree R B] {S : Set (HeightOneSpectrum R)} (hS : S.Finite) :
     (primesAbove R B S).Finite := by
@@ -814,23 +657,9 @@ lemma IsDedekindDomain.HeightOneSpectrum.primesAbove_finite [Algebra.IsIntegral 
   exact (IsDedekindDomain.primesOver_finite v.asIdeal B).preimage
     (fun a _ b _ hab ↦ HeightOneSpectrum.ext hab)
 
-
 def IsDedekindDomain.selmerGroupAbove (L : Type*) [Field L] [Algebra B L] [IsFractionRing B L]
     (S : Set (HeightOneSpectrum R)) (n : ℕ) : Subgroup (Units.modPow L n) :=
   selmerGroup (R := B) (K := L) (S := HeightOneSpectrum.primesAbove R B S) (n := n)
-
-lemma IsDedekindDomain.mem_selmerGroupAbove_iff (L : Type*) [Field L] [Algebra B L]
-    [IsFractionRing B L] (S : Set (HeightOneSpectrum R)) (n : ℕ) (x : Units.modPow L n) :
-    x ∈ selmerGroupAbove R B L S n ↔
-      ∀ w ∉ HeightOneSpectrum.primesAbove R B S, w.valuationOfNeZeroMod n x = 1 :=
-  Iff.rfl
-
-
-lemma IsDedekindDomain.selmerGroupAbove_empty (L : Type*) [Field L] [Algebra B L]
-    [IsFractionRing B L] (n : ℕ) :
-    selmerGroupAbove R B L (∅ : Set (HeightOneSpectrum R)) n =
-      selmerGroup (R := B) (K := L) (S := (∅ : Set (HeightOneSpectrum B))) (n := n) := by
-  rw [selmerGroupAbove, HeightOneSpectrum.primesAbove_empty]
 
 namespace IsDiscreteValuationRing
 
@@ -841,24 +670,17 @@ lemma asIdeal_maximalIdeal : (maximalIdeal A).asIdeal = IsLocalRing.maximalIdeal
 
 variable {A}
 
-
-lemma _root_.IsDedekindDomain.HeightOneSpectrum.eq_maximalIdeal (P : HeightOneSpectrum A) :
-    P = maximalIdeal A :=
-  HeightOneSpectrum.ext (IsLocalRing.eq_maximalIdeal P.isMaximal)
-
 end IsDiscreteValuationRing
 
 namespace IsDedekindDomain.HeightOneSpectrum
 
 variable {B C : Type*} [CommRing B] [IsDedekindDomain B] [CommRing C] [IsDedekindDomain C]
 
-
 def comapOfNeBot (ψ : B →+* C) (w : HeightOneSpectrum C) (hne : w.asIdeal.comap ψ ≠ ⊥) :
     HeightOneSpectrum B where
   asIdeal := w.asIdeal.comap ψ
   isPrime := w.isPrime.comap ψ
   ne_bot := hne
-
 
 @[simp]
 lemma comapOfNeBot_asIdeal (ψ : B →+* C) (w : HeightOneSpectrum C)
@@ -868,7 +690,6 @@ lemma comapOfNeBot_asIdeal (ψ : B →+* C) (w : HeightOneSpectrum C)
 
 variable {L N : Type*} [Field L] [Algebra B L] [IsFractionRing B L]
   [Field N] [Algebra C N] [IsFractionRing C N]
-
 
 theorem exists_valuationOfNeZero_map_eq (φ : L →+* N) (ψ : B →+* C)
     (hcomp : (algebraMap C N).comp ψ = φ.comp (algebraMap B L))
@@ -892,28 +713,6 @@ theorem exists_valuationOfNeZero_map_eq (φ : L →+* N) (ψ : B →+* C)
     ]
   exact (valuation_liesOver N (comapOfNeBot ψ w hne) w (u : L)).symm
 
-
-theorem dvd_toAdd_valuationOfNeZero_map (φ : L →+* N) (ψ : B →+* C)
-    (hcomp : (algebraMap C N).comp ψ = φ.comp (algebraMap B L))
-    (w : HeightOneSpectrum C) (hne : w.asIdeal.comap ψ ≠ ⊥) {n : ℕ} (u : Lˣ)
-    (h : (n : ℤ) ∣ Multiplicative.toAdd ((comapOfNeBot ψ w hne).valuationOfNeZero u)) :
-    (n : ℤ) ∣ Multiplicative.toAdd (w.valuationOfNeZero (Units.map (φ : L →* N) u)) := by
-  obtain ⟨e, he⟩ := exists_valuationOfNeZero_map_eq φ ψ hcomp w hne
-  rw [he u, toAdd_pow, nsmul_eq_mul]
-  exact h.mul_left _
-
-
-theorem comap_maximalIdeal_adicCompletionIntegers (v : HeightOneSpectrum R) :
-    (IsLocalRing.maximalIdeal (v.adicCompletionIntegers K)).comap
-      (algebraMap R (v.adicCompletionIntegers K)) = v.asIdeal := by
-  ext x
-  rw [Ideal.mem_comap, ← valuation_lt_one_iff_mem (K := K)]
-  refine (Valuation.mem_maximalIdeal_iff (v := (Valued.v : Valuation (v.adicCompletion K)
-    (WithZero (Multiplicative ℤ))))).trans ?_
-  rw [show ((algebraMap R (v.adicCompletionIntegers K) x : v.adicCompletionIntegers K) :
-    v.adicCompletion K) = ((algebraMap R K x : K) : v.adicCompletion K) from rfl,
-    valuedAdicCompletion_eq_valuation']
-
 end IsDedekindDomain.HeightOneSpectrum
 
 end DedekindDomain
@@ -921,7 +720,6 @@ end DedekindDomain
 namespace Polynomial
 
 variable {R : Type*} [CommRing R] {g : R[X]}
-
 
 lemma resultant_C_sub_X (f : R[X]) (x : R) (m : ℕ) (hm : f.natDegree ≤ m) :
     f.resultant (C x - X) m 1 = f.eval x := by
@@ -935,13 +733,11 @@ lemma Monic.resultant_one_right (hg : g.Monic) (n : ℕ) :
     g.resultant 1 g.natDegree n = 1 := by
   rw [Polynomial.resultant_one_right, hg.coeff_natDegree, one_pow]
 
-
 lemma Monic.resultant_congr_right (hg : g.Monic) {p : R[X]} {n₁ n₂ : ℕ}
     (h₁ : p.natDegree ≤ n₁) (h₂ : n₁ ≤ n₂) :
     g.resultant p g.natDegree n₂ = g.resultant p g.natDegree n₁ := by
   rw [← Nat.add_sub_cancel' h₂, resultant_add_right_deg _ _ _ _ _ h₁, hg.coeff_natDegree,
     one_pow, one_mul]
-
 
 lemma Monic.resultant_deriv {f : R[X]} (hf : f.Monic) (hdeg : 0 < f.natDegree) :
     f.resultant (derivative f) f.natDegree (f.natDegree - 1) =
@@ -969,7 +765,6 @@ private lemma resultant_add_mul_derivative [Nontrivial R] (hg : g.Monic)
     resultant_X_sub_C_right _ _ _ le_rfl,
     ← hg.resultant_congr_right (n₂ := g.natDegree - 1) le_rfl (natDegree_derivative_le g)]
 
-
 private lemma resultant_derivative_X_sub_C_mul [Nontrivial R] (hg : g.Monic)
     (hdeg : 0 < g.natDegree) (x : R) :
     ((X - C x) * g).resultant (derivative ((X - C x) * g)) (g.natDegree + 1) g.natDegree =
@@ -986,7 +781,6 @@ private lemma resultant_derivative_X_sub_C_mul [Nontrivial R] (hg : g.Monic)
     resultant_add_mul_derivative hg hdeg x] at h
   rw [hder, h]; ring
 
-
 theorem discr_X_sub_C_mul (hg : g.Monic) (hdeg : 0 < g.natDegree) (x : R) :
     ((X - C x) * g).discr = g.discr * g.eval x ^ 2 := by
   nontriviality R
@@ -1001,13 +795,6 @@ theorem discr_X_sub_C_mul (hg : g.Monic) (hdeg : 0 < g.natDegree) (x : R) :
 lemma mem_degreeLT_natDegree_iff {q : R[X]} (hg : g ≠ 0) :
     q ∈ degreeLT R g.natDegree ↔ q.degree < g.degree := by
   rw [mem_degreeLT, degree_eq_natDegree hg]
-
-
-theorem eval_pos_of_monic_of_irreducible_of_natDegree_eq_two {q : ℝ[X]}
-    (hm : q.Monic) (hirr : Irreducible q) (hd : q.natDegree = 2) (x : ℝ) : 0 < q.eval x :=
-  zero_lt_eval_of_roots_lt_of_leadingCoeff_nonneg
-    (fun y hy ↦ absurd hy (hirr.not_isRoot_of_natDegree_ne_one (by lia)))
-    (hm.leadingCoeff ▸ zero_le_one)
 
 section
 
@@ -1066,9 +853,6 @@ open Module LinearMap LinearEquiv
 
 variable [Nontrivial R] {p : R[X]} {n : ℕ}
 
-
-
-
 noncomputable def mulModByMonic (hg : g.Monic) (p : R[X]) :
     degreeLT R g.natDegree →ₗ[R] degreeLT R g.natDegree where
   toFun q := ⟨p * (q : R[X]) %ₘ g, modByMonic_mem_degreeLT hg _⟩
@@ -1079,7 +863,6 @@ noncomputable def mulModByMonic (hg : g.Monic) (p : R[X]) :
 lemma mulModByMonic_apply_coe (hg : g.Monic) (p : R[X])
     (q : degreeLT R g.natDegree) : (mulModByMonic hg p q : R[X]) = p * (q : R[X]) %ₘ g :=
   rfl
-
 
 noncomputable def sylvesterEquivOne (hg : g.Monic) (n : ℕ) :
     (degreeLT R g.natDegree × degreeLT R n) ≃ₗ[R] degreeLT R (g.natDegree + n) :=
@@ -1110,7 +893,6 @@ lemma coe_sylvesterEquivOne (hg : g.Monic) (n : ℕ) :
     (sylvesterEquivOne hg n).toLinearMap = sylvesterMap g 1 le_rfl (by simp) :=
   rfl
 
-
 lemma coe_sylvesterEquivOne_symm (hg : g.Monic) (n : ℕ)
     (q : degreeLT R (g.natDegree + n)) :
     ((((sylvesterEquivOne hg n).symm q).1 : R[X]) = (q : R[X]) %ₘ g) ∧
@@ -1127,18 +909,15 @@ lemma coe_sylvesterEquivOne_symm (hg : g.Monic) (n : ℕ)
   · rw [hg.modByMonic_mul_add, (modByMonic_eq_self_iff hg).mpr h]
   · rw [hg.divByMonic_mul_add, (divByMonic_eq_zero_iff hg).mpr h, add_zero]
 
-
 noncomputable def sylvesterBlock (hg : g.Monic) (p : R[X]) (hp : p.natDegree ≤ n) :
     degreeLT R g.natDegree × degreeLT R n →ₗ[R] degreeLT R g.natDegree × degreeLT R n :=
   (sylvesterEquivOne hg n).symm.toLinearMap ∘ₗ sylvesterMap g p le_rfl hp
-
 
 lemma coe_sylvesterBlock_apply_fst (hg : g.Monic) (p : R[X]) (hp : p.natDegree ≤ n)
     (u : degreeLT R g.natDegree) (v : degreeLT R n) :
     ((sylvesterBlock hg p hp (u, v)).1 : R[X]) = p * (u : R[X]) %ₘ g := by
   rw [sylvesterBlock, comp_apply, LinearEquiv.coe_coe,
     (coe_sylvesterEquivOne_symm hg n _).1, sylvesterMap_apply_coe, hg.modByMonic_mul_add]
-
 
 lemma coe_sylvesterBlock_apply_snd (hg : g.Monic) (p : R[X]) (hp : p.natDegree ≤ n)
     (u : degreeLT R g.natDegree) (v : degreeLT R n) :
@@ -1180,14 +959,6 @@ lemma det_sylvesterBlock (hg : g.Monic) (p : R[X]) (hp : p.natDegree ≤ n) :
 
 end Sylvester
 
-
-theorem Monic.irreducible_map_fraction_map_of_irreducible_map [IsIntegrallyClosed R]
-    [IsDomain R] {S K : Type*} [CommRing S] [IsDomain S] [Field K] [Algebra R K]
-    [IsFractionRing R K] (hg : g.Monic) (φ : R →+* S) (h : Irreducible (g.map φ)) :
-    Irreducible (g.map (algebraMap R K)) :=
-  (hg.irreducible_iff_irreducible_map_fraction_map (K := K)).mp
-    (hg.irreducible_of_irreducible_map φ _ h)
-
 end Polynomial
 
 open Polynomial LinearMap LinearEquiv
@@ -1211,7 +982,6 @@ lemma mk_eq_mk_iff_of_degree_lt [Nontrivial R] (hg : g.Monic) {p q : R[X]}
   ⟨fun h ↦ sub_eq_zero.mp <| eq_zero_of_monic_dvd_of_degree_lt hg (mk_eq_mk.mp h) <|
     (degree_sub_le p q).trans_lt (max_lt hp hq), fun h ↦ h ▸ rfl⟩
 
-
 noncomputable def degreeLTEquiv [Nontrivial R] (hg : g.Monic) :
     degreeLT R g.natDegree ≃ₗ[R] AdjoinRoot g :=
   ofBijective ((mkₐ g).toLinearMap ∘ₗ (degreeLT R g.natDegree).subtype) <| by
@@ -1232,17 +1002,6 @@ lemma degreeLTEquiv_apply [Nontrivial R] (hg : g.Monic)
     degreeLTEquiv hg q = mk g (q : R[X]) :=
   rfl
 
-
-theorem nonempty_algEquiv_complex {q : ℝ[X]} (hm : q.Monic) (hirr : Irreducible q)
-    (hd : q.natDegree = 2) : Nonempty (AdjoinRoot q ≃ₐ[ℝ] ℂ) := by
-  have : Fact (Irreducible q) := ⟨hirr⟩
-  have : FiniteDimensional ℝ (AdjoinRoot q) := (powerBasis' hm).finite
-  refine (Real.nonempty_algEquiv_or (AdjoinRoot q)).resolve_left fun ⟨e⟩ ↦
-    absurd e.toLinearEquiv.finrank_eq (by
-      rw [Module.finrank_self, (powerBasis' hm).finrank, powerBasis'_dim, hd]
-      norm_num)
-
-
 lemma norm_mk_eq_det_mulModByMonic [Nontrivial R] (hg : g.Monic) (p : R[X]) :
     Algebra.norm R (mk g p) = LinearMap.det (mulModByMonic hg p) := by
   rw [Algebra.norm_apply, ← det_conj (mulModByMonic hg p) (degreeLTEquiv hg)]
@@ -1253,7 +1012,6 @@ lemma norm_mk_eq_det_mulModByMonic [Nontrivial R] (hg : g.Monic) (p : R[X]) :
   simp only [degreeLTEquiv_apply, mulModByMonic_apply_coe, Algebra.coe_lmul_eq_mul,
     mul_apply']
   rw [mk_modByMonic hg, map_mul]
-
 
 lemma norm_mk_eq_resultant [Nontrivial R] (hg : g.Monic) (p : R[X]) :
     Algebra.norm R (mk g p) = g.resultant p g.natDegree p.natDegree := by
@@ -1274,16 +1032,9 @@ lemma norm_mk_eq_resultant [Nontrivial R] (hg : g.Monic) (p : R[X]) :
     Matrix.det_mul, toMatrix_sylvesterMap' g 1 le_rfl (by simp), ← resultant,
     hg.resultant_one_right, one_mul]
 
-
-theorem isIntegralElem_root_of_map {S : Type*} [CommRing S] (φ : R →+* S) {h : S[X]}
-    (hg : g.Monic) (hmap : g.map φ = h) :
-    ((algebraMap S (AdjoinRoot h)).comp φ).IsIntegralElem (root h) :=
-  ⟨g, hg, by rw [← eval₂_map, hmap, ← aeval_def, aeval_eq, mk_self]⟩
-
 section Map
 
 variable {S : Type*} [CommRing S] (σ : R →+* S)
-
 
 @[simp]
 lemma map_mk {p : R[X]} {q : S[X]} (hq : q ∣ p.map σ) (g : R[X]) :
@@ -1294,33 +1045,6 @@ lemma map_mk {p : R[X]} {q : S[X]} (hq : q ∣ p.map σ) (g : R[X]) :
 end Map
 
 end AdjoinRoot
-
-
-lemma AdjoinRoot.map_comp_algebraMap {R : Type*} [CommRing R] [IsDedekindDomain R]
-    {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
-    (v : IsDedekindDomain.HeightOneSpectrum R) {p : K[X]} {q : (v.adicCompletion K)[X]}
-    (hq : q ∣ p.map (algebraMap K (v.adicCompletion K))) :
-    (AdjoinRoot.map (algebraMap K (v.adicCompletion K)) p q hq).comp
-        (algebraMap R (AdjoinRoot p)) =
-      (algebraMap (v.adicCompletionIntegers K) (AdjoinRoot q)).comp
-        (algebraMap R (v.adicCompletionIntegers K)) := by
-  ext c
-  simp only [RingHom.comp_apply]
-  rw [IsScalarTower.algebraMap_apply R K (AdjoinRoot p), AdjoinRoot.algebraMap_eq, map_of,
-    IsScalarTower.algebraMap_apply (v.adicCompletionIntegers K) (v.adicCompletion K)
-      (AdjoinRoot q), AdjoinRoot.algebraMap_eq]
-  rfl
-
-
-
-
-theorem Algebra.norm_prod {R A B : Type*} [CommRing R] [CommRing A] [CommRing B] [Algebra R A]
-    [Algebra R B] [Module.Free R A] [Module.Finite R A] [Module.Free R B] [Module.Finite R B]
-    (x : A × B) : Algebra.norm R x = Algebra.norm R x.1 * Algebra.norm R x.2 := by
-  have h : Algebra.lmul R (A × B) x = ((Algebra.lmul R A x.1).prodMap (Algebra.lmul R B x.2)) := by
-    ext <;> simp
-  rw [Algebra.norm_apply, Algebra.norm_apply, Algebra.norm_apply, h, LinearMap.det_prodMap]
-
 
 theorem Algebra.norm_pi {R : Type*} [CommRing R] {ι : Type*} [Fintype ι] {S : ι → Type*}
     [(i : ι) → CommRing (S i)] [(i : ι) → Algebra R (S i)]
@@ -1336,14 +1060,11 @@ theorem Algebra.norm_pi {R : Type*} [CommRing R] {ι : Type*} [Fintype ι] {S : 
 
 section EtaleDecomposition
 
-
-
 open Polynomial UniqueFactorizationMonoid
 
 namespace Polynomial
 
 variable {K : Type*} [Field K] {f : K[X]}
-
 
 abbrev Factors (f : K[X]) : Type _ := {p : K[X] // p.Monic ∧ Irreducible p ∧ p ∣ f}
 
@@ -1355,14 +1076,8 @@ lemma irreducible (p : f.Factors) : Irreducible (p : K[X]) := p.2.2.1
 
 lemma dvd (p : f.Factors) : (p : K[X]) ∣ f := p.2.2.2
 
-
 lemma coe_eq (hf : Irreducible f) (hmon : f.Monic) (p : f.Factors) : (p : K[X]) = f :=
   Polynomial.eq_of_monic_of_associated p.monic hmon (p.irreducible.associated_of_dvd hf p.dvd)
-
-
-abbrev unique (hf : Irreducible f) (hmon : f.Monic) : Unique f.Factors where
-  default := ⟨f, hmon, hf, dvd_rfl⟩
-  uniq p := Subtype.ext (coe_eq hf hmon p)
 
 lemma ne_zero (p : f.Factors) : (p : K[X]) ≠ 0 := p.irreducible.ne_zero
 
@@ -1370,7 +1085,6 @@ lemma prime (p : f.Factors) : Prime (p : K[X]) := p.irreducible.prime
 
 lemma separable (hf : f.Separable) (p : f.Factors) : (p : K[X]).Separable :=
   hf.of_dvd p.dvd
-
 
 lemma mem_normalizedFactors_iff [DecidableEq K] (hf : f ≠ 0) {p : K[X]} :
     p ∈ normalizedFactors f ↔ p.Monic ∧ Irreducible p ∧ p ∣ f := by
@@ -1385,29 +1099,6 @@ lemma finite (hf : f ≠ 0) : Finite f.Factors := by
   exact .of_injective _
     (Subtype.impEmbedding _ (· ∈ normalizedFactors f)
       fun p hp ↦ (mem_normalizedFactors_iff hf).mpr hp).injective
-
-lemma nonempty (hu : ¬ IsUnit f) : Nonempty f.Factors :=
-  let ⟨p, hp⟩ := f.exists_monic_irreducible_factor hu
-  ⟨⟨p, hp⟩⟩
-
-
-noncomputable def linearEquivRoots :
-    {p : f.Factors // (p : K[X]).natDegree = 1} ≃ {x : K // f.eval x = 0} where
-  toFun p := ⟨-((p : f.Factors) : K[X]).coeff 0,
-    eval_eq_zero_of_dvd_of_eval_eq_zero (p : f.Factors).dvd <| by
-      conv_lhs => rw [(p : f.Factors).monic.eq_X_add_C p.2]
-      simp⟩
-  invFun x := ⟨⟨X - C (x : K), monic_X_sub_C _, irreducible_X_sub_C _,
-    dvd_iff_isRoot.mpr x.2⟩, natDegree_X_sub_C _⟩
-  left_inv p := by
-    refine Subtype.ext (Subtype.ext ?_)
-    show X - C (-((p : f.Factors) : K[X]).coeff 0) = _
-    conv_rhs => rw [(p : f.Factors).monic.eq_X_add_C p.2]
-    rw [map_neg, sub_neg_eq_add]
-  right_inv x := by
-    refine Subtype.ext ?_
-    show -(X - C (x : K)).coeff 0 = _
-    simp
 
 lemma isCoprime {p q : f.Factors} (hne : p ≠ q) : IsCoprime (p : K[X]) (q : K[X]) :=
   (Ideal.isCoprime_span_singleton_iff _ _).mp <| Ideal.isCoprime_iff_sup_eq.mpr <|
@@ -1438,30 +1129,11 @@ lemma associated_prod [Fintype f.Factors] (hf : f ≠ 0) (hsq : Squarefree f) :
     Multiset.map_id']
   exact prod_normalizedFactors hf
 
-
-lemma sum_natDegree_le [Fintype f.Factors] (hf : f ≠ 0) :
-    ∑ p : f.Factors, (p : K[X]).natDegree ≤ f.natDegree := by
-  rw [← natDegree_prod _ _ fun p _ ↦ p.ne_zero]
-  exact natDegree_le_of_dvd
-    (Fintype.prod_dvd_of_coprime (fun p q hpq ↦ isCoprime hpq) fun p ↦ p.dvd) hf
-
 lemma span_eq_iInf_span (hf : f ≠ 0) (hsq : Squarefree f) :
     Ideal.span {f} = ⨅ p : f.Factors, Ideal.span {(p : K[X])} := by
   have : Fintype f.Factors := @Fintype.ofFinite _ (finite hf)
   rw [Ideal.iInf_span_singleton fun _ _ hpq ↦ isCoprime hpq]
   exact (Ideal.span_singleton_eq_span_singleton.mpr (associated_prod hf hsq)).symm
-
-
-lemma exists_dvd_map {L : Type*} [Field L] (σ : K →+* L) (hf : f ≠ 0)
-    {q : L[X]} (hq : Prime q) (hdvd : q ∣ f.map σ) :
-    ∃ p : f.Factors, q ∣ (p : K[X]).map σ := by
-  classical
-  have h1 : Associated ((normalizedFactors f).map (Polynomial.map σ)).prod (f.map σ) := by
-    have h2 := (prod_normalizedFactors hf).map (mapRingHom σ)
-    rwa [map_multiset_prod, coe_mapRingHom] at h2
-  obtain ⟨g, hgmem, hgdvd⟩ := hq.exists_mem_multiset_dvd (hdvd.trans h1.symm.dvd)
-  obtain ⟨p₀, hp₀, rfl⟩ := Multiset.mem_map.mp hgmem
-  exact ⟨⟨p₀, (mem_normalizedFactors_iff hf).mp hp₀⟩, hgdvd⟩
 
 end Factors
 
@@ -1480,22 +1152,8 @@ instance instNumberField [NumberField K] (p : f.Factors) :
     NumberField (AdjoinRoot (p : K[X])) :=
   .of_module_finite K _
 
-
-theorem finrank_eq_natDegree (hf : f ≠ 0) : Module.finrank K (AdjoinRoot f) = f.natDegree := by
-  rw [(powerBasis hf).finrank, powerBasis_dim]
-
 lemma minpoly_root_factor (p : f.Factors) : minpoly K (root (p : K[X])) = (p : K[X]) := by
   rw [minpoly_root p.irreducible.ne_zero, p.monic.leadingCoeff, inv_one, map_one, mul_one]
-
-
-theorem discr_powerBasis_eq_discr [Fact (Irreducible f)] [Algebra.IsSeparable K (AdjoinRoot f)]
-    (hf : f.Monic) (hd : f.derivative.natDegree = f.natDegree - 1) :
-    Algebra.discr K (powerBasis hf.ne_zero).basis = f.discr := by
-  have : Module.Finite K (AdjoinRoot f) := (powerBasis hf.ne_zero).finite
-  rw [Algebra.discr_powerBasis_eq_norm, (powerBasis hf.ne_zero).finrank, powerBasis_dim,
-    powerBasis_gen, minpoly_root hf.ne_zero, hf.leadingCoeff, inv_one, map_one, mul_one,
-    aeval_eq, norm_mk_eq_resultant hf, hd, resultant_deriv (Fact.out : Irreducible f).degree_pos,
-    hf.leadingCoeff, mul_one, ← mul_assoc, ← pow_add, Even.neg_one_pow ⟨_, rfl⟩, one_mul]
 
 open IntermediateField in
 
@@ -1510,7 +1168,6 @@ lemma isSeparable_of_separable (hf : f.Separable) (p : f.Factors) :
   rw [htop] at h
   exact (isSeparable_top (F := K) (E := AdjoinRoot (p : K[X]))).mp h
 
-
 noncomputable def equivPiFactors (hf : f ≠ 0) (hsq : Squarefree f) :
     AdjoinRoot f ≃ₐ[K] ((p : f.Factors) → AdjoinRoot (p : K[X])) :=
   have : Finite f.Factors := Factors.finite hf
@@ -1524,7 +1181,6 @@ lemma equivPiFactors_mk (hf : f ≠ 0) (hsq : Squarefree f) (q : K[X]) (p : f.Fa
     equivPiFactors hf hsq (mk f q) p = mk (p : K[X]) q :=
   rfl
 
-
 noncomputable def projFactor (hf : f ≠ 0) (hsq : Squarefree f) (p : f.Factors) :
     AdjoinRoot f →+* AdjoinRoot (p : K[X]) :=
   (Pi.evalRingHom _ p).comp (equivPiFactors hf hsq).toRingEquiv.toRingHom
@@ -1534,13 +1190,11 @@ lemma projFactor_mk (hf : f ≠ 0) (hsq : Squarefree f) (q : K[X]) (p : f.Factor
     projFactor hf hsq p (mk f q) = mk (p : K[X]) q :=
   rfl
 
-
 noncomputable def modPowEquivPiFactors (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ) :
     Units.modPow (AdjoinRoot f) n ≃*
       ((p : f.Factors) → Units.modPow (AdjoinRoot (p : K[X])) n) :=
   (Units.modPow.congr (equivPiFactors hf hsq).toMulEquiv n).trans <|
     Units.modPow.piEquiv (fun p : f.Factors ↦ AdjoinRoot (p : K[X])) n
-
 
 @[simp]
 lemma modPowEquivPiFactors_unit (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ) {a : AdjoinRoot f}
@@ -1553,7 +1207,6 @@ lemma modPowEquivPiFactors_unit (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ) {a
     QuotientGroup.mulEquivPiModRangePowMonoidHom_apply]
   exact congrArg _ (Units.ext rfl)
 
-
 @[simp]
 lemma modPowEquivPiFactors_mk (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ)
     (u : (AdjoinRoot f)ˣ) (p : f.Factors) :
@@ -1563,35 +1216,9 @@ lemma modPowEquivPiFactors_mk (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ)
   rw [show u.isUnit.unit = u from Units.ext rfl] at h
   exact h.trans (congrArg QuotientGroup.mk (Units.ext rfl))
 
-
-lemma modPow_mk_eq_one_iff_forall_factors (hf : f ≠ 0) (hsq : Squarefree f) (n : ℕ)
-    (u : (AdjoinRoot f)ˣ) :
-    (QuotientGroup.mk u : Units.modPow (AdjoinRoot f) n) = 1 ↔
-      ∀ p : f.Factors,
-        (QuotientGroup.mk (Units.map (projFactor hf hsq p).toMonoidHom u) :
-          Units.modPow (AdjoinRoot (p : K[X])) n) = 1 := by
-  rw [← map_eq_one_iff (modPowEquivPiFactors hf hsq n) (modPowEquivPiFactors hf hsq n).injective,
-    funext_iff]
-  exact forall_congr' fun p ↦ by rw [modPowEquivPiFactors_mk, Pi.one_apply]
-
-
-theorem norm_eq_prod_norm_projFactor [Fintype f.Factors] (hf : f ≠ 0) (hsq : Squarefree f)
-    (a : AdjoinRoot f) :
-    Algebra.norm K a = ∏ p : f.Factors, Algebra.norm K (projFactor hf hsq p a) := by
-  rw [← Algebra.norm_eq_of_algEquiv (equivPiFactors hf hsq) a, Algebra.norm_pi]
-  rfl
-
-
-lemma norm_projFactor_mk_C_sub_X (hf : f ≠ 0) (hsq : Squarefree f) (p : f.Factors) (x : K) :
-    Algebra.norm K (projFactor hf hsq p (mk f (C x - X))) = (p : K[X]).eval x := by
-  have hd : (C x - X).natDegree = 1 := by compute_degree!
-  rw [projFactor_mk, norm_mk_eq_resultant p.monic, hd, resultant_C_sub_X _ _ _ le_rfl]
-
 end AdjoinRoot
 
 end EtaleDecomposition
-
-
 
 section NumberField
 
@@ -1601,7 +1228,6 @@ variable (K L : Type*) [Field K] [Field L] [Algebra K L]
 
 instance Rat.instIsPrincipalIdealRingRingOfIntegers : IsPrincipalIdealRing (𝓞 ℚ) :=
   .of_surjective (Rat.ringOfIntegersEquiv.symm : ℤ ≃+* 𝓞 ℚ) Rat.ringOfIntegersEquiv.symm.surjective
-
 
 theorem isIntegralClosure_int_integralClosure :
     IsIntegralClosure (integralClosure (𝓞 K) L) ℤ L := by
@@ -1613,7 +1239,6 @@ theorem isIntegralClosure_int_integralClosure :
 
 variable [NumberField K] [FiniteDimensional K L]
 
-
 theorem NumberField.finite_classGroup_integralClosure :
     Finite (ClassGroup (integralClosure (𝓞 K) L)) := by
   have : NumberField L := .of_module_finite K L
@@ -1622,7 +1247,6 @@ theorem NumberField.finite_classGroup_integralClosure :
     (S := integralClosure (𝓞 K) L) AbsoluteValue.absIsAdmissible
   exact Finite.of_fintype _
 
-
 theorem NumberField.fg_units_integralClosure :
     IsMulFG (integralClosure (𝓞 K) L)ˣ := by
   have : NumberField L := .of_module_finite K L
@@ -1630,29 +1254,7 @@ theorem NumberField.fg_units_integralClosure :
     IsIntegralClosure.equiv (𝓞 K) (integralClosure (𝓞 K) L) L (𝓞 L)
   exact Group.fg_of_surjective (f := (Units.mapEquiv e.symm.toRingEquiv.toMulEquiv).toMonoidHom) (Units.mapEquiv e.symm.toRingEquiv.toMulEquiv).surjective
 
-
-theorem NumberField.subsingleton_classGroup_integralClosure (h : IsPrincipalIdealRing (𝓞 L)) :
-    Subsingleton (ClassGroup (integralClosure (𝓞 K) L)) := by
-  have : NumberField L := .of_module_finite K L
-  have e : integralClosure (𝓞 K) L ≃ₐ[𝓞 K] 𝓞 L :=
-    IsIntegralClosure.equiv (𝓞 K) (integralClosure (𝓞 K) L) L (𝓞 L)
-  have : IsPrincipalIdealRing (integralClosure (𝓞 K) L) :=
-    IsPrincipalIdealRing.of_surjective e.symm.toRingEquiv.toRingHom e.symm.surjective
-  exact Fintype.card_le_one_iff_subsingleton.mp card_classGroup_eq_one.le
-
-
-theorem NumberField.finrank_additive_units_integralClosure :
-    Module.finrank ℤ (Additive (integralClosure (𝓞 K) L)ˣ) =
-      Module.finrank ℤ (Additive (𝓞 L)ˣ) := by
-  have : NumberField L := .of_module_finite K L
-  have e : integralClosure (𝓞 K) L ≃ₐ[𝓞 K] 𝓞 L :=
-    IsIntegralClosure.equiv (𝓞 K) (integralClosure (𝓞 K) L) L (𝓞 L)
-  exact (MulEquiv.toAdditive
-    (Units.mapEquiv e.toRingEquiv.toMulEquiv)).toIntLinearEquiv.finrank_eq
-
 end NumberField
-
-
 
 section Discriminant
 
@@ -1660,86 +1262,13 @@ open NumberField Module
 
 variable {K : Type*} [Field K] [NumberField K]
 
-
-theorem NumberField.exists_eq_discr_mul_sq (pb : PowerBasis ℚ K)
-    (hpb : IsIntegral ℤ pb.gen) {d : ℤ} (hd : Algebra.discr ℚ pb.basis = (d : ℚ)) :
-    ∃ q : ℤ, d = discr K * q ^ 2 := by
-  let b := (integralBasis K).reindex ((integralBasis K).indexEquiv pb.basis)
-  have hP (i j : Fin pb.dim) : IsIntegral ℤ (b.toMatrix pb.basis i j) := by
-    have hint : IsIntegral ℤ (pb.basis j) := by rw [pb.coe_basis]; exact hpb.pow _
-    rw [Basis.toMatrix_apply, Basis.repr_reindex_apply,
-      ← IsIntegralClosure.algebraMap_mk' (𝓞 K) (pb.basis j) hint, integralBasis_repr_apply]
-    exact isIntegral_algebraMap
-  obtain ⟨q, hq⟩ := IsIntegrallyClosed.isIntegral_iff.mp (IsIntegral.det hP)
-  rw [eq_intCast (algebraMap ℤ ℚ)] at hq
-  have key : Algebra.discr ℚ pb.basis = (b.toMatrix pb.basis).det ^ 2 * Algebra.discr ℚ b := by
-    nth_rw 1 [← b.toMatrix_map_vecMul pb.basis]
-    rw [Algebra.discr_of_matrix_vecMul]
-  have hb : Algebra.discr ℚ ⇑b = (discr K : ℚ) := by
-    rw [Basis.coe_reindex, Algebra.discr_reindex, ← coe_discr]
-  refine ⟨q, ?_⟩
-  have h : (d : ℚ) = ((discr K * q ^ 2 : ℤ) : ℚ) := by
-    push_cast
-    rw [← hd, key, hb, ← hq]
-    ring
-  exact_mod_cast h
-
-
-theorem NumberField.RingOfIntegers.finrank_additive_units_of_discr_neg (h3 : finrank ℚ K = 3)
-    (hd : discr K < 0) : finrank ℤ (Additive (𝓞 K)ˣ) = 1 := by
-  have hsign := sign_discr K
-  rw [Int.sign_eq_neg_one_of_neg hd] at hsign
-  have hodd : Odd (InfinitePlace.nrComplexPlaces K) := by
-    by_contra hc
-    rw [(Nat.not_odd_iff_even.mp hc).neg_one_pow] at hsign
-    norm_num at hsign
-  have h2 := InfinitePlace.card_add_two_mul_card_eq_rank K
-  rw [h3] at h2
-  rw [Units.finrank_eq]
-  simp only [Units.rank, InfinitePlace.card_eq_nrRealPlaces_add_nrComplexPlaces]
-  obtain ⟨k, hk⟩ := hodd
-  lia
-
-
-theorem NumberField.RingOfIntegers.finrank_additive_units_of_discr_pos (h3 : finrank ℚ K = 3)
-    (hd : 0 < discr K) : finrank ℤ (Additive (𝓞 K)ˣ) = 2 := by
-  have hsign := sign_discr K
-  rw [Int.sign_eq_one_of_pos hd] at hsign
-  have heven : Even (InfinitePlace.nrComplexPlaces K) := by
-    by_contra hc
-    rw [(Nat.not_even_iff_odd.mp hc).neg_one_pow] at hsign
-    norm_num at hsign
-  have h2 := InfinitePlace.card_add_two_mul_card_eq_rank K
-  rw [h3] at h2
-  rw [Units.finrank_eq]
-  simp only [Units.rank, InfinitePlace.card_eq_nrRealPlaces_add_nrComplexPlaces]
-  obtain ⟨k, hk⟩ := heven
-  lia
-
-
-theorem NumberField.RingOfIntegers.isPrincipalIdealRing_of_finrank_eq_three_of_abs_discr_le
-    (h3 : finrank ℚ K = 3) (hd : |discr K| ≤ 49) : IsPrincipalIdealRing (𝓞 K) := by
-  refine RingOfIntegers.isPrincipalIdealRing_of_abs_discr_lt ?_
-  have h2 := InfinitePlace.card_add_two_mul_card_eq_rank K
-  rw [h3] at h2
-  have hd' : (|discr K| : ℝ) ≤ 49 := by exact_mod_cast hd
-  have hpi := Real.pi_gt_d4
-  set s := InfinitePlace.nrComplexPlaces K
-  have hs : s ≤ 1 := by lia
-  rw [h3]
-  interval_cases s <;> norm_num <;> nlinarith
-
 end Discriminant
 
 end
 end M0
 section M1
 
-
-
 section
-
-
 
 open IsDedekindDomain IsDedekindDomain.HeightOneSpectrum
 open scoped nonZeroDivisors Classical
@@ -1747,8 +1276,6 @@ open scoped nonZeroDivisors Classical
 variable {R : Type*} [CommRing R] {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
 
 namespace FractionalIdeal
-
-
 
 section PrincipalIdeal
 
@@ -1767,12 +1294,10 @@ lemma spanSingleton_eq_one_iff {x : K} (hx : x ≠ 0) :
   · rintro ⟨a, rfl⟩
     rw [← coeIdeal_span_singleton, Ideal.span_singleton_eq_top.mpr a.isUnit, coeIdeal_top]
 
-
 lemma toPrincipalIdeal_eq_one_iff (u : Kˣ) :
     toPrincipalIdeal R K u = 1 ↔ ∃ a : Rˣ, Units.map (algebraMap R K : R →* K) a = u := by
   rw [← Units.val_inj, coe_toPrincipalIdeal, Units.val_one, spanSingleton_eq_one_iff u.ne_zero]
   exact ⟨fun ⟨a, ha⟩ ↦ ⟨a, Units.ext ha⟩, fun ⟨a, ha⟩ ↦ ⟨a, by rw [← ha]; rfl⟩⟩
-
 
 lemma _root_.ClassGroup.mk_eq_one_iff_exists {I : (FractionalIdeal R⁰ K)ˣ} :
     ClassGroup.mk K I = 1 ↔ ∃ x : Kˣ, toPrincipalIdeal R K x = I := by
@@ -1797,13 +1322,11 @@ end PrincipalIdeal
 
 variable [IsDedekindDomain R]
 
-
 noncomputable def unitOfPrime (v : HeightOneSpectrum R) : (FractionalIdeal R⁰ K)ˣ :=
   Units.mk0 (v.asIdeal : FractionalIdeal R⁰ K) (coeIdeal_ne_zero.mpr v.ne_bot)
 
 @[simp] lemma coe_unitOfPrime (v : HeightOneSpectrum R) :
     ((unitOfPrime v : (FractionalIdeal R⁰ K)ˣ) : FractionalIdeal R⁰ K) = v.asIdeal := rfl
-
 
 noncomputable def toFinsupp (I : (FractionalIdeal R⁰ K)ˣ) : HeightOneSpectrum R →₀ ℤ :=
   Finsupp.ofSupportFinite (fun v ↦ count K v (I : FractionalIdeal R⁰ K)) (by
@@ -1812,7 +1335,6 @@ noncomputable def toFinsupp (I : (FractionalIdeal R⁰ K)ˣ) : HeightOneSpectrum
 
 @[simp] lemma toFinsupp_apply (I : (FractionalIdeal R⁰ K)ˣ) (v : HeightOneSpectrum R) :
     toFinsupp I v = count K v (I : FractionalIdeal R⁰ K) := rfl
-
 
 noncomputable def ofFinsupp (g : HeightOneSpectrum R →₀ ℤ) : (FractionalIdeal R⁰ K)ˣ :=
   g.prod (fun v e ↦ unitOfPrime v ^ e)
@@ -1827,7 +1349,6 @@ lemma count_ofFinsupp (g : HeightOneSpectrum R →₀ ℤ) (v : HeightOneSpectru
     count K v ((ofFinsupp g : (FractionalIdeal R⁰ K)ˣ) : FractionalIdeal R⁰ K) = g v := by
   rw [coe_ofFinsupp, count_finsuppProd]
 
-
 lemma count_injective {I J : (FractionalIdeal R⁰ K)ˣ}
     (h : ∀ v, count K v (I : FractionalIdeal R⁰ K) = count K v (J : FractionalIdeal R⁰ K)) :
     I = J := by
@@ -1835,7 +1356,6 @@ lemma count_injective {I J : (FractionalIdeal R⁰ K)ˣ}
   rw [← finprod_heightOneSpectrum_factorization' K (Units.ne_zero I),
     ← finprod_heightOneSpectrum_factorization' K (Units.ne_zero J)]
   exact finprod_congr fun v ↦ by rw [h v]
-
 
 noncomputable def factorization :
     (FractionalIdeal R⁰ K)ˣ ≃* Multiplicative (HeightOneSpectrum R →₀ ℤ) where
@@ -1856,11 +1376,6 @@ noncomputable def factorization :
 @[simp] lemma factorization_apply (I : (FractionalIdeal R⁰ K)ˣ) (v : HeightOneSpectrum R) :
     Multiplicative.toAdd (factorization I) v = count K v (I : FractionalIdeal R⁰ K) := rfl
 
-lemma ofFinsupp_single (v : HeightOneSpectrum R) (m : ℤ) :
-    (ofFinsupp (Finsupp.single v m) : (FractionalIdeal R⁰ K)ˣ) = unitOfPrime v ^ m := by
-  rw [ofFinsupp, Finsupp.prod_single_index (zpow_zero _)]
-
-
 @[simp]
 lemma factorization_unitOfPrime (v : HeightOneSpectrum R) :
     factorization (unitOfPrime v : (FractionalIdeal R⁰ K)ˣ) =
@@ -1870,32 +1385,15 @@ lemma factorization_unitOfPrime (v : HeightOneSpectrum R) :
   rw [toAdd_ofAdd, factorization_apply, coe_unitOfPrime, Finsupp.single_apply,
     count_maximal K w v]
 
-
-lemma pow_left_injective {n : ℕ} (hn : n ≠ 0) :
-    Function.Injective fun I : (FractionalIdeal R⁰ K)ˣ ↦ I ^ n := by
-  intro I J h
-  have h2 := congrArg (Multiplicative.toAdd <| factorization ·) h
-  simp only [map_pow, toAdd_pow] at h2
-  refine factorization.injective (Multiplicative.toAdd.injective (Finsupp.ext fun v ↦ ?_))
-  have := congrArg (· v) h2
-  simp only [Finsupp.smul_apply, nsmul_eq_mul] at this
-  exact mul_left_cancel₀ (Int.natCast_ne_zero.mpr hn) this
-
-
 noncomputable def _root_.IsDedekindDomain.HeightOneSpectrum.classGroupMk
     (v : HeightOneSpectrum R) : ClassGroup R :=
   ClassGroup.mk0 ⟨v.asIdeal, mem_nonZeroDivisors_of_ne_zero v.ne_bot⟩
-
-lemma _root_.IsDedekindDomain.HeightOneSpectrum.classGroupMk_eq_one_iff
-    (v : HeightOneSpectrum R) : v.classGroupMk = 1 ↔ v.asIdeal.IsPrincipal :=
-  ClassGroup.mk0_eq_one_iff _
 
 lemma _root_.IsDedekindDomain.HeightOneSpectrum.classGroupMk_eq_mk_unitOfPrime (K : Type*)
     [Field K] [Algebra R K] [IsFractionRing R K] (v : HeightOneSpectrum R) :
     v.classGroupMk = ClassGroup.mk K (unitOfPrime v) := by
   rw [HeightOneSpectrum.classGroupMk, ← ClassGroup.mk_mk0 K]
   exact congrArg _ (Units.ext rfl)
-
 
 lemma _root_.IsDedekindDomain.HeightOneSpectrum.exists_pow_eq_span [Finite (ClassGroup R)]
     (v : HeightOneSpectrum R) :
@@ -1913,7 +1411,6 @@ lemma _root_.IsDedekindDomain.HeightOneSpectrum.exists_pow_eq_span [Finite (Clas
   rintro rfl
   exact pow_ne_zero _ v.ne_bot (hπ.trans (by simp))
 
-
 lemma mk_mem_closure_of_count_eq_zero {T : Set (HeightOneSpectrum R)}
     {I : (FractionalIdeal R⁰ K)ˣ}
     (h : ∀ v ∉ T, count K v (I : FractionalIdeal R⁰ K) = 0) :
@@ -1929,7 +1426,6 @@ lemma mk_mem_closure_of_count_eq_zero {T : Set (HeightOneSpectrum R)}
   rw [map_zpow, ← v.classGroupMk_eq_mk_unitOfPrime K]
   exact Subgroup.zpow_mem _ (Subgroup.subset_closure (Set.mem_image_of_mem _ hvT)) _
 
-
 lemma mk0_mem_closure_of_count_eq {T : Set (HeightOneSpectrum R)} {J : (Ideal R)⁰} {x : Kˣ}
     (h : ∀ v ∉ T, count K v ((J : Ideal R) : FractionalIdeal R⁰ K) =
       count K v (spanSingleton R⁰ (x : K))) :
@@ -1942,7 +1438,6 @@ lemma mk0_mem_closure_of_count_eq {T : Set (HeightOneSpectrum R)} {J : (Ideal R)
   rw [Units.val_mul, count_mul K v (Units.ne_zero _) (Units.ne_zero _),
     Units.val_inv_eq_inv_val, count_inv, FractionalIdeal.coe_mk0, coe_toPrincipalIdeal, h v hv]
   exact add_neg_cancel _
-
 
 theorem valuation_eq_exp_neg_count (v : HeightOneSpectrum R) {x : K} (hx : x ≠ 0) :
     v.valuation K x = WithZero.exp (- count K v (spanSingleton R⁰ x)) := by
@@ -1967,7 +1462,6 @@ theorem valuation_eq_exp_neg_count (v : HeightOneSpectrum R) {x : K} (hx : x ≠
   congr 1
   ring
 
-
 theorem toAdd_valuationOfNeZero (v : HeightOneSpectrum R) (x : Kˣ) :
     Multiplicative.toAdd (v.valuationOfNeZero x) =
       - count K v (spanSingleton R⁰ (x : K)) := by
@@ -1977,12 +1471,9 @@ theorem toAdd_valuationOfNeZero (v : HeightOneSpectrum R) (x : Kˣ) :
   rw [WithZero.exp_eq_coe_ofAdd, WithZero.coe_inj] at h
   rw [h, toAdd_ofAdd]
 
-
-
 section NthRoot
 
 variable (R K)
-
 
 def nDivisible (n : ℕ) : Subgroup (FractionalIdeal R⁰ K)ˣ where
   carrier := {I | ∀ v, (n : ℤ) ∣ count K v (I : FractionalIdeal R⁰ K)}
@@ -1998,7 +1489,6 @@ lemma mem_nDivisible {n : ℕ} {I : (FractionalIdeal R⁰ K)ˣ} :
     I ∈ nDivisible R K n ↔ ∀ v, (n : ℤ) ∣ count K v (I : FractionalIdeal R⁰ K) :=
   Iff.rfl
 
-
 noncomputable def nthRootFun (n : ℕ) (I : (FractionalIdeal R⁰ K)ˣ) : (FractionalIdeal R⁰ K)ˣ :=
   ofFinsupp (Finsupp.mapRange (· / (n:ℤ)) (by simp) (toFinsupp I))
 
@@ -2006,7 +1496,6 @@ lemma count_nthRootFun (n : ℕ) (I : (FractionalIdeal R⁰ K)ˣ) (v : HeightOne
     count K v (nthRootFun R K n I : FractionalIdeal R⁰ K) =
       count K v (I : FractionalIdeal R⁰ K) / n := by
   rw [nthRootFun, count_ofFinsupp, Finsupp.mapRange_apply, toFinsupp_apply]
-
 
 noncomputable def nthRootHom (n : ℕ) : nDivisible R K n →* (FractionalIdeal R⁰ K)ˣ where
   toFun I := nthRootFun R K n (I : (FractionalIdeal R⁰ K)ˣ)
@@ -2021,7 +1510,6 @@ variable {R K} in
 @[simp] lemma nthRootHom_apply (n : ℕ) (I : nDivisible R K n) :
     nthRootHom R K n I = nthRootFun R K n (I : (FractionalIdeal R⁰ K)ˣ) := rfl
 
-
 lemma nthRootHom_pow (n : ℕ) (I : nDivisible R K n) :
     (nthRootHom R K n I) ^ n = (I : (FractionalIdeal R⁰ K)ˣ) := by
   apply count_injective
@@ -2029,21 +1517,11 @@ lemma nthRootHom_pow (n : ℕ) (I : nDivisible R K n) :
   rw [Units.val_pow_eq_pow_val, count_pow, nthRootHom_apply,
     count_nthRootFun, Int.mul_ediv_cancel' (I.2 v)]
 
-
-lemma exists_pow_eq (n : ℕ) {I : (FractionalIdeal R⁰ K)ˣ}
-    (h : ∀ v, (n : ℤ) ∣ count K v (I : FractionalIdeal R⁰ K)) :
-    ∃ J : (FractionalIdeal R⁰ K)ˣ, J ^ n = I :=
-  ⟨nthRootHom R K n ⟨I, h⟩, nthRootHom_pow R K n ⟨I, h⟩⟩
-
 end NthRoot
-
-
 
 section NthRootClass
 
-
 variable (R K)
-
 
 def unitsNDivisible (n : ℕ) : Subgroup Kˣ :=
   Subgroup.comap (toPrincipalIdeal R K) (nDivisible R K n)
@@ -2054,7 +1532,6 @@ lemma mem_unitsNDivisible {n : ℕ} {u : Kˣ} :
   rw [unitsNDivisible, Subgroup.mem_comap, mem_nDivisible]
   simp only [coe_toPrincipalIdeal]
 
-
 def unitsNDivisibleToNDivisible (n : ℕ) :
     unitsNDivisible R K n →* nDivisible R K n :=
   (toPrincipalIdeal R K).restrict fun _ hx ↦ hx
@@ -2062,7 +1539,6 @@ def unitsNDivisibleToNDivisible (n : ℕ) :
 @[simp] lemma coe_unitsNDivisibleToNDivisible (n : ℕ) (u : unitsNDivisible R K n) :
     (unitsNDivisibleToNDivisible R K n u : (FractionalIdeal R⁰ K)ˣ) =
       toPrincipalIdeal R K (u : Kˣ) := rfl
-
 
 noncomputable def nthRootClass (n : ℕ) : unitsNDivisible R K n →* ClassGroup R :=
   (ClassGroup.mk K).comp ((nthRootHom R K n).comp (unitsNDivisibleToNDivisible R K n))
@@ -2072,7 +1548,6 @@ lemma nthRootClass_apply (n : ℕ) (u : unitsNDivisible R K n) :
     nthRootClass R K n u =
       ClassGroup.mk K (nthRootHom R K n (unitsNDivisibleToNDivisible R K n u)) :=
   rfl
-
 
 lemma nthRootClass_eq_one_iff {n : ℕ} (hn : n ≠ 0) (u : unitsNDivisible R K n) :
     nthRootClass R K n u = 1 ↔
@@ -2107,11 +1582,7 @@ end
 end M1
 section M2
 
-
-
 section
-
-
 
 open IsDedekindDomain FractionalIdeal
 
@@ -2120,7 +1591,6 @@ open scoped nonZeroDivisors Classical
 section DenomIdeal
 
 variable {R : Type*} [CommRing R] (K : Type*) [CommRing K] [Algebra R K]
-
 
 abbrev IsDedekindDomain.SInteger.denomIdeal (x : K) : Ideal R := (1 : Submodule R K).colon {x}
 
@@ -2135,7 +1605,6 @@ section IdealExtension
 
 variable {R : Type*} [CommRing R] {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
   [IsDedekindDomain R]
-
 
 theorem Ideal.map_eq_top_of_inv_subset {A : Subalgebra R K} {I : Ideal R} (hI : I ≠ ⊥)
     (h : (((I : FractionalIdeal R⁰ K)⁻¹ : FractionalIdeal R⁰ K) : Set K) ⊆ A) :
@@ -2156,15 +1625,11 @@ namespace IsDedekindDomain.SInteger
 variable {R : Type*} [CommRing R] [IsDedekindDomain R] (K : Type*) [Field K] [Algebra R K]
   [IsFractionRing R K] (S : Set (HeightOneSpectrum R))
 
-lemma mem_integer_iff {x : K} : x ∈ S.integer K ↔ ∀ v ∉ S, v.valuation K x ≤ 1 := Iff.rfl
-
 lemma toSubring_le_valuationSubring {v : HeightOneSpectrum R} (hv : v ∉ S) :
     (S.integer K).toSubring ≤ (v.valuation K).valuationSubring.toSubring :=
   fun _ hx ↦ hx v hv
 
-
 example : IsFractionRing (S.integer K) K := inferInstance
-
 
 instance isIntegrallyClosed : IsIntegrallyClosed (S.integer K) := by
   rw [isIntegrallyClosed_iff K]
@@ -2179,14 +1644,10 @@ instance isIntegrallyClosed : IsIntegrallyClosed (S.integer K) := by
   rw [← hy]
   exact y.property
 
-
-
-
 lemma exists_mem_notMem {v w : HeightOneSpectrum R} (h : w ≠ v) :
     ∃ a ∈ v.asIdeal, a ∉ w.asIdeal := by
   by_contra! hc
   exact h (HeightOneSpectrum.ext (v.isMaximal.eq_of_le w.isPrime.ne_top hc).symm)
-
 
 lemma mem_integer_of_mem_inv {v : HeightOneSpectrum R} (hv : v ∈ S) {y : K}
     (hy : y ∈ (v.asIdeal : FractionalIdeal R⁰ K)⁻¹) : y ∈ S.integer K := by
@@ -2199,13 +1660,9 @@ lemma mem_integer_of_mem_inv {v : HeightOneSpectrum R} (hv : v ∈ S) {y : K}
   have h2 : w.valuation K (y * algebraMap R K a) ≤ 1 := hr ▸ w.valuation_le_one r
   rwa [map_mul, w.valuation_eq_one_iff_notMem.mpr haw, mul_one] at h2
 
-
 lemma map_asIdeal_eq_top {v : HeightOneSpectrum R} (hv : v ∈ S) :
     Ideal.map (algebraMap R (S.integer K)) v.asIdeal = ⊤ :=
   Ideal.map_eq_top_of_inv_subset v.ne_bot fun _ hy ↦ mem_integer_of_mem_inv K S hv hy
-
-
-
 
 lemma denomIdeal_not_le {x : K} (hx : x ∈ S.integer K) {w : HeightOneSpectrum R} (hw : w ∉ S) :
     ¬ denomIdeal K x ≤ w.asIdeal := by
@@ -2214,13 +1671,11 @@ lemma denomIdeal_not_le {x : K} (hx : x ∈ S.integer K) {w : HeightOneSpectrum 
   rw [mem_denomIdeal_iff]
   exact ⟨n, by rw [mul_comm]; exact hnd⟩
 
-
 lemma denomIdeal_ne_bot (x : K) : denomIdeal K x ≠ (⊥ : Ideal R) := by
   obtain ⟨⟨a, b, hb⟩, hab⟩ := IsLocalization.surj R⁰ x
   refine fun h0 ↦ nonZeroDivisors.ne_zero hb ?_
   have : b ∈ denomIdeal K x := by rw [mem_denomIdeal_iff]; exact ⟨a, by rw [mul_comm]; exact hab⟩
   simpa [h0] using this
-
 
 lemma map_denomIdeal_eq_top {x : K} (hx : x ∈ S.integer K) :
     Ideal.map (algebraMap R (S.integer K)) (denomIdeal K x) = ⊤ := by
@@ -2235,7 +1690,6 @@ lemma map_denomIdeal_eq_top {x : K} (hx : x ∈ S.integer K) :
     by_contra fun hwn ↦ denomIdeal_not_le K S hx hwn h𝔭le
   have htop := map_asIdeal_eq_top K S hwS
   exact hM.ne_top (top_le_iff.mp (htop.ge.trans Ideal.map_comap_le))
-
 
 theorem map_comap_eq (I : Ideal (S.integer K)) :
     Ideal.map (algebraMap R (S.integer K)) (I.comap (algebraMap R (S.integer K))) = I := by
@@ -2252,21 +1706,16 @@ theorem map_comap_eq (I : Ideal (S.integer K)) :
     Ideal.map_le_iff_le_comap.mpr fun d hd ↦ Submodule.mem_colon_singleton.mpr (key d hd)
   simpa using hsub ((Ideal.eq_top_iff_one _).mp (map_denomIdeal_eq_top K S x.property))
 
-
-
-
 instance isNoetherianRing : IsNoetherianRing (S.integer K) := by
   refine (isNoetherianRing_iff_ideal_fg _).mpr fun I ↦ ?_
   rw [← map_comap_eq K S I]
   exact Ideal.FG.map (IsNoetherian.noetherian (R := R) (I.comap (algebraMap R (S.integer K))))
     (algebraMap R (S.integer K))
 
-
 lemma comap_ne_bot {P : Ideal (S.integer K)} (hP : P ≠ ⊥) :
     P.comap (algebraMap R (S.integer K)) ≠ ⊥ := by
   intro h0
   exact hP (by rw [← map_comap_eq K S P, h0, Ideal.map_bot])
-
 
 instance dimensionLEOne : Ring.DimensionLEOne (S.integer K) := by
   refine ⟨fun {P} hP hPp ↦ ?_⟩
@@ -2285,11 +1734,7 @@ instance dimensionLEOne : Ring.DimensionLEOne (S.integer K) := by
   
   rwa [← map_comap_eq K S P, heq, map_comap_eq K S M]
 
-
 instance isDedekindDomain : IsDedekindDomain (S.integer K) where
-
-
-
 
 lemma map_asIdeal_ne_top {v : HeightOneSpectrum R} (hv : v ∉ S) :
     Ideal.map (algebraMap R (S.integer K)) v.asIdeal ≠ ⊤ := by
@@ -2316,14 +1761,12 @@ lemma isMaximal_map_asIdeal {v : HeightOneSpectrum R} (hv : v ∉ S) :
     (v.isMaximal.eq_of_le (hM.isPrime.comap f).ne_top hcle).symm
   rwa [← map_comap_eq K S M, hceq] at hM
 
-
 lemma map_asIdeal_ne_bot {v : HeightOneSpectrum R} (hv : v ∉ S) :
     Ideal.map (algebraMap R (S.integer K)) v.asIdeal ≠ ⊥ := by
   intro h
   refine v.ne_bot ?_
   rw [← comap_map_asIdeal K S hv, h,
     Ideal.comap_bot_of_injective _ (FaithfulSMul.algebraMap_injective R (S.integer K))]
-
 
 noncomputable def primeOfNotMem {v : HeightOneSpectrum R} (hv : v ∉ S) :
     HeightOneSpectrum (S.integer K) where
@@ -2334,7 +1777,6 @@ noncomputable def primeOfNotMem {v : HeightOneSpectrum R} (hv : v ∉ S) :
 @[simp] lemma primeOfNotMem_asIdeal {v : HeightOneSpectrum R} (hv : v ∉ S) :
     (primeOfNotMem K S hv).asIdeal = Ideal.map (algebraMap R (S.integer K)) v.asIdeal :=
   rfl
-
 
 noncomputable def primeBelow (P : HeightOneSpectrum (S.integer K)) : HeightOneSpectrum R where
   asIdeal := P.asIdeal.comap (algebraMap R (S.integer K))
@@ -2351,7 +1793,6 @@ lemma primeBelow_notMem (P : HeightOneSpectrum (S.integer K)) : primeBelow K S P
   rw [primeBelow_asIdeal, map_comap_eq] at h1
   exact P.isPrime.ne_top h1
 
-
 noncomputable def heightOneSpectrumEquiv :
     {v : HeightOneSpectrum R // v ∉ S} ≃ HeightOneSpectrum (S.integer K) where
   toFun v := primeOfNotMem K S v.property
@@ -2366,7 +1807,6 @@ noncomputable def heightOneSpectrumEquiv :
 @[simp] lemma heightOneSpectrumEquiv_symm_apply (P : HeightOneSpectrum (S.integer K)) :
     ((heightOneSpectrumEquiv K S).symm P : HeightOneSpectrum R) = primeBelow K S P :=
   rfl
-
 
 lemma comap_map_pow {v : HeightOneSpectrum R} (hv : v ∉ S) (n : ℕ) :
     (Ideal.map (algebraMap R (S.integer K)) (v.asIdeal ^ n)).comap
@@ -2384,7 +1824,6 @@ lemma comap_map_pow {v : HeightOneSpectrum R} (hv : v ∉ S) (n : ℕ) :
       Ideal.map f (v.asIdeal ^ n) := map_comap_eq K S _
   rw [hassoc, Ideal.map_pow, Ideal.map_pow] at hmapQ
   rw [hassoc, (pow_inj_of_not_isUnit hPnu hP0).mp hmapQ]
-
 
 lemma intValuationDef_map {v : HeightOneSpectrum R} (hv : v ∉ S) (a : R) :
     (primeOfNotMem K S hv).intValuationDef (algebraMap R (S.integer K) a) =
@@ -2407,7 +1846,6 @@ lemma intValuationDef_map {v : HeightOneSpectrum R} (hv : v ∉ S) (a : R) :
   · exact ((primeOfNotMem K S hv).le_count_iff hfa _).mpr
       ((hmem _).mp ((v.le_count_iff ha _).mp le_rfl))
 
-
 lemma valuation_heightOneSpectrumEquiv (v : {v : HeightOneSpectrum R // v ∉ S}) (x : K) :
     (heightOneSpectrumEquiv K S v).valuation K x = (v : HeightOneSpectrum R).valuation K x := by
   have hR (a : R) : (heightOneSpectrumEquiv K S v).valuation K (algebraMap R K a) =
@@ -2420,13 +1858,9 @@ lemma valuation_heightOneSpectrumEquiv (v : {v : HeightOneSpectrum R // v ∉ S}
   obtain ⟨a, b, -, rfl⟩ := IsFractionRing.div_surjective (A := R) x
   rw [map_div₀, map_div₀, hR a, hR b]
 
-
-
-
 instance : Module.IsTorsionFree R (S.integer K) := by
   rw [Module.isTorsionFree_iff_algebraMap_injective]
   exact FaithfulSMul.algebraMap_injective R (S.integer K)
-
 
 lemma extendedHom_surjective :
     Function.Surjective (ClassGroup.extendedHom R (S.integer K)) := by
@@ -2439,15 +1873,12 @@ lemma extendedHom_surjective :
   rw [ClassGroup.extendedHom_mk0]
   exact congrArg _ (Subtype.ext (map_comap_eq K S _))
 
-
 instance finite_classGroup [Finite (ClassGroup R)] : Finite (ClassGroup (S.integer K)) :=
   .of_surjective _ (extendedHom_surjective K S)
-
 
 instance subsingleton_classGroup [Subsingleton (ClassGroup R)] :
     Subsingleton (ClassGroup (S.integer K)) :=
   (extendedHom_surjective K S).subsingleton
-
 
 lemma map_le_map_pow_iff {v : HeightOneSpectrum R} (hv : v ∉ S) (J : Ideal R) (k : ℕ) :
     Ideal.map (algebraMap R (S.integer K)) J ≤ (primeOfNotMem K S hv).asIdeal ^ k ↔
@@ -2455,7 +1886,6 @@ lemma map_le_map_pow_iff {v : HeightOneSpectrum R} (hv : v ∉ S) (J : Ideal R) 
   rw [primeOfNotMem_asIdeal, ← Ideal.map_pow]
   exact ⟨fun h ↦ Ideal.le_comap_map.trans ((Ideal.comap_mono h).trans (comap_map_pow K S hv k).le),
     Ideal.map_mono⟩
-
 
 lemma count_map_coeIdeal {v : HeightOneSpectrum R} (hv : v ∉ S) {J : Ideal R} (hJ : J ≠ ⊥) :
     count K (primeOfNotMem K S hv)
@@ -2470,14 +1900,12 @@ lemma count_map_coeIdeal {v : HeightOneSpectrum R} (hv : v ∉ S) {J : Ideal R} 
     (((primeOfNotMem K S hv).le_count_iff_le hmJ _).mpr ((map_le_map_pow_iff K S hv J _).mpr
       ((v.le_count_iff_le hJ _).mp le_rfl)))
 
-
 lemma count_spanSingleton_primeOfNotMem {v : HeightOneSpectrum R} (hv : v ∉ S) (x : Kˣ) :
     count K (primeOfNotMem K S hv) (spanSingleton (S.integer K)⁰ (x : K)) =
       count K v (spanSingleton R⁰ (x : K)) := by
   refine neg_injective (WithZero.exp_injective ?_)
   rw [← valuation_eq_exp_neg_count _ x.ne_zero, ← valuation_eq_exp_neg_count v x.ne_zero]
   exact valuation_heightOneSpectrumEquiv K S ⟨v, hv⟩ (x : K)
-
 
 lemma closure_le_ker_extendedHom :
     Subgroup.closure (HeightOneSpectrum.classGroupMk '' S) ≤
@@ -2490,7 +1918,6 @@ lemma closure_le_ker_extendedHom :
   show (Ideal.map (algebraMap R (S.integer K)) v.asIdeal).IsPrincipal
   rw [map_asIdeal_eq_top K S hv]
   exact ⟨1, by simp⟩
-
 
 lemma ker_extendedHom_le :
     (ClassGroup.extendedHom R (S.integer K)).ker ≤
@@ -2510,18 +1937,10 @@ lemma ker_extendedHom_le :
   rw [← count_map_coeIdeal K S hv (mem_nonZeroDivisors_iff_ne_zero.mp J.2), ← hxval,
     count_spanSingleton_primeOfNotMem K S hv x]
 
-
 lemma ker_extendedHom :
     (ClassGroup.extendedHom R (S.integer K)).ker =
       Subgroup.closure (HeightOneSpectrum.classGroupMk '' S) :=
   le_antisymm (ker_extendedHom_le K S) (closure_le_ker_extendedHom K S)
-
-
-noncomputable def classGroupEquiv :
-    ClassGroup (S.integer K) ≃*
-      ClassGroup R ⧸ Subgroup.closure (HeightOneSpectrum.classGroupMk '' S) :=
-  (QuotientGroup.quotientKerEquivOfSurjective _ (extendedHom_surjective K S)).symm.trans
-    (QuotientGroup.quotientMulEquivOfEq (ker_extendedHom K S))
 
 end IsDedekindDomain.SInteger
 
@@ -2529,29 +1948,20 @@ end
 end M2
 section M3
 
-
-
 section
-
-
 
 open IsDedekindDomain IsDedekindDomain.HeightOneSpectrum FractionalIdeal
 
 open scoped nonZeroDivisors
 
-
-
-
 theorem Group.fg_of_module_finite_int {G : Type*} [CommGroup G]
     (h : Module.Finite ℤ (Additive G)) : IsMulFG G :=
   (GroupFG.iff_add_fg).mpr (Module.Finite.iff_addGroup_fg.mp h)
-
 
 theorem Subgroup.fg_of_commGroup_fg {G : Type*} [CommGroup G] [IsMulFG G] (H : Subgroup G) :
     IsMulFG H :=
   Group.fg_of_module_finite_int <| Module.Finite.iff_fg.mpr <|
     IsNoetherian.noetherian (R := ℤ) (AddSubgroup.toIntSubmodule H.toAddSubgroup)
-
 
 theorem Group.fg_of_fg_ker_of_fg_range {G H : Type*} [Group G] [Group H] (φ : G →* H)
     (hker : IsMulFG φ.ker) (hrange : IsMulFG φ.range) : IsMulFG G := by
@@ -2566,37 +1976,6 @@ theorem Group.fg_of_fg_ker_of_fg_range {G H : Type*} [Group G] [Group H] (φ : G
     (le_antisymm (Subgroup.map_mono le_top) ?_)
   rw [← MonoidHom.range_eq_map, ← hT, MonoidHom.map_closure, Set.image_union]
   exact Subgroup.closure_mono (hTV.trans Set.subset_union_left)
-
-
-theorem Subgroup.two_mul_card_inf_ker_le {G H : Type*} [Group G] [Group H] {X : Subgroup G}
-    [Finite X] (φ : G →* H) {x : G} (hx : x ∈ X) (hφx : φ x ≠ 1) :
-    2 * Nat.card (X ⊓ φ.ker : Subgroup G) ≤ Nat.card X := by
-  set ψ := φ.comp X.subtype with hψ
-  have : Finite ψ.range := Finite.of_surjective _ ψ.rangeRestrict_surjective
-  have hker : Nat.card ψ.ker = Nat.card (X ⊓ φ.ker : Subgroup G) :=
-    Nat.card_congr ⟨fun a ↦ ⟨a.1, a.1.2, a.2⟩, fun a ↦ ⟨⟨a.1, a.2.1⟩, a.2.2⟩,
-      fun a ↦ rfl, fun a ↦ rfl⟩
-  have hrange : 2 ≤ Nat.card ψ.range := by
-    have : Nontrivial ψ.range :=
-      ⟨1, ⟨ψ ⟨x, hx⟩, MonoidHom.mem_range.mpr ⟨⟨x, hx⟩, rfl⟩⟩,
-        fun hc ↦ hφx (Subtype.ext_iff.mp hc).symm⟩
-    exact Finite.one_lt_card
-  calc 2 * Nat.card (X ⊓ φ.ker : Subgroup G) = 2 * Nat.card ψ.ker := by rw [hker]
-    _ ≤ Nat.card ψ.range * Nat.card ψ.ker := Nat.mul_le_mul_right _ hrange
-    _ = Nat.card X := by rw [mul_comm]; rw [← Subgroup.index_ker, Subgroup.card_mul_index]
-
-lemma AddMonoidHom.ker_nsmulAddMonoidHom {G : Type*} [AddCommGroup G] [HasUniqueDiv G] {n : ℕ}
-    (hn : n ≠ 0) : (nsmulAddMonoidHom (α := G) n).ker = ⊥ :=
-  AddMonoidHom.ker_eq_bot _ fun _ _ hab ↦
-    nsmul_right_injective hn (by simpa only [nsmulAddMonoidHom_apply] using hab)
-
-
-lemma AddMonoidHom.range_nsmulAddMonoidHom (R : Type*) [CommRing R] (n : ℕ) :
-    (nsmulAddMonoidHom (α := R) n).range = (Ideal.span {(n : R)}).toAddSubgroup := by
-  ext x
-  simp only [AddMonoidHom.mem_range, nsmulAddMonoidHom_apply, Submodule.mem_toAddSubgroup,
-    Ideal.mem_span_singleton']
-  constructor <;> exact fun ⟨c, hc⟩ ↦ ⟨c, by rw [← hc, nsmul_eq_mul, mul_comm]⟩
 
 open AddSubgroup in
 
@@ -2652,52 +2031,6 @@ private lemma relIndex_sup_ker_mul_card_ker {G : Type*} [AddCommGroup G]
   rw [← h2, ← h3]
   exact (AddSubgroup.card_eq_card_quotient_mul_card_addSubgroup _).symm
 
-open AddSubgroup in
-
-theorem AddSubgroup.index_range_nsmul_mul_card_ker {G : Type*} [AddCommGroup G]
-    (U : AddSubgroup G) [U.FiniteIndex] (n : ℕ) :
-    (nsmulAddMonoidHom (α := G) n).range.index *
-        Nat.card ((nsmulAddMonoidHom (α := U) n)).ker =
-      Nat.card ((nsmulAddMonoidHom (α := G) n)).ker *
-        (nsmulAddMonoidHom (α := U) n).range.index := by
-  set φG := nsmulAddMonoidHom (α := G) n
-  set φU := nsmulAddMonoidHom (α := U) n
-  set B : AddSubgroup G := (φG.comp U.subtype).range
-  set C : AddSubgroup G := φG.ker ⊔ U
-  
-  have hBA : B ≤ φG.range := by
-    rintro _ ⟨u, rfl⟩
-    exact ⟨u, rfl⟩
-  have hBU : B ≤ U := by
-    rintro _ ⟨u, rfl⟩
-    exact U.nsmul_mem u.2 n
-  have hUC : U ≤ C := le_sup_right
-  
-  have hrBU : B.relIndex U = φU.range.index := by
-    have h : B.addSubgroupOf U = φU.range := by
-      ext u
-      exact ⟨fun ⟨w, hw⟩ ↦ ⟨w, Subtype.ext hw⟩, fun ⟨w, hw⟩ ↦ ⟨w, congrArg Subtype.val hw⟩⟩
-    rw [relIndex, h]
-  have hrBA : B.relIndex φG.range = C.index := relIndex_range_comp_subtype U n
-  have hUK : U.relIndex C * Nat.card φU.ker = Nat.card φG.ker :=
-    relIndex_sup_ker_mul_card_ker U n
-  
-  have h24 : C.index * φG.range.index = φU.range.index * U.index := by
-    rw [← hrBA, ← hrBU, relIndex_mul_index hBA, relIndex_mul_index hBU]
-  have hCne : C.index ≠ 0 := by
-    intro h
-    exact FiniteIndex.index_ne_zero (H := U)
-      (Nat.eq_zero_of_zero_dvd (h ▸ AddSubgroup.index_dvd_of_le hUC))
-  have hA : φG.range.index = φU.range.index * U.relIndex C := by
-    refine Nat.eq_of_mul_eq_mul_left (Nat.pos_of_ne_zero hCne) ?_
-    rw [h24, ← relIndex_mul_index hUC]
-    ring
-  calc φG.range.index * Nat.card φU.ker
-      = φU.range.index * (U.relIndex C * Nat.card φU.ker) := by rw [hA]; ring
-    _ = φU.range.index * Nat.card φG.ker := by rw [hUK]
-    _ = Nat.card φG.ker * φU.range.index := mul_comm _ _
-
-
 lemma AddEquiv.map_ker_nsmulAddMonoidHom {M N : Type*} [AddCommGroup M] [AddCommGroup N]
     (e : M ≃+ N) (n : ℕ) :
     ((nsmulAddMonoidHom (α := M) n).ker).map e.toAddMonoidHom =
@@ -2706,13 +2039,6 @@ lemma AddEquiv.map_ker_nsmulAddMonoidHom {M N : Type*} [AddCommGroup M] [AddComm
   rw [AddSubgroup.mem_map_equiv]
   simp only [AddMonoidHom.mem_ker, nsmulAddMonoidHom_apply]
   rw [← map_nsmul, EmbeddingLike.map_eq_zero_iff]
-
-
-lemma AddEquiv.index_range_nsmulAddMonoidHom {M N : Type*} [AddCommGroup M] [AddCommGroup N]
-    (e : M ≃+ N) (n : ℕ) :
-    (nsmulAddMonoidHom (α := M) n).range.index = (nsmulAddMonoidHom (α := N) n).range.index := by
-  simpa [AddEquiv.map_range_nsmulAddMonoidHom]
-    using (AddSubgroup.index_map_equiv (nsmulAddMonoidHom (α := M) n).range e).symm
 
 lemma nsmulAddMonoidHom_range_prod (A B : Type*) [AddCommGroup A] [AddCommGroup B] (n : ℕ) :
     (nsmulAddMonoidHom (α := A × B) n).range =
@@ -2727,7 +2053,6 @@ lemma nsmulAddMonoidHom_ker_prod (A B : Type*) [AddCommGroup A] [AddCommGroup B]
       ((nsmulAddMonoidHom (α := A) n).ker).prod (nsmulAddMonoidHom (α := B) n).ker := by
   ext x
   simp [AddMonoidHom.mem_ker, AddSubgroup.mem_prod, Prod.ext_iff]
-
 
 lemma Module.rank_eq_zero_of_finite (R M : Type*) [Ring R] [CharZero R] [AddCommGroup M]
     [Module R M] [Finite M] :
@@ -2798,7 +2123,6 @@ theorem CommGroup.card_modPow (G : Type*) [CommGroup G] [IsMulFG G] {n : ℕ} (h
   rw [hrange, hker, ← Subgroup.index_eq_card]
   exact AddSubgroup.index_range_nsmul_of_fg (Additive G) hn
 
-
 theorem Units.card_ker_powMonoidHom_two (R : Type*) [CommRing R] [IsDomain R]
     (h2 : ringChar R ≠ 2) :
     Nat.card ((powMonoidHom 2 : Rˣ →* Rˣ).ker) = 2 := by
@@ -2820,36 +2144,12 @@ theorem Units.card_ker_powMonoidHom_two (R : Type*) [CommRing R] [IsDomain R]
   haveI : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   exact orderOf_eq_prime (by ext; simp) hne
 
-open Module in
-
-theorem Units.card_modPow_two (R : Type*) [CommRing R] [IsDomain R] [IsMulFG Rˣ]
-    (h2 : ringChar R ≠ 2) :
-    Nat.card (Units.modPow R 2) = 2 ^ (finrank ℤ (Additive Rˣ) + 1) := by
-  rw [Units.modPow, CommGroup.card_modPow Rˣ two_ne_zero, Units.card_ker_powMonoidHom_two R h2,
-    pow_succ]
-
-open Module in
-
-theorem AddCommGroup.nonempty_addEquiv_int_of_finrank_le_one {G : Type*} [AddCommGroup G]
-    [IsAddFG G] [HasUniqueDiv G] [Nontrivial G] (h : Module.finrank ℤ G ≤ 1) :
-    Nonempty (G ≃+ ℤ) := by
-  have hfin : Module.Finite ℤ G := Module.Finite.iff_addGroup_fg.mpr ‹_›
-  have h1 : Module.finrank ℤ G = 1 := le_antisymm h Module.finrank_pos
-  have hcard : Fintype.card (Module.Free.ChooseBasisIndex ℤ G) = 1 := by
-    rw [← Module.finrank_eq_card_chooseBasisIndex, h1]
-  obtain ⟨u⟩ := Fintype.card_eq_one_iff_nonempty_unique.mp hcard
-  exact ⟨((Module.Free.chooseBasis ℤ G).equiv (Basis.singleton Unit ℤ)
-    (Equiv.equivPUnit _)).toAddEquiv⟩
-
 namespace IsDedekindDomain
 
 variable {R : Type*} [CommRing R] [IsDedekindDomain R] (K : Type*) [Field K] [Algebra R K]
   [IsFractionRing R K]
 
-
-
 variable (S : Set (HeightOneSpectrum R))
-
 
 noncomputable def sUnitValuation : S.unit K →* (S → Multiplicative ℤ) where
   toFun x v := (v : HeightOneSpectrum R).valuationOfNeZero (x : Kˣ)
@@ -2860,7 +2160,6 @@ noncomputable def sUnitValuation : S.unit K →* (S → Multiplicative ℤ) wher
 lemma sUnitValuation_apply (x : S.unit K) (v : S) :
     sUnitValuation K S x v = (v : HeightOneSpectrum R).valuationOfNeZero (x : Kˣ) :=
   rfl
-
 
 theorem ker_sUnitValuation :
     (sUnitValuation K S).ker =
@@ -2890,7 +2189,6 @@ lemma coe_unitsEquivEmptyUnit (a : Rˣ) :
       Units.map (algebraMap R K : R →* K) a :=
   Units.ext rfl
 
-
 theorem fg_sUnit [IsMulFG Rˣ] (hS : S.Finite) : IsMulFG (S.unit K) := by
   have : Finite S := hS.to_subtype
   refine Group.fg_of_fg_ker_of_fg_range (sUnitValuation K S) ?_ (Subgroup.fg_of_commGroup_fg _)
@@ -2903,12 +2201,9 @@ theorem fg_sUnit [IsMulFG Rˣ] (hS : S.Finite) : IsMulFG (S.unit K) := by
     (f := (Subgroup.subgroupOfEquivOfLe hle).symm.toMonoidHom)
     (Subgroup.subgroupOfEquivOfLe hle).symm.surjective
 
-
-
 section Rank
 
 open Module
-
 
 noncomputable def sUnitLog : Additive (S.unit K) →ₗ[ℤ] (S → ℤ) :=
   AddMonoidHom.toIntLinearMap
@@ -2920,7 +2215,6 @@ noncomputable def sUnitLog : Additive (S.unit K) →ₗ[ℤ] (S → ℤ) :=
 lemma sUnitLog_apply (x : Additive (S.unit K)) (w : S) :
     sUnitLog K S x w = Multiplicative.toAdd (sUnitValuation K S (Additive.toMul x) w) :=
   rfl
-
 
 lemma mem_ker_sUnitLog_iff (x : Additive (S.unit K)) :
     x ∈ LinearMap.ker (sUnitLog K S) ↔
@@ -2935,7 +2229,6 @@ lemma mem_ker_sUnitLog_iff (x : Additive (S.unit K)) :
     show Multiplicative.toAdd (sUnitValuation K S (Additive.toMul x) w) = 0
     rw [hx]
     rfl
-
 
 noncomputable def sUnitLogKerEquiv : ↥(LinearMap.ker (sUnitLog K S)) ≃ₗ[ℤ] Additive Rˣ :=
   have ekermul : ↥(MonoidHom.ker (sUnitValuation K S)) ≃* Rˣ :=
@@ -2954,7 +2247,6 @@ noncomputable def sUnitLogKerEquiv : ↥(LinearMap.ker (sUnitLog K S)) ≃ₗ[�
       (MulEquiv.toAdditive ekermul)
 
 variable [Finite (ClassGroup R)]
-
 
 lemma exists_sUnit_valuation_single (v : S) :
     ∃ (x : S.unit K) (n : ℤ), n ≠ 0 ∧ sUnitValuation K S x v = Multiplicative.ofAdd n ∧
@@ -3034,10 +2326,7 @@ theorem finrank_sUnit [IsMulFG Rˣ] (hS : S.Finite) :
 
 end Rank
 
-
-
 variable (S : Set (HeightOneSpectrum R)) (n : ℕ)
-
 
 noncomputable def sUnitToSelmer : S.unit K →* selmerGroup (K := K) (S := S) (n := n) where
   toFun x := ⟨QuotientGroup.mk (x : Kˣ), fun v hv ↦ by
@@ -3052,7 +2341,6 @@ noncomputable def sUnitToSelmer : S.unit K →* selmerGroup (K := K) (S := S) (n
 lemma coe_sUnitToSelmer (x : S.unit K) :
     (sUnitToSelmer K S n x : Units.modPow K n) = QuotientGroup.mk (x : Kˣ) :=
   rfl
-
 
 noncomputable def sUnitModPowToSelmer :
     (S.unit K ⧸ (powMonoidHom n : S.unit K →* S.unit K).range) →*
@@ -3069,7 +2357,6 @@ lemma range_sUnitModPowToSelmer :
   exact ⟨by rintro ⟨y, rfl⟩; induction y using QuotientGroup.induction_on with
     | H y => exact ⟨y, rfl⟩, fun ⟨y, hy⟩ ↦ ⟨QuotientGroup.mk y, hy⟩⟩
 
-
 lemma SInteger.valuationOfNeZero_heightOneSpectrumEquiv (v : {v : HeightOneSpectrum R // v ∉ S})
     (u : Kˣ) : (SInteger.heightOneSpectrumEquiv K S v).valuationOfNeZero u
       = (v : HeightOneSpectrum R).valuationOfNeZero u := by
@@ -3077,7 +2364,6 @@ lemma SInteger.valuationOfNeZero_heightOneSpectrumEquiv (v : {v : HeightOneSpect
     show ((_ : Multiplicative ℤ) : WithZero (Multiplicative ℤ)) = _ from
       HeightOneSpectrum.valuationOfNeZero_eq _ u, HeightOneSpectrum.valuationOfNeZero_eq,
     SInteger.valuation_heightOneSpectrumEquiv K S v (u : K)]
-
 
 lemma mem_selmerGroup_iff_unitsNDivisible (u : Kˣ) :
     (QuotientGroup.mk u : Units.modPow K n) ∈ selmerGroup (R := R) (K := K) (S := S) (n := n) ↔
@@ -3088,7 +2374,6 @@ lemma mem_selmerGroup_iff_unitsNDivisible (u : Kˣ) :
     rw [HeightOneSpectrum.valuationOfNeZeroMod_mk_eq_one_iff,
       ← SInteger.valuationOfNeZero_heightOneSpectrumEquiv K S ⟨v, hv⟩,
       toAdd_valuationOfNeZero, Int.dvd_neg]
-
 
 noncomputable def selmerGroupFromUnits :
     unitsNDivisible (S.integer K) K n →* selmerGroup (R := R) (K := K) (S := S) (n := n) :=
@@ -3105,7 +2390,6 @@ lemma selmerGroupFromUnits_surjective :
   | H u =>
     exact ⟨⟨u, (mem_selmerGroup_iff_unitsNDivisible K S n u).mp hc⟩, rfl⟩
 
-
 lemma ker_selmerGroupFromUnits_le [NeZero n] :
     (selmerGroupFromUnits K S n).ker ≤ (nthRootClass (S.integer K) K n).ker := by
   intro u hu
@@ -3114,7 +2398,6 @@ lemma ker_selmerGroupFromUnits_le [NeZero n] :
   obtain ⟨w, hw⟩ := (QuotientGroup.eq_one_iff _).mp this
   exact (nthRootClass_eq_one_iff _ _ (NeZero.ne n) u).mpr ⟨1, w, by
     rw [map_one, one_mul]; exact hw⟩
-
 
 noncomputable def toSClassGroup [NeZero n] :
     selmerGroup (R := R) (K := K) (S := S) (n := n) →* ClassGroup (S.integer K) :=
@@ -3140,7 +2423,6 @@ lemma coe_unitEquivUnitsInteger_symm (a : (S.integer K)ˣ) :
   rw [Set.unitEquivUnitsInteger_symm_apply_coe]
   rfl
 
-
 theorem ker_toSClassGroup [NeZero n] :
     (toSClassGroup K S n).ker = (sUnitToSelmer K S n).range := by
   ext x
@@ -3152,39 +2434,6 @@ theorem ker_toSClassGroup [NeZero n] :
   refine (S.unitEquivUnitsInteger K).symm.toEquiv.exists_congr fun a ↦ exists_congr fun w ↦ ?_
   simp only [MulEquiv.toEquiv_eq_coe, MulEquiv.coe_toEquiv, coe_unitEquivUnitsInteger_symm,
     eq_comm]
-
-
-theorem range_toSClassGroup [NeZero n] :
-    (toSClassGroup K S n).range =
-      (powMonoidHom n : ClassGroup (S.integer K) →* ClassGroup (S.integer K)).ker := by
-  ext c
-  rw [MonoidHom.mem_ker, powMonoidHom_apply]
-  constructor
-  · rintro ⟨x, rfl⟩
-    obtain ⟨u, rfl⟩ := selmerGroupFromUnits_surjective K S n x
-    rw [toSClassGroup_selmerGroupFromUnits, nthRootClass_apply, ← map_pow, nthRootHom_pow]
-    exact ClassGroup.mk_eq_one_iff_exists.mpr ⟨(u : Kˣ), rfl⟩
-  · intro hc
-    obtain ⟨I, rfl⟩ : ∃ I, ClassGroup.mk K I = c :=
-      ClassGroup.induction (K := K) (fun I ↦ ⟨I, rfl⟩) c
-    rw [← map_pow, ClassGroup.mk_eq_one_iff_exists] at hc
-    obtain ⟨x, hx⟩ := hc
-    have hcount (v : HeightOneSpectrum (S.integer K)) :
-        count K v ((toPrincipalIdeal (S.integer K) K x : (FractionalIdeal (S.integer K)⁰ K)ˣ) :
-            FractionalIdeal (S.integer K)⁰ K) =
-          n * count K v ((I : (FractionalIdeal (S.integer K)⁰ K)ˣ) :
-            FractionalIdeal (S.integer K)⁰ K) := by
-      rw [hx, Units.val_pow_eq_pow_val, count_pow]
-    have hmem : x ∈ unitsNDivisible (S.integer K) K n := fun v ↦ by
-      rw [hcount v]; exact Dvd.intro _ rfl
-    refine ⟨selmerGroupFromUnits K S n ⟨x, hmem⟩, ?_⟩
-    rw [toSClassGroup_selmerGroupFromUnits, nthRootClass_apply]
-    congr 1
-    refine count_injective fun v ↦ ?_
-    rw [nthRootHom_apply, count_nthRootFun, coe_unitsNDivisibleToNDivisible, hcount v,
-      Int.mul_ediv_cancel_left _ (Int.natCast_ne_zero.mpr (NeZero.ne n))]
-
-
 
 variable (R) in
 
@@ -3199,16 +2448,12 @@ theorem finite_selmerGroup [Finite (ClassGroup R)] [IsMulFG Rˣ] (hS : S.Finite)
     .of_injective _ (QuotientGroup.kerLift_injective (toSClassGroup K S n))
   exact Finite.of_subgroup_quotient (toSClassGroup K S n).ker
 
-
-
-
 theorem sUnitToSelmer_surjective [NeZero n] [Subsingleton (ClassGroup (S.integer K))] :
     Function.Surjective (sUnitToSelmer K S n) := fun x ↦ by
   have hx : x ∈ (sUnitToSelmer K S n).range := by
     rw [← ker_toSClassGroup, MonoidHom.mem_ker]
     exact Subsingleton.elim _ _
   exact hx
-
 
 theorem card_selmerGroup_le [NeZero n] [IsMulFG Rˣ] (hS : S.Finite)
     [Subsingleton (ClassGroup (S.integer K))] :
@@ -3220,23 +2465,12 @@ theorem card_selmerGroup_le [NeZero n] [IsMulFG Rˣ] (hS : S.Finite)
   obtain ⟨u, hu⟩ := sUnitToSelmer_surjective K S n x
   exact ⟨QuotientGroup.mk u, hu⟩
 
-
-theorem card_selmerGroup_empty_le [NeZero n] [IsMulFG Rˣ] [Subsingleton (ClassGroup R)] :
-    Nat.card (selmerGroup (K := K) (S := (∅ : Set (HeightOneSpectrum R))) (n := n)) ≤
-      Nat.card (Units.modPow R n) := by
-  refine (card_selmerGroup_le K ∅ n Set.finite_empty).trans_eq ?_
-  exact Nat.card_congr
-    (QuotientGroup.congrRangePowMonoidHom (unitsEquivEmptyUnit K (R := R)).symm n).toEquiv
-
-
-
 section Etale
 
 variable {ι : Type*} (L : ι → Type*) [(i : ι) → Field (L i)]
   (B : (i : ι) → Type*) [(i : ι) → CommRing (B i)] [(i : ι) → IsDedekindDomain (B i)]
   [(i : ι) → Algebra (B i) (L i)] [(i : ι) → IsFractionRing (B i) (L i)]
   (S : (i : ι) → Set (HeightOneSpectrum (B i))) (n : ℕ)
-
 
 noncomputable def selmerGroupPi : Subgroup ((i : ι) → Units.modPow (L i) n) :=
   Subgroup.pi Set.univ fun i ↦ selmerGroup (R := B i) (K := L i) (S := S i) (n := n)
@@ -3245,7 +2479,6 @@ lemma mem_selmerGroupPi_iff (x : (i : ι) → Units.modPow (L i) n) :
     x ∈ selmerGroupPi L B S n ↔
       ∀ i, x i ∈ selmerGroup (R := B i) (K := L i) (S := S i) (n := n) := by
   simp [selmerGroupPi, Subgroup.mem_pi]
-
 
 theorem finite_selmerGroupPi [Finite ι] [(i : ι) → Finite (ClassGroup (B i))]
     [(i : ι) → IsMulFG (B i)ˣ] (hS : ∀ i, (S i).Finite) [NeZero n] :
@@ -3258,47 +2491,18 @@ theorem finite_selmerGroupPi [Finite ι] [(i : ι) → Finite (ClassGroup (B i))
 
 variable {A : Type*} [CommRing A]
 
-
 noncomputable def selmerGroupOfEquiv
     (e : Units.modPow A n ≃* ((i : ι) → Units.modPow (L i) n)) :
     Subgroup (Units.modPow A n) :=
   (selmerGroupPi L B S n).comap e.toMonoidHom
 
-lemma mem_selmerGroupOfEquiv_iff (e : Units.modPow A n ≃* ((i : ι) → Units.modPow (L i) n))
-    (x : Units.modPow A n) :
-    x ∈ selmerGroupOfEquiv L B S n e ↔
-      ∀ i, e x i ∈ selmerGroup (R := B i) (K := L i) (S := S i) (n := n) := by
-  simp [selmerGroupOfEquiv, selmerGroupPi, Subgroup.mem_pi]
-
-
-theorem finite_selmerGroupOfEquiv [Finite ι] [(i : ι) → Finite (ClassGroup (B i))]
-    [(i : ι) → IsMulFG (B i)ˣ] (hS : ∀ i, (S i).Finite) [NeZero n]
-    (e : Units.modPow A n ≃* ((i : ι) → Units.modPow (L i) n)) :
-    Finite (selmerGroupOfEquiv L B S n e) := by
-  have := finite_selmerGroupPi L B S n hS
-  exact .of_injective (fun x ↦ (⟨e x.1, x.2⟩ : selmerGroupPi L B S n))
-    fun x y hxy ↦ Subtype.ext <| e.injective <| congrArg Subtype.val hxy
-
 end Etale
-
-
 
 section NumberField
 
 open NumberField
 
 variable (F : Type*) [Field F] [NumberField F] (S : Set (HeightOneSpectrum (𝓞 F))) (n : ℕ)
-
-
-theorem finite_selmerGroup_of_numberField [NeZero n] (hS : S.Finite) :
-    Finite (selmerGroup (K := F) (S := S) (n := n)) :=
-  finite_selmerGroup (𝓞 F) F S n hS
-
-open Module in
-
-theorem finrank_sUnit_of_numberField (hS : S.Finite) :
-    finrank ℤ (Additive (S.unit F)) = NumberField.Units.rank F + S.ncard := by
-  rw [finrank_sUnit F S hS, NumberField.Units.finrank_eq]
 
 end NumberField
 
@@ -3308,17 +2512,11 @@ end
 end M3
 section M4
 
-
-
 section
-
-
 
 namespace WeierstrassCurve.Affine
 
 variable {F : Type*} [Field F] (W : WeierstrassCurve F) (C : VariableChange F)
-
-
 
 lemma variableChange_negY (x y : F) :
     W.toAffine.negY ((C.u : F) ^ 2 * x + C.r)
@@ -3326,7 +2524,6 @@ lemma variableChange_negY (x y : F) :
       = (C.u : F) ^ 3 * (C • W).toAffine.negY x y + (C.u : F) ^ 2 * C.s * x + C.t := by
   simp [negY, variableChange_a₁, variableChange_a₃]
   field
-
 
 lemma variableChange_negY_ne {x₁ x₂ y₁ y₂ : F}
     (hxy : ¬(x₁ = x₂ ∧ y₁ = (C • W).toAffine.negY x₂ y₂)) :
@@ -3389,7 +2586,6 @@ lemma variableChange_slope [DecidableEq F] {x₁ x₂ y₁ y₂ : F}
     have h2 := sub_ne_zero.mpr hx
     field
 
-
 lemma variableChange_equation (x y : F) :
     W.toAffine.Equation ((C.u : F) ^ 2 * x + C.r)
         ((C.u : F) ^ 3 * y + (C.u : F) ^ 2 * C.s * x + C.t)
@@ -3399,12 +2595,9 @@ lemma variableChange_equation (x y : F) :
     variableChange_a₄, variableChange_a₆, Units.val_inv_eq_inv_val, field]
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩ <;> linear_combination h
 
-
-
 namespace Point
 
 variable [W.IsElliptic]
-
 
 def mapVariableChangeFun : (C • W).toAffine.Point → W.toAffine.Point
   | .zero => .zero
@@ -3441,7 +2634,6 @@ lemma mapVariableChangeFun_injective :
 
 variable [DecidableEq F]
 
-
 def equivOfEq {V V' : WeierstrassCurve F} (h : V = V') :
     V.toAffine.Point ≃+ V'.toAffine.Point := by
   subst h; exact AddEquiv.refl _
@@ -3450,7 +2642,6 @@ def equivOfEq {V V' : WeierstrassCurve F} (h : V = V') :
     (hns : V.toAffine.Nonsingular x y) :
     equivOfEq h (some x y hns) = some x y (h ▸ hns) := by
   subst h; rfl
-
 
 def mapVariableChange : (C • W).toAffine.Point →+ W.toAffine.Point where
   toFun := mapVariableChangeFun W C
@@ -3469,7 +2660,6 @@ def mapVariableChange : (C • W).toAffine.Point →+ W.toAffine.Point where
     · rw [add_some hxy, mapVariableChangeFun_some, add_some (variableChange_negY_ne W C hxy)]
       simp only [variableChange_slope W C e₁ e₂ hxy, variableChange_addX, variableChange_addY]
 
-
 def equivVariableChange : (C • W).toAffine.Point ≃+ W.toAffine.Point :=
   have hright : ∀ P, mapVariableChangeFun W C
       (mapVariableChangeFun (C • W) C⁻¹ (equivOfEq (inv_smul_smul C W).symm P)) = P := by
@@ -3486,12 +2676,6 @@ def equivVariableChange : (C • W).toAffine.Point ≃+ W.toAffine.Point :=
     right_inv := hright
     map_add' := (mapVariableChange W C).map_add' }
 
-lemma equivVariableChange_some {x y : F} (h : (C • W).toAffine.Nonsingular x y) :
-    equivVariableChange W C (.some x y h)
-      = .some ((C.u : F) ^ 2 * x + C.r) ((C.u : F) ^ 3 * y + (C.u : F) ^ 2 * C.s * x + C.t)
-          (equation_iff_nonsingular.mp
-            ((variableChange_equation W C x y).mpr (equation_iff_nonsingular.mpr h))) := rfl
-
 end Point
 
 end WeierstrassCurve.Affine
@@ -3500,23 +2684,15 @@ end
 end M4
 section M5
 
-
-
 section
-
-
-
-
 
 section CommRing
 
 variable {R : Type*} [CommRing R]
 
-
 lemma sq_add_add_eq_mul_mul_of_mul_mul_eq_zero {a b c : R} (h : a * b * c = 0) :
     (a * b + a * c + b * c) ^ 2 = (b * c - a) * (a * c - b) * (a * b - c) := by
   linear_combination (a ^ 2 - a * b * c + 2 * a + b ^ 2 + 2 * b + c ^ 2 + 2 * c + 1) * h
-
 
 lemma sq_add_mul_eq_mul_mul_of_mul_eq_zero {a b c d e : R} (had : a * d = 0)
     (h : b * c = d - e ^ 2 * a) : (d + e * a) ^ 2 = (d - a) * b * c := by
@@ -3528,10 +2704,7 @@ namespace WeierstrassCurve.Affine
 
 variable {K : Type*} [Field K] (W : Affine K)
 
-
-
 open Polynomial
-
 
 noncomputable abbrev f : K[X] := X ^ 3 + C W.a₂ * X ^ 2 + C W.a₄ * X + C W.a₆
 
@@ -3548,13 +2721,11 @@ lemma f_ne_zero : W.f ≠ 0 := W.monic_f.ne_zero
 lemma degree_f : W.f.degree = 3 := by
   rw [degree_eq_natDegree W.f_ne_zero, natDegree_f]; rfl
 
-
 lemma discr_f : W.f.discr = W.a₂ ^ 2 * W.a₄ ^ 2 - 4 * W.a₄ ^ 3 - 4 * W.a₂ ^ 3 * W.a₆
     - 27 * W.a₆ ^ 2 + 18 * W.a₂ * W.a₄ * W.a₆ := by
   rw [Polynomial.discr_of_degree_eq_three W.degree_f]
   simp only [f, coeff_add, coeff_C_mul, coeff_X_pow, coeff_C, coeff_X]
   norm_num
-
 
 lemma Δ_eq_discr_f [W.IsCharNeTwoNF] : W.Δ = 16 * W.f.discr := by
   rw [Δ_of_isCharNeTwoNF W, W.discr_f]; ring
@@ -3562,18 +2733,12 @@ lemma Δ_eq_discr_f [W.IsCharNeTwoNF] : W.Δ = 16 * W.f.discr := by
 lemma discr_f_ne_zero [W.IsElliptic] [W.IsCharNeTwoNF] : W.f.discr ≠ 0 := fun h ↦
   W.isUnit_Δ.ne_zero (by rw [W.Δ_eq_discr_f, h, mul_zero])
 
-
 protected lemma two_ne_zero [W.IsElliptic] [W.IsCharNeTwoNF] : (2 : K) ≠ 0 := fun h2 ↦
   W.isUnit_Δ.ne_zero <| by rw [Δ_eq_discr_f]; grind [W.discr_f_ne_zero]
 
 lemma derivative_f : derivative W.f = C 3 * X ^ 2 + C (2 * W.a₂) * X + C W.a₄ := by
   simp [f, C_ofNat]
   ring
-
-
-lemma natDegree_derivative_f (h3 : (3 : K) ≠ 0) : (derivative W.f).natDegree = 2 :=
-  W.derivative_f ▸ natDegree_quadratic h3
-
 
 lemma aeval_f_mul_add_aeval_derivative_f_mul_eq_discr {A : Type*} [CommRing A] [Algebra K A]
     (t : A) :
@@ -3618,18 +2783,15 @@ lemma negY_of_isCharNeTwoNF [W.IsCharNeTwoNF] (x y : K) : W.negY x y = -y := by
   rw [negY, a₁_of_isCharNeTwoNF, a₃_of_isCharNeTwoNF]
   ring
 
-
 lemma slope_self_of_isCharNeTwoNF [DecidableEq K] [W.IsCharNeTwoNF] {x y : K}
     (hy : y ≠ W.negY x y) :
     W.slope x x y y = (3 * x ^ 2 + 2 * W.a₂ * x + W.a₄) / (2 * y) := by
   rw [slope_of_Y_ne rfl hy, negY_of_isCharNeTwoNF, a₁_of_isCharNeTwoNF, zero_mul, sub_zero,
     sub_neg_eq_add, ← two_mul]
 
-
 lemma ne_zero_of_eval_f_ne_zero [W.IsCharNeTwoNF] {x y : K} (h : W.Equation x y)
     (hx : W.f.eval x ≠ 0) : y ≠ 0 :=
   fun h0 ↦ hx <| by simp [(equation_iff_eval_f_eq_sq W x y).mp h, h0]
-
 
 noncomputable abbrev fCofactor (x : K) : K[X] :=
   X ^ 2 + C (x + W.a₂) * X + C (x ^ 2 + W.a₂ * x + W.a₄)
@@ -3651,7 +2813,6 @@ lemma fCofactor_mul_eq (x : K) : W.fCofactor x * (X - C x) = W.f - C (W.f.eval x
   simp [fCofactor, f]
   algebra
 
-
 lemma C_sub_X_mul_eq_C_sub_fCofactor (x : K) :
     (C x - X) * (X + C (2 * x + W.a₂)) = C (3 * x ^ 2 + 2 * W.a₂ * x + W.a₄) - W.fCofactor x := by
   simp only [fCofactor, C_eq_algebraMap]
@@ -3669,13 +2830,11 @@ lemma discr_fCofactor (x : K) :
   simp only [fCofactor, coeff_add, coeff_C_mul, coeff_X_pow, coeff_C, coeff_X]
   norm_num
 
-
 lemma discr_f_eq_discr_fCofactor_mul_sq {x : K} (hx : W.f.eval x = 0) :
     W.f.discr = (W.fCofactor x).discr * (3 * x ^ 2 + 2 * W.a₂ * x + W.a₄) ^ 2 := by
   conv_lhs => rw [W.f_eq_mul_of_eval_eq_zero hx, mul_comm]
   rw [discr_X_sub_C_mul (W.monic_fCofactor x) (by rw [W.natDegree_fCofactor]; norm_num) x,
     W.eval_fCofactor_self x]
-
 
 private lemma f_dvd_of_fCofactor_dvd {x r s : K} (hx : W.f.eval x = 0) (hr : r ≠ 0)
     (hdvd : W.fCofactor x ∣ (C r * X + C s) ^ 2 - (C x - X)) :
@@ -3686,7 +2845,6 @@ private lemma f_dvd_of_fCofactor_dvd {x r s : K} (hx : W.f.eval x = 0) (hr : r �
   rw [W.f_eq_mul_of_eval_eq_zero hx]
   simp only [div_eq_mul_inv, map_mul, map_neg, one_mul, map_pow]
   grobner
-
 
 private lemma mk_sq_ne_mk_C_sub_X {g : K[X]} (hg : g.Monic) (hg2 : 2 ≤ g.natDegree) {q : K[X]}
     (hq : 2 * q.natDegree < g.natDegree) (x : K) :
@@ -3709,7 +2867,6 @@ lemma fCofactor_eq_of_f_eq {xP xQ xR : K} (hf : W.f = (X - C xP) * (X - C xQ) * 
     rw [← h, W.f_eq_mul_of_eval_eq_zero h₀, mul_comm]
   exact ⟨key <| by rw [hf]; ring, key <| by rw [hf]; ring, key <| by rw [hf]; ring⟩
 
-
 lemma deriv_f_ne_zero [W.IsElliptic] [W.IsCharNeTwoNF] {x : K} (hx : W.f.eval x = 0) :
     3 * x ^ 2 + 2 * W.a₂ * x + W.a₄ ≠ 0 := by
   have h := W.aeval_f_mul_add_aeval_derivative_f_mul_eq_discr x
@@ -3717,11 +2874,7 @@ lemma deriv_f_ne_zero [W.IsElliptic] [W.IsCharNeTwoNF] {x : K} (hx : W.f.eval x 
     derivative_f, eval_add, eval_mul, eval_C, eval_X, eval_pow] at h
   exact left_ne_zero_of_mul (h ▸ W.discr_f_ne_zero)
 
-
 abbrev A : Type _ := AdjoinRoot W.f
-
-lemma finrank_A : Module.finrank K W.A = 3 := by
-  rw [(AdjoinRoot.powerBasis W.f_ne_zero).finrank, AdjoinRoot.powerBasis_dim, natDegree_f]
 
 lemma exists_mk_eq (a : W.A) :
     ∃ r s t, a = AdjoinRoot.mk W.f (C r * X ^ 2 + C s * X + C t) := by
@@ -3741,7 +2894,6 @@ lemma exists_X_sub_C_mul_eq (r s t : K) (hr : r ≠ 0) :
   simp only [f, div_eq_mul_inv, map_sub, map_add, map_mul, map_pow, map_neg]
   grobner
 
-
 abbrev A' (x : K) : Type _ := AdjoinRoot (W.fCofactor x)
 
 lemma exists_mk_eq' {x : K} (a : W.A' x) :
@@ -3750,7 +2902,6 @@ lemma exists_mk_eq' {x : K} (a : W.A' x) :
   rw [degree_eq_natDegree (W.monic_fCofactor x).ne_zero, natDegree_fCofactor] at hp
   exact ⟨_, _, congrArg (AdjoinRoot.mk (W.fCofactor x)) <|
     eq_X_add_C_of_natDegree_le_one <| natDegree_le_of_degree_le <| Order.lt_succ_iff.mp hp⟩
-
 
 noncomputable def equivProdA' [W.IsElliptic] [W.IsCharNeTwoNF] {x : K} (hx : W.f.eval x = 0) :
     W.A ≃+* K × W.A' x :=
@@ -3819,16 +2970,7 @@ lemma isUnit_mk_sub_X_add_fCofactor_of_eval_f_eq_zero {x : K} (h : W.f.eval x = 
   · rw [← map_mul, mul_left_comm, W.C_sub_X_mul_eq_C_sub_fCofactor, mul_sub, ← C_mul]
     simp [inv_mul_cancel₀ H]
 
-
-lemma nonsingular_of_eval_f_eq_zero {x : K} (hx : W.f.eval x = 0) :
-    W.Nonsingular x 0 :=
-  (equation_iff_nonsingular_of_Δ_ne_zero W.isUnit_Δ.ne_zero).mp
-    (by rw [equation_iff_eval_f_eq_sq, hx]; ring)
-
 end
-
-
-
 
 abbrev M : Type _ := Units.modPow W.A 2
 
@@ -3844,7 +2986,6 @@ section μ₀
 
 variable [W.IsElliptic]
 
-
 noncomputable def μX (x : K) : W.M :=
   if hx : W.f.eval x = 0
     then (isUnit_mk_sub_X_add_fCofactor_of_eval_f_eq_zero hx).unit
@@ -3858,7 +2999,6 @@ noncomputable def μX (x : K) : W.M :=
     W.μX x = (isUnit_mk_sub_X_of_eval_f_ne_zero hx).unit := by
   simp only [μX, dif_neg hx]
 
-
 noncomputable def μ₀ : W.Point → W.M
   | 0 => 1
   | .some x _ _ => W.μX x
@@ -3868,9 +3008,6 @@ noncomputable def μ₀ : W.Point → W.M
 @[simp] lemma μ₀_some {x y : K} (h : W.Nonsingular x y) : W.μ₀ (.some x y h) = W.μX x := rfl
 
 end μ₀
-
-
-
 
 lemma Point.exists_eq_f_sub_sq_of_add_add_eq_zero {xP yP xQ yQ xR yR : K}
     (hP : W.Nonsingular xP yP) (hQ : W.Nonsingular xQ yQ) (hR : W.Nonsingular xR yR)
@@ -3920,7 +3057,6 @@ private lemma f_eq_prod_of_eval_f_eq_zero {xP yP xQ yQ xR yR : K} (hP : W.Nonsin
     · grind
   rwa [hpol₀, zero_pow two_ne_zero, sub_zero, eq_comm] at hpol
 
-
 private lemma exists_pol_of_eq_two_smul {x y : K} (h : W.Nonsingular x y) {P : W.Point}
     (hP : Point.some x y h = 2 • P) :
     ∃ ξ l m, (X - C ξ) ^ 2 * (X - C x) = W.f - (C l * X + C m) ^ 2 := by
@@ -3966,7 +3102,6 @@ private lemma μX_mul_mul_eq_one_of_eval_f_eq_zero_of_eval_f_eq_zero (h₁ : W.f
   simp only [map_mul]
   rw [← sq_add_add_eq_mul_mul_of_mul_mul_eq_zero <| by rw [← map_mul, ← map_mul, ← hf]; simp]
   exact ⟨_, rfl⟩
-
 
 private lemma μX_mul_mul_eq_one_of_eval_f_eq_zero_of_ne_of_ne (h : W.f.eval xP = 0)
     (hQ₀ : W.f.eval xQ ≠ 0) (hR₀ : W.f.eval xR ≠ 0) :
@@ -4036,7 +3171,6 @@ lemma μ₀_mul_mul_eq_one_of_add_add_eq_zero {P Q R : W.Point} (hPQR : P + Q + 
     simp only [μ₀_some]
     exact μX_mul_mul_eq_one hP hQ hR hPQR
 
-
 noncomputable def μ : Multiplicative W.Point →* W.M :=
   .ofMapMulMulEqOne (f := μ₀ ∘ Multiplicative.toAdd) (by simp) fun P' Q' R' ↦ by
     simp_rw [← toAdd_eq_zero, toAdd_mul, Function.comp_apply]
@@ -4048,9 +3182,6 @@ lemma μ_apply (P : W.Point) : μ (.ofAdd P) = μ₀ P := rfl
 @[simp]
 lemma μ₀_two_nsmul (P : W.Point) : W.μ₀ (2 • P) = 1 := by
   rw [← μ_apply, ofAdd_nsmul, map_pow, M.sq_eq_one]
-
-
-
 
 private lemma exists_eq_two_smul_of_identities {x y ξ l m : K} (h : W.Nonsingular x y)
     (H₂ : x + 2 * ξ = l ^ 2 - W.a₂) (H₁ : 2 * x * ξ + ξ ^ 2 = W.a₄ - 2 * l * m)
@@ -4073,7 +3204,6 @@ private lemma exists_eq_two_smul_of_identities {x y ξ l m : K} (h : W.Nonsingul
     a₁_of_isCharNeTwoNF, zero_mul, add_zero]
   linear_combination H₂
 
-
 lemma exists_eq_two_smul_iff {x y : K} (h : W.Nonsingular x y) :
     (∃ P, Point.some x y h = 2 • P) ↔
       ∃ ξ l m, (X - C ξ) ^ 2 * (X - C x) = W.f - (C l * X + C m) ^ 2 := by
@@ -4086,7 +3216,6 @@ lemma exists_eq_two_smul_iff {x y : K} (h : W.Nonsingular x y) :
   simp only [coeff_sub, coeff_add, coeff_X_pow, coeff_C_mul_X_pow, coeff_C_mul_X, coeff_C] at H'
   exact exists_eq_two_smul_of_identities h (by simpa using congrArg (-·) (H' 2))
     (by simpa using H' 1) (by simpa using congrArg (-·) (H' 0))
-
 
 lemma exists_eq_two_smul_iff' {x y : K} (h : W.Nonsingular x y) :
     (∃ P, Point.some x y h = 2 • P) ↔
@@ -4157,7 +3286,6 @@ lemma eq_two_smul_of_μ_eq_one (hμ : (μ <| .ofAdd <| .some x y h) = 1) :
 
 end kernel
 
-
 lemma ker_μ_eq : (μ (W := W)).ker = (nsmulAddMonoidHom 2).range.toSubgroup := by
   ext P'
   obtain ⟨P, rfl⟩ := Multiplicative.ofAdd.surjective P'
@@ -4171,7 +3299,6 @@ lemma ker_μ_eq : (μ (W := W)).ker = (nsmulAddMonoidHom 2).range.toSubgroup := 
   · rintro ⟨Q, rfl⟩
     exact μ₀_two_nsmul Q
 
-
 lemma finite_index_range_nsmulAddMonoidHom_two_iff :
     (nsmulAddMonoidHom (α := W.Point) 2).range.FiniteIndex ↔ Finite (μ (W := W)).range := by
   rw [← AddSubgroup.finiteIndex_toSubgroup_iff, ← ker_μ_eq,
@@ -4180,11 +3307,7 @@ lemma finite_index_range_nsmulAddMonoidHom_two_iff :
 
 end WeierstrassCurve.Affine
 
-
-
 section Cubic
-
-
 
 open Polynomial
 
@@ -4308,7 +3431,6 @@ namespace WeierstrassCurve
 
 variable {K Γ : Type*} [CommRing K] [LinearOrderedCommGroupWithZero Γ]
 
-
 structure IsIntegralAt (W : WeierstrassCurve K) (v : Valuation K Γ) : Prop where
   a₁ : v W.a₁ ≤ 1
   a₂ : v W.a₂ ≤ 1
@@ -4316,18 +3438,9 @@ structure IsIntegralAt (W : WeierstrassCurve K) (v : Valuation K Γ) : Prop wher
   a₄ : v W.a₄ ≤ 1
   a₆ : v W.a₆ ≤ 1
 
-
 lemma isIntegralAt_of_isCharNeTwoNF {W : WeierstrassCurve K} [W.IsCharNeTwoNF] {v : Valuation K Γ}
     (ha₂ : v W.a₂ ≤ 1) (ha₄ : v W.a₄ ≤ 1) (ha₆ : v W.a₆ ≤ 1) : W.IsIntegralAt v :=
   ⟨by simp [a₁_of_isCharNeTwoNF], ha₂, by simp [a₃_of_isCharNeTwoNF], ha₄, ha₆⟩
-
-
-lemma isIntegralAt_valuation {R : Type*} [CommRing R] [IsDedekindDomain R] {K : Type*} [Field K]
-    [Algebra R K] [IsFractionRing R K] (W : WeierstrassCurve K) [IsIntegral R W]
-    (v : IsDedekindDomain.HeightOneSpectrum R) : W.IsIntegralAt (v.valuation K) := by
-  obtain ⟨W₀, rfl⟩ := IsIntegral.integral (R := R) (W := W)
-  exact ⟨v.valuation_le_one _, v.valuation_le_one _, v.valuation_le_one _, v.valuation_le_one _,
-    v.valuation_le_one _⟩
 
 end WeierstrassCurve
 
@@ -4335,19 +3448,12 @@ namespace WeierstrassCurve.Affine
 
 open IsDedekindDomain Polynomial UniqueFactorizationMonoid
 
-
-
-
 variable {K : Type*} [Field K] (W : Affine K)
-
-
-
 
 def badPrimes (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R K] [IsFractionRing R K] :
     Set (HeightOneSpectrum R) :=
   {v | v.valuation K 2 ≠ 1} ∪ {v | v.valuation K W.Δ ≠ 1} ∪ HeightOneSpectrum.Support R W.a₂ ∪
     HeightOneSpectrum.Support R W.a₄ ∪ HeightOneSpectrum.Support R W.a₆
-
 
 lemma finite_badPrimes (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R K]
     [IsFractionRing R K] [W.IsElliptic] [W.IsCharNeTwoNF] : (W.badPrimes R).Finite :=
@@ -4388,7 +3494,6 @@ lemma valuation_two_eq_one_of_notMem_badPrimes (hv : v ∉ W.badPrimes R) :
     v.valuation K 2 = 1 :=
   not_not.mp fun hne ↦ hv (.inl (.inl (.inl (.inl hne))))
 
-
 lemma valuation_discr_eq_one_of_notMem_badPrimes [W.IsCharNeTwoNF] (hv : v ∉ W.badPrimes R) :
     v.valuation K W.f.discr = 1 := by
   have h16 : v.valuation K 16 = 1 := by
@@ -4400,20 +3505,6 @@ lemma valuation_discr_eq_one_of_notMem_badPrimes [W.IsCharNeTwoNF] (hv : v ∉ W
 end BadPrimes
 
 section DerivativeUnit
-
-
-
-
-lemma valuation_discr_le_one {Γ : Type*} [LinearOrderedCommGroupWithZero Γ] {v : Valuation K Γ}
-    (hW : W.IsIntegralAt v) : v W.f.discr ≤ 1 := by
-  have h : W.a₂ ^ 2 * W.a₄ ^ 2 - 4 * W.a₄ ^ 3 - 4 * W.a₂ ^ 3 * W.a₆ - 27 * W.a₆ ^ 2
-      + 18 * W.a₂ * W.a₄ * W.a₆ ∈ v.integer :=
-    add_mem (sub_mem (sub_mem (sub_mem (mul_mem (pow_mem hW.a₂ 2) (pow_mem hW.a₄ 2))
-      (mul_mem (ofNat_mem _ 4) (pow_mem hW.a₄ 3))) (mul_mem (mul_mem (ofNat_mem _ 4)
-        (pow_mem hW.a₂ 3)) hW.a₆)) (mul_mem (ofNat_mem _ 27) (pow_mem hW.a₆ 2)))
-      (mul_mem (mul_mem (mul_mem (ofNat_mem _ 18) hW.a₂) hW.a₄) hW.a₆)
-  rw [W.discr_f]
-  exact h
 
 open WithZero in
 private lemma eq_one_of_le_one_of_exp_neg_one_le_sq {t : ℤᵐ⁰} (h1 : t ≤ 1)
@@ -4454,22 +3545,18 @@ section RingOfIntegers
 variable (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R K]
   [IsFractionRing R K]
 
-
 noncomputable abbrev ringOfIntegersFactor (p : W.f.Factors) : Type _ :=
   integralClosure R (AdjoinRoot (p : K[X]))
-
 
 instance isDedekindDomain_ringOfIntegersFactor [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Factors) :
     IsDedekindDomain (W.ringOfIntegersFactor R p) :=
   have := AdjoinRoot.isSeparable_of_separable (separable_f W) p
   IsIntegralClosure.isDedekindDomain R K (AdjoinRoot (p : K[X])) _
 
-
 instance isFractionRing_ringOfIntegersFactor [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Factors) :
     IsFractionRing (W.ringOfIntegersFactor R p) (AdjoinRoot (p : K[X])) :=
   have := AdjoinRoot.isSeparable_of_separable (separable_f W) p
   IsIntegralClosure.isFractionRing_of_finite_extension R K (AdjoinRoot (p : K[X])) _
-
 
 instance instIsTorsionFreeRingOfIntegersFactor (p : W.f.Factors) :
     Module.IsTorsionFree R (W.ringOfIntegersFactor R p) := by
@@ -4479,13 +3566,11 @@ instance instIsTorsionFreeRingOfIntegersFactor (p : W.f.Factors) :
     exact (algebraMap K (AdjoinRoot (p : K[X]))).injective.comp (IsFractionRing.injective R K)
   exact fun a b hab ↦ hinj (congrArg Subtype.val hab)
 
-
 lemma valuation_algebraMap_eq [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Factors)
     (w : HeightOneSpectrum (W.ringOfIntegersFactor R p)) (z : K) :
     (w.under R).valuation K z ^ w.asIdeal.ramIdxU R =
       w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) z) :=
   HeightOneSpectrum.valuation_liesOver _ _ _ z
-
 
 lemma valuation_algebraMap_le_one [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Factors)
     (w : HeightOneSpectrum (W.ringOfIntegersFactor R p)) {z : K}
@@ -4494,19 +3579,16 @@ lemma valuation_algebraMap_le_one [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Fact
   rw [← W.valuation_algebraMap_eq R p w z]
   simpa using pow_le_pow_left' hz _
 
-
 lemma under_notMem_of_notMem_primesAbove [W.IsElliptic] [W.IsCharNeTwoNF] (p : W.f.Factors)
     {S : Set (HeightOneSpectrum R)} {w : HeightOneSpectrum (W.ringOfIntegersFactor R p)}
     (hw : w ∉ HeightOneSpectrum.primesAbove R (W.ringOfIntegersFactor R p) S) : w.under R ∉ S :=
   fun hv ↦ hw ((HeightOneSpectrum.mem_primesAbove_iff R _ _ w).mpr hv)
-
 
 lemma root_cubic_eq_zero (p : W.f.Factors) :
     AdjoinRoot.root (p : K[X]) ^ 3 + algebraMap K (AdjoinRoot (p : K[X])) W.a₂ * AdjoinRoot.root (p : K[X]) ^ 2 + algebraMap K (AdjoinRoot (p : K[X])) W.a₄ * AdjoinRoot.root (p : K[X]) + algebraMap K (AdjoinRoot (p : K[X])) W.a₆ = 0 := by
   have hz : AdjoinRoot.mk (p : K[X]) W.f = 0 :=
     AdjoinRoot.mk_eq_zero.mpr p.dvd
   simpa [f, AdjoinRoot.algebraMap_eq] using hz
-
 
 lemma deriv_root_mul_eq_discr_f (p : W.f.Factors) :
     (3 * AdjoinRoot.root (p : K[X]) ^ 2 + 2 * algebraMap K (AdjoinRoot (p : K[X])) W.a₂ * AdjoinRoot.root (p : K[X]) + algebraMap K (AdjoinRoot (p : K[X])) W.a₄)
@@ -4519,7 +3601,6 @@ lemma deriv_root_mul_eq_discr_f (p : W.f.Factors) :
     zero_add, derivative_f] at h
   simpa only [map_add, map_mul, map_pow, map_ofNat, AdjoinRoot.mk_C, AdjoinRoot.mk_X,
     AdjoinRoot.algebraMap_eq] using h
-
 
 lemma mk_fCofactor_eq (p : W.f.Factors) (x : K) :
     AdjoinRoot.mk (p : K[X]) (W.fCofactor x) =
@@ -4546,17 +3627,9 @@ lemma valuation_root_le_one : w.valuation (AdjoinRoot (p : K[X])) (AdjoinRoot.ro
     (W.valuation_algebraMap_le_one R p w hW.a₆)
     (W.root_cubic_eq_zero p)
 
-
 lemma valuation_algebraMap_eq_one {z : K} (hz : (w.under R).valuation K z = 1) :
     w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) z) = 1 := by
   rw [← W.valuation_algebraMap_eq R p w z, hz, one_pow]
-
-include hW in
-
-lemma valuation_deriv_root_le_one :
-    w.valuation (AdjoinRoot (p : K[X])) (3 * AdjoinRoot.root (p : K[X]) ^ 2 + 2 * algebraMap K (AdjoinRoot (p : K[X])) W.a₂ * AdjoinRoot.root (p : K[X]) + algebraMap K (AdjoinRoot (p : K[X])) W.a₄) ≤ 1 :=
-  Valuation.map_cubic_deriv_le_one _ (W.valuation_algebraMap_le_one R p w hW.a₂)
-    (W.valuation_algebraMap_le_one R p w hW.a₄) (W.valuation_root_le_one R p hW)
 
 include hW hd in
 
@@ -4566,16 +3639,6 @@ lemma valuation_deriv_root_eq_one :
     (W.valuation_algebraMap_le_one R p w hW.a₄) (W.valuation_algebraMap_le_one R p w hW.a₆)
     (W.valuation_root_le_one R p hW) (W.valuation_algebraMap_eq_one R p hd)
     (W.deriv_root_mul_eq_discr_f p)
-
-include hW hderiv in
-
-lemma valuation_cofactor_eq_one {x : K}
-    (hx : w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) x) ≤ 1)
-    (hlt : w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) x - AdjoinRoot.root (p : K[X])) < 1) :
-    w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) x ^ 2 + AdjoinRoot.root (p : K[X]) * algebraMap K (AdjoinRoot (p : K[X])) x + AdjoinRoot.root (p : K[X]) ^ 2
-      + algebraMap K (AdjoinRoot (p : K[X])) W.a₂ * (algebraMap K (AdjoinRoot (p : K[X])) x + AdjoinRoot.root (p : K[X])) + algebraMap K (AdjoinRoot (p : K[X])) W.a₄) = 1 :=
-  Valuation.map_cofactor_eq_one _ (W.valuation_algebraMap_le_one R p w hW.a₂)
-    (W.valuation_root_le_one R p hW) hx hlt hderiv
 
 include hW in
 
@@ -4610,7 +3673,6 @@ variable [W.IsElliptic] [W.IsCharNeTwoNF]
       + algebraMap K (AdjoinRoot (p : K[X])) W.a₄) = 1)
 
 include h hx hu hW
-
 
 lemma even_valuationOfNeZero_sub_root_of_one_lt
     (hx' : 1 < w.valuation (AdjoinRoot (p : K[X])) (algebraMap K (AdjoinRoot (p : K[X])) x)) :
@@ -4657,7 +3719,6 @@ end Core
 
 section Selmer
 
-
 lemma dvd_fCofactor_of_ne {x : K} (hx : W.f.eval x = 0) (p : W.f.Factors)
     (hp : (p : K[X]) ≠ X - C x) : (p : K[X]) ∣ W.fCofactor x := by
   have hdvd : (p : K[X]) ∣ W.fCofactor x * (X - C x) := by
@@ -4667,20 +3728,13 @@ lemma dvd_fCofactor_of_ne {x : K} (hx : W.f.eval x = 0) (p : W.f.Factors)
   exact eq_of_monic_of_associated p.monic (monic_X_sub_C x)
     (p.irreducible.associated_of_dvd (irreducible_X_sub_C x) h)
 
-
-lemma mk_fCofactor_eq_zero {x : K} (hx : W.f.eval x = 0) (p : W.f.Factors)
-    (hp : (p : K[X]) ≠ X - C x) : AdjoinRoot.mk (p : K[X]) (W.fCofactor x) = 0 :=
-  AdjoinRoot.mk_eq_zero.mpr (W.dvd_fCofactor_of_ne hx p hp)
-
 variable [W.IsElliptic] [W.IsCharNeTwoNF]
-
 
 lemma projFactor_mk_C_sub_X (x : K) (p : W.f.Factors) :
     AdjoinRoot.projFactor W.f_ne_zero W.squarefree_f p (AdjoinRoot.mk W.f (C x - X)) =
       algebraMap K (AdjoinRoot (p : K[X])) x - AdjoinRoot.root (p : K[X]) := by
   rw [AdjoinRoot.projFactor_mk, map_sub, AdjoinRoot.mk_X, AdjoinRoot.mk_C,
     AdjoinRoot.algebraMap_eq]
-
 
 lemma projFactor_mk_C_sub_X_add_fCofactor (x : K) (p : W.f.Factors) :
     AdjoinRoot.projFactor W.f_ne_zero W.squarefree_f p
@@ -4692,16 +3746,13 @@ lemma projFactor_mk_C_sub_X_add_fCofactor (x : K) (p : W.f.Factors) :
 variable (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R K] [IsFractionRing R K]
   (S : Set (HeightOneSpectrum R))
 
-
 noncomputable def selmerGroupFactor (p : W.f.Factors) :
     Subgroup (Units.modPow (AdjoinRoot (p : K[X])) 2) :=
   IsDedekindDomain.selmerGroupAbove R (W.ringOfIntegersFactor R p) (AdjoinRoot (p : K[X])) S 2
 
-
 noncomputable def selmerGroupPi :
     Subgroup ((p : W.f.Factors) → Units.modPow (AdjoinRoot (p : K[X])) 2) :=
   Subgroup.pi Set.univ (W.selmerGroupFactor R S)
-
 
 noncomputable def selmerGroupA : Subgroup W.M :=
   (W.selmerGroupPi R S).comap
@@ -4713,26 +3764,12 @@ lemma mem_selmerGroupA_iff (m : W.M) :
         W.selmerGroupFactor R S p := by
   simp [selmerGroupA, selmerGroupPi, Subgroup.mem_pi]
 
-
-
-
 lemma mem_selmerGroupFactor_unit_iff (p : W.f.Factors) (u : (AdjoinRoot (p : K[X]))ˣ) :
     (QuotientGroup.mk u : Units.modPow (AdjoinRoot (p : K[X])) 2) ∈ W.selmerGroupFactor R S p ↔
       ∀ w : HeightOneSpectrum (W.ringOfIntegersFactor R p),
         w ∉ HeightOneSpectrum.primesAbove R (W.ringOfIntegersFactor R p) S →
           (2 : ℤ) ∣ Multiplicative.toAdd (w.valuationOfNeZero u) :=
   forall₂_congr fun w _ ↦ HeightOneSpectrum.valuationOfNeZeroMod_mk_eq_one_iff w 2 u
-
-
-lemma mem_selmerGroupA_unit_iff (a : W.Aˣ) :
-    (QuotientGroup.mk a : W.M) ∈ W.selmerGroupA R S ↔
-      ∀ (p : W.f.Factors) (w : HeightOneSpectrum (W.ringOfIntegersFactor R p)),
-        w ∉ HeightOneSpectrum.primesAbove R (W.ringOfIntegersFactor R p) S →
-          (2 : ℤ) ∣ Multiplicative.toAdd (w.valuationOfNeZero
-            (Units.map (AdjoinRoot.projFactor W.f_ne_zero W.squarefree_f p).toMonoidHom a)) := by
-  rw [mem_selmerGroupA_iff]
-  refine forall_congr' fun p ↦ ?_
-  rw [AdjoinRoot.modPowEquivPiFactors_mk, mem_selmerGroupFactor_unit_iff]
 
 variable (hS : ∀ v ∉ S, W.IsIntegralAt (v.valuation K)) (hSd : ∀ v ∉ S, v.valuation K W.f.discr = 1)
 
@@ -4800,20 +3837,16 @@ theorem range_μ_le_selmerGroupA : (μ (W := W)).range ≤ W.selmerGroupA R S :=
 
 end
 
-
-
 section Step7
 
 variable [(p : W.f.Factors) → Finite (ClassGroup (W.ringOfIntegersFactor R p))]
   [(p : W.f.Factors) → IsMulFG (W.ringOfIntegersFactor R p)ˣ]
-
 
 theorem finite_selmerGroupFactor (hS : S.Finite) (p : W.f.Factors) :
     Finite (W.selmerGroupFactor R S p) :=
   finite_selmerGroup (W.ringOfIntegersFactor R p) (AdjoinRoot (p : K[X]))
     (HeightOneSpectrum.primesAbove R (W.ringOfIntegersFactor R p) S) 2
     (HeightOneSpectrum.primesAbove_finite R (W.ringOfIntegersFactor R p) hS)
-
 
 theorem finite_selmerGroupA (hS : S.Finite) : Finite (W.selmerGroupA R S) := by
   have := Polynomial.Factors.finite W.f_ne_zero
@@ -4846,13 +3879,7 @@ end
 end M5
 section M6
 
-
-
 section
-
-
-
-
 
 namespace WeierstrassCurve.Affine
 
@@ -4865,7 +3892,6 @@ open Height
 variable [AdmissibleAbsValues F] [Northcott (logHeight₁ (K := F))] [DecidableEq F]
   [W.toAffine.IsElliptic]
 
-
 theorem fg_point (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R F]
     [IsFractionRing R F] [W.IsCharNeTwoNF]
     [(p : W.f.Factors) → Finite (ClassGroup (W.ringOfIntegersFactor R p))]
@@ -4876,7 +3902,6 @@ theorem fg_point (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R F]
     positivity
   obtain ⟨C, hC⟩ := approx_parallelogram_law W
   exact AddCommGroup.fg_of_descent' (W.finite_index_range_nsmulAddMonoidHom_two R) H₂ hC
-
 
 theorem fg_point_of_variableChange (R : Type*) [CommRing R] [IsDedekindDomain R] [Algebra R F]
     [IsFractionRing R F] (C : VariableChange F) [(C • W).IsCharNeTwoNF]
@@ -4898,7 +3923,6 @@ open _root_.NumberField
 variable {F : Type*} [Field F] [NumberField F] [DecidableEq F] {W : Affine F}
   [W.toAffine.IsElliptic]
 
-
 theorem fg_point_of_numberField : IsAddFG W.Point := by
   have := invertibleOfNonzero (two_ne_zero (α := F))
   obtain ⟨C, hC⟩ := exists_variableChange_isCharNeTwoNF (W := W)
@@ -4916,7 +3940,6 @@ end WeierstrassCurve.Affine
 
 end
 end M6
-
 
 namespace Rank0Aux
 
