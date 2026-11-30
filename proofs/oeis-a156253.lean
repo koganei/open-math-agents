@@ -178,26 +178,6 @@ lemma first_two (hK : IsKolakoski K) (aleast : ∀ n, 1 ≤ n → IsLeast {k | n
       (show 2 ≤ S K 2 by omega)
   exact ⟨h1, h2⟩
 
-/-- **The sibling recurrence** (Maiga 2023, proved in his 2025 note):
-`a(n) = a(n - gcd(a(a(n-1)), 2)) + 1` for `n ≥ 2`. -/
-theorem maiga_gcd (K a : ℕ → ℕ) (hK : IsKolakoski K)
-    (aleast : ∀ n, 1 ≤ n → IsLeast {k | n ≤ S K k} (a n)) :
-    ∀ n, 2 ≤ n → a n = a (n - Nat.gcd (a (a (n - 1))) 2) + 1 := by
-  intro n hn
-  have gcd_two : ∀ x : ℕ, Nat.gcd x 2 = if x % 2 = 1 then 1 else 2 := by
-    intro x
-    rw [Nat.gcd_comm, Nat.gcd_rec]
-    rcases Nat.mod_two_eq_zero_or_one x with h | h <;> simp [h]
-  obtain ⟨h1, h2⟩ := first_two hK aleast
-  rcases Nat.lt_or_ge n 3 with hlt | hge
-  · obtain rfl : n = 2 := by omega
-    rw [gcd_two]
-    simp [h1, h2]
-  · rw [gcd_two]
-    rcases step hK aleast n hge with ⟨e1, e2, e3⟩ | ⟨e1, e2⟩
-    · rw [if_pos e1, e2]
-    · rw [if_neg (by omega), e2]
-
 end Abstract
 
 /-! ### A Kolakoski sequence, built from the recurrence -/
@@ -328,10 +308,6 @@ theorem run_isLeast (n : ℕ) (hn : 1 ≤ n) : IsLeast {k | n ≤ S kol k} (run 
   have hlt : k ≤ run n - 1 := by omega
   have := S_kol_strictMono.monotone hlt
   omega
-
-/-- The conjecture for the concrete sequence: the recurrence without the `min`. -/
-theorem run_rec (n : ℕ) (hn : 3 ≤ n) : run n = run (run (n - 1)) % 2 + run (n - 2) + 1 :=
-  maiga kol run kol_isKolakoski run_isLeast n hn
 
 /-- The first twelve terms are those of A000002. -/
 example : (List.range 12).map (fun i => kol (i + 1)) = [1, 2, 2, 1, 1, 2, 1, 2, 2, 1, 2, 2] := by
