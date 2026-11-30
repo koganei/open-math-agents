@@ -443,7 +443,6 @@ noncomputable abbrev L : ℝ := Real.log 2
 
 lemma L_pos : 0 < L := Real.log_pos (by norm_num)
 lemma L_lt : L < 0.7 := by have := Real.log_two_lt_d9; unfold L; linarith
-lemma L_gt : 0.69 < L := by have := Real.log_two_gt_d9; unfold L; linarith
 lemma exp_L : Real.exp L = 2 := Real.exp_log (by norm_num)
 
 noncomputable def pp (j : ℕ) : ℝ := L ^ j / j.factorial
@@ -806,7 +805,6 @@ lemma FD.congr {a α a' α' : ℕ → ℝ} (h : FD a α) (h1 : ∀ n, a n = a' n
   rw [← e1, ← e2]; exact h
 
 lemma cv_zero (a b : ℕ → ℝ) : cv a b 0 = a 0 * b 0 := by unfold cv; simp
-lemma cv_one (a b : ℕ → ℝ) : cv a b 1 = a 0 * b 1 + a 1 * b 0 := by unfold cv; rw [sum_range_succ, sum_range_one]
 lemma cv_unit (a : ℕ → ℝ) (n : ℕ) : cv a δ n = a n := by
   unfold cv
   rw [sum_range_succ, sum_eq_zero, zero_add, Nat.sub_self]
@@ -864,43 +862,6 @@ theorem growA (e : ℕ → ℝ) (C : ℝ) (hC : 0 ≤ C) (h : ∀ m, |e (m + 1) 
       unfold uu; rw [pow_add]; field_simp; ring
     rw [e2, e3, ← sub_div, Real.norm_eq_abs, abs_div, abs_of_pos hG]
     exact div_le_div_of_nonneg_right h3 hG.le
-  have := hd.add hmain
-  rw [zero_add] at this
-  refine this.congr fun k => ?_
-  ring
-
-/-- e (m+2) = 2 (m+1)! + O(m!). -/
-theorem growB (e : ℕ → ℝ) (C : ℝ) (hC : 0 ≤ C) (h : ∀ m, |e (m + 2) - 2 * (m + 1).factorial| ≤ C * m.factorial) :
-    Tendsto (fun k : ℕ => cc e (k + 1) * L ^ (k + 2) / (k + 1).factorial) atTop (𝓝 1) := by
-  have hL := L_pos
-  have hmain : Tendsto (fun k : ℕ => 2 * L * uu (k + 1)) atTop (𝓝 (2 * L * (1 / (2 * L)))) := uu_succ_lim.const_mul _
-  have e1 : 2 * L * (1 / (2 * L)) = 1 := by field_simp
-  rw [e1] at hmain
-  have herr : Tendsto (fun k : ℕ => 2 * C * L ^ 2 * uu k * (1 / ((k + 1 : ℕ):ℝ))) atTop (𝓝 (2 * C * L ^ 2 * (1 / (2 * L)) * 0)) := (uu_lim.const_mul _).mul (tendsto_one_div_atTop_nhds_zero_nat.comp (tendsto_add_atTop_nat 1))
-  rw [mul_zero] at herr
-  have hd : Tendsto (fun k : ℕ => cc e (k + 1) * L ^ (k + 2) / (k + 1).factorial - 2 * L * uu (k + 1)) atTop (𝓝 0) := by
-    refine squeeze_zero_norm (fun k => ?_) herr
-    have hf : (0:ℝ) < (k + 1).factorial := by exact_mod_cast Nat.factorial_pos _
-    have hcc : cc e (k + 1) = ∑ m ∈ range (k + 1), e (m + 2) * Nat.stirlingSecond (k + 1) (m + 1) := by
-      unfold cc; rw [sum_range_succ']; simp
-    have hFu : (Fu (k + 1) : ℝ) = ∑ m ∈ range (k + 1), ((m + 1).factorial : ℝ) * Nat.stirlingSecond (k + 1) (m + 1) := by
-      unfold Fu; rw [sum_range_succ', TT_zero, add_zero]; unfold TT; push_cast; rfl
-    have h3 : |cc e (k + 1) - 2 * Fu (k + 1)| ≤ C * (2 * Fu k) := by
-      rw [hcc, hFu, mul_sum, ← sum_sub_distrib]
-      refine (abs_sum_le_sum_abs _ _).trans ?_
-      calc _ ≤ ∑ m ∈ range (k + 1), C * ((m.factorial * Nat.stirlingSecond (k + 1) (m + 1) : ℕ) : ℝ) := by
-            refine sum_le_sum fun m _ => ?_
-            rw [← mul_assoc, ← sub_mul, abs_mul, abs_of_nonneg (by positivity : (0:ℝ) ≤ Nat.stirlingSecond (k + 1) (m + 1))]
-            push_cast; rw [← mul_assoc]
-            exact mul_le_mul_of_nonneg_right (h m) (by positivity)
-        _ = C * ((∑ m ∈ range (k + 1), m.factorial * Nat.stirlingSecond (k + 1) (m + 1) : ℕ) : ℝ) := by rw [← mul_sum, Nat.cast_sum]
-        _ ≤ _ := mul_le_mul_of_nonneg_left (by exact_mod_cast Fu_low k) hC
-    have e2 : cc e (k + 1) * L ^ (k + 2) / (k + 1).factorial - 2 * L * uu (k + 1) = (cc e (k + 1) - 2 * Fu (k + 1)) * (L ^ (k + 2) / (k + 1).factorial) := by
-      unfold uu; rw [pow_succ L (k + 1)]; field_simp
-    have e3 : 2 * C * L ^ 2 * uu k * (1 / ((k + 1 : ℕ):ℝ)) = C * (2 * Fu k) * (L ^ (k + 2) / (k + 1).factorial) := by
-      unfold uu; rw [Nat.factorial_succ, pow_add]; push_cast; field_simp
-    rw [e2, e3, norm_mul, Real.norm_eq_abs, Real.norm_of_nonneg (by positivity)]
-    exact mul_le_mul_of_nonneg_right h3 (by positivity)
   have := hd.add hmain
   rw [zero_add] at this
   refine this.congr fun k => ?_
