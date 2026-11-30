@@ -40,11 +40,6 @@ theorem not_perfect : ∀ m : ℕ, Odd m → IsSquare m → ¬ m.Perfect := by
   rw [h] at this
   exact (Nat.not_even_iff_odd.mpr this) (even_two_mul _)
 
-theorem even_of_sq : ∀ n : ℕ, Nat.Perfect n → ¬ 105 ∣ n → IsSquare n → Even n := by
-  intro n hp _ hsq
-  by_contra hne
-  exact not_perfect n (Nat.not_even_iff_odd.mp hne) hsq hp
-
 end LB1sqp
 
 theorem OMA.solution : OMA.R_oeis_a064591_R1_H1_R1.H1 :=
