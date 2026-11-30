@@ -7,11 +7,6 @@ open Finset
 
 namespace LB2k1052
 
-theorem cop : ∀ p e : ℕ, Nat.Coprime (1 + p ^ e) (p ^ e) := by
-  intro p e
-  rw [Nat.coprime_add_self_left]
-  exact Nat.coprime_one_left _
-
 theorem mod3 : ∀ p e : ℕ, (p % 3 = 2 ∧ Odd e → 3 ∣ 1 + p ^ e) ∧ ((p % 3 = 1 ∨ (p % 3 = 2 ∧ Even e)) → ¬ 3 ∣ 1 + p ^ e) := by
   intro p e
   have h4 : ∀ k : ℕ, 4 ^ k % 3 = 1 := by
@@ -36,44 +31,6 @@ theorem mod3 : ∀ p e : ℕ, (p % 3 = 2 ∧ Odd e → 3 ∣ 1 + p ^ e) ∧ ((p 
         have := h4 k
         norm_num at this ⊢
         exact this
-      omega
-
-theorem fac2 : ∀ p e : ℕ, p.Prime → p ≠ 2 → (Even e ∨ p % 4 = 1) → (1 + p ^ e).factorization 2 = 1 := by
-  intro p e hp hp2 hcase
-  have hodd : Odd p := hp.odd_of_ne_two hp2
-  have hodd' : p % 2 = 1 := Nat.odd_iff.mp hodd
-  have h4 : p ^ e % 4 = 1 := by
-    rcases hcase with ⟨k, hk⟩ | h
-    · have hpk : Odd (p ^ k) := hodd.pow
-      have hpk' : p ^ k % 2 = 1 := Nat.odd_iff.mp hpk
-      have : p ^ e = (p ^ k) ^ 2 := by rw [hk, ← two_mul, pow_mul']
-      rw [this, Nat.pow_mod]
-      have : p ^ k % 4 = 1 ∨ p ^ k % 4 = 3 := by omega
-      rcases this with h' | h' <;> rw [h'] <;> norm_num
-    · rw [Nat.pow_mod, h]
-      simp
-  obtain ⟨m, hm⟩ : ∃ m, 1 + p ^ e = 2 * m := ⟨(1 + p ^ e) / 2, by omega⟩
-  have hmodd : ¬ 2 ∣ m := by omega
-  have hm0 : m ≠ 0 := by omega
-  rw [hm, Nat.factorization_mul (by norm_num) hm0, Finsupp.add_apply,
-    Nat.factorization_eq_zero_of_not_dvd hmodd, Nat.prime_two.factorization_self]
-
-theorem prod3 : ∀ (P : Finset ℕ) (e : ℕ → ℕ), (P.filter (fun p => p % 3 = 2 ∧ Odd (e p))).card ≤ (∏ p ∈ P, (1 + p ^ e p)).factorization 3 := by
-  intro P e
-  induction P using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    rw [Finset.prod_insert ha, Finset.filter_insert]
-    have h1 : 1 + a ^ e a ≠ 0 := by positivity
-    have h2 : ∏ p ∈ s, (1 + p ^ e p) ≠ 0 :=
-      Finset.prod_ne_zero_iff.mpr fun p _ => by positivity
-    rw [Nat.factorization_mul h1 h2, Finsupp.add_apply]
-    by_cases hc : a % 3 = 2 ∧ Odd (e a)
-    · rw [if_pos hc, Finset.card_insert_of_notMem (fun h => ha (Finset.mem_filter.mp h).1)]
-      have hd : 3 ∣ 1 + a ^ e a := (mod3 a (e a)).1 hc
-      have := (Nat.prime_three.dvd_iff_one_le_factorization h1).mp hd
-      omega
-    · rw [if_neg hc]
       omega
 
 theorem oddcnt : ∀ n : ℕ, 0 < n → ∏ p ∈ n.primeFactors, (1 + p ^ n.factorization p) = 2 * n → (n.primeFactors.erase 2).card ≤ n.factorization 2 + 1 := by
@@ -214,10 +171,6 @@ theorem prod_eq_two_mul {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
   obtain ⟨hpos, hs⟩ := sum_udiv_of_isUnitaryPerfect h
   rw [← sum_udiv_eq_prod hpos.ne']
   exact hs
-
-theorem oddcntU : ∀ n : ℕ, Erdos1052.IsUnitaryPerfect n → (n.primeFactors.erase 2).card ≤ n.factorization 2 + 1 := by
-  intro n h
-  exact oddcnt n h.2 (prod_eq_two_mul h)
 
 end LB2k1052
 
