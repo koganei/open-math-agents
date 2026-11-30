@@ -37,7 +37,6 @@ The paths have arbitrary endpoints; each small segment is subordinate to
 one open set, and the segment classes compose to the original class.
 -/
 
-
 open Set
 open scoped unitInterval
 
@@ -71,48 +70,6 @@ theorem subpath_trans (p : Path x y) (a b c : unitInterval) :
     ((p.subpath a b).trans (p.subpath b c)).Homotopic (p.subpath a c) :=
   ⟨Path.Homotopy.subpathTransSubpath p a b c⟩
 
-/-- Paths subordinate to an open cover generate all homotopy classes of
-paths. This is the subdivision part of Hatcher Theorem 1.20 (pp. 43-46). -/
-theorem homotopicQuotient_induction_of_open_cover
-    {ι : Type*} (U : ι → Set X) (hU : ∀ i, IsOpen (U i))
-    (hcover : (⋃ i, U i) = univ)
-    (P : ∀ {a b : X}, Homotopic.Quotient a b → Prop)
-    (hrefl : ∀ a, P (Homotopic.Quotient.refl a))
-    (htrans : ∀ {a b c} (p : Homotopic.Quotient a b)
-      (q : Homotopic.Quotient b c), P p → P q → P (p.trans q))
-    (hlocal : ∀ {a b} (p : Path a b) (i : ι),
-      (∀ t, p t ∈ U i) → P (Homotopic.Quotient.mk p))
-    {a b : X} (q : Homotopic.Quotient a b) : P q := by
-  induction q using Homotopic.Quotient.ind with
-  | mk p =>
-    obtain ⟨t, ht0, hmono, ⟨n, hn⟩, hsub⟩ :=
-      exists_monotone_Icc_subset_open_cover_unitInterval
-        (fun i => (hU i).preimage p.continuous) (by
-          intro t _
-          have : p t ∈ ⋃ i, U i := hcover.symm ▸ mem_univ _
-          simpa only [mem_iUnion, mem_preimage] using this)
-    have hpref (k : ℕ) : P (Homotopic.Quotient.mk (p.subpath (t 0) (t k))) := by
-      induction k with
-      | zero => simpa using hrefl (p (t 0))
-      | succ k ih =>
-        obtain ⟨i, hi⟩ := hsub k
-        have hseg := hlocal (p.subpath (t k) (t (k + 1))) i
-          (p.subpath_mem (hmono (Nat.le_succ k)) hi)
-        have hcomp := htrans _ _ ih hseg
-        rw [← Homotopic.Quotient.mk_trans,
-          Homotopic.Quotient.eq.mpr (p.subpath_trans (t 0) (t k) (t (k + 1)))] at hcomp
-        exact hcomp
-    have h := hpref n
-    rw [ht0, hn n le_rfl] at h
-    have hcast : ∀ {x y x' y' : X} (p : Path x y)
-        (hx : x' = x) (hy : y' = y), P (Homotopic.Quotient.mk p) →
-          P (Homotopic.Quotient.mk (p.cast hx hy)) := by
-      intro x y x' y' p hx hy
-      subst x'
-      subst y'
-      exact id
-    simpa using hcast _ p.source.symm p.target.symm h
-
 end Path
 
 end
@@ -130,7 +87,6 @@ segments in a target group. The local condition is that the two routes
 around each supported square have the same value. Degenerate squares give
 the subdivision identity. This is used for Morgan--Tian Proposition 15.3.
 -/
-
 
 open Set
 open scoped unitInterval
@@ -305,7 +261,6 @@ pp. 43-46) assign a based loop to each path. Components not containing the
 chosen basepoint have trivial transport. This permits disconnected open
 sets in the connected-sum argument of Morgan--Tian Proposition 15.3.
 -/
-
 
 open Set
 open scoped unitInterval
@@ -487,7 +442,6 @@ Morgan--Tian Proposition 15.3 (pp. 357-358). Dyadic meshes provide common
 refinements while preserving the order of noncommutative path products.
 -/
 
-
 open Set Metric
 open scoped unitInterval
 
@@ -615,7 +569,6 @@ used for Morgan--Tian Proposition 15.3. If each cell commutes, the outer
 rectangle commutes. Products retain their order; a monoid suffices.
 -/
 
-
 namespace List
 
 variable {M : Type*} [Monoid M]
@@ -677,7 +630,6 @@ The value is unchanged by refinement, and the small-square identities imply
 the global square identity. This is Hatcher Theorem 1.20 (pp. 43-46), in
 the form used for the group retractions of Morgan--Tian Proposition 15.3.
 -/
-
 
 open Set unitInterval
 
@@ -879,7 +831,6 @@ fundamental-group multiplication reverses path concatenation; opposite
 monoids record this convention explicitly. Used for MT Proposition 15.3.
 -/
 
-
 open Set
 open scoped unitInterval
 
@@ -998,7 +949,6 @@ then agrees with the trivial transport in the second. This is the
 retraction case of Hatcher Theorem 1.20 (pp. 43-46), needed for
 Morgan--Tian Proposition 15.3 (pp. 357-358).
 -/
-
 
 open Set
 open scoped unitInterval
@@ -1160,7 +1110,6 @@ This is the projection case of Hatcher Theorem 1.20 (pp. 43-46), used
 for Morgan--Tian Proposition 15.3 (pp. 357-358).
 -/
 
-
 open Set
 open scoped unitInterval
 
@@ -1249,15 +1198,6 @@ theorem retraction_comp_inclusion :
       (FundamentalGroup.map (inclusion U) b q) = _ from h]
   exact MulEquiv.symm_apply_apply _ q
 
-include hU hV hcover hUV hb in
-/-- A simply connected overlap makes the first-set fundamental-group
-inclusion injective (Hatcher Theorem 1.20, pp. 43-46). -/
-theorem inclusion_injective : Function.Injective (FundamentalGroup.map (inclusion U) b) := by
-  have h : Function.LeftInverse (retraction U V hU hV hcover hUV b hb)
-      (FundamentalGroup.map (inclusion U) b) :=
-    fun q => DFunLike.congr_fun (retraction_comp_inclusion U V hU hV hcover hUV b hb) q
-  exact h.injective
-
 end VanKampen
 
 end
@@ -1275,46 +1215,11 @@ argument of Hatcher Theorem 1.20 (pp. 43-46) and Morgan--Tian
 Proposition 15.3 (pp. 357-358).
 -/
 
-
 namespace Path.Homotopic
 
 variable {X : Type*} [TopologicalSpace X]
 
-/-- Constant connectors do not change a path class, even when their
-endpoint equalities are not definitional (Hatcher Theorem 1.20, pp. 43-46). -/
-theorem of_constant_connectors {a b x y : X}
-    (c : Path a x) (d : Path b y) (q : Path a b) (p : Path x y)
-    (hc : ∀ t, c t = x) (hd : ∀ t, d t = y) (hqp : ∀ t, q t = p t) :
-    (c.symm.trans (q.trans d)).Homotopic p := by
-  have ha : a = x := c.source.symm.trans (hc 0)
-  have hb : b = y := d.source.symm.trans (hd 0)
-  subst a
-  subst b
-  have hc' : c = Path.refl x := Path.ext (funext hc)
-  have hd' : d = Path.refl y := Path.ext (funext hd)
-  have hq' : q = p := Path.ext (funext hqp)
-  rw [hc', hd', hq', Path.refl_symm]
-  exact (refl_trans _).trans (trans_refl p)
-
 end Path.Homotopic
-
-/-- Paths in a simply connected subset are homotopic in the ambient
-space, with endpoints fixed (Hatcher Theorem 1.20, pp. 43-46). -/
-theorem IsSimplyConnected.paths_homotopic_of_mem
-    {X : Type*} [TopologicalSpace X] {s : Set X} (hs : IsSimplyConnected s)
-    {x y : X} (p q : Path x y) (hp : ∀ t, p t ∈ s) (hq : ∀ t, q t ∈ s) :
-    p.Homotopic q := by
-  let : SimplyConnectedSpace s := hs
-  let xS : s := ⟨x, by simpa using hp 0⟩
-  let yS : s := ⟨y, by simpa using hp 1⟩
-  let pS : Path xS yS :=
-    ⟨⟨fun t => ⟨p t, hp t⟩, p.continuous.subtype_mk hp⟩,
-      Subtype.ext p.source, Subtype.ext p.target⟩
-  let qS : Path xS yS :=
-    ⟨⟨fun t => ⟨q t, hq t⟩, q.continuous.subtype_mk hq⟩,
-      Subtype.ext q.source, Subtype.ext q.target⟩
-  obtain ⟨H⟩ := SimplyConnectedSpace.paths_homotopic pS qS
-  exact ⟨(H.map ⟨Subtype.val, continuous_subtype_val⟩).cast (by ext t; rfl) (by ext t; rfl)⟩
 
 namespace Path.Homotopic.Quotient
 
@@ -1366,13 +1271,6 @@ namespace FundamentalGroup
 
 variable {X Y Z : Type*} [TopologicalSpace X] [TopologicalSpace Y] [TopologicalSpace Z]
 
-/-- Fundamental-group maps compose in the same order as continuous maps,
-as used in Hatcher Theorem 1.20, pp. 43-46. -/
-theorem map_comp (f : C(X, Y)) (g : C(Y, Z)) (x : X) :
-    map (g.comp f) x = (map g (f x)).comp (map f x) := by
-  ext p
-  exact Path.Homotopic.Quotient.map_comp
-
 /-- The identity continuous map induces the identity group homomorphism,
 as used in Hatcher Theorem 1.20, pp. 43-46. -/
 @[simp] theorem map_id (x : X) : map (.id X) x = MonoidHom.id (FundamentalGroup X x) := by
@@ -1396,7 +1294,6 @@ including components not meeting the overlap. This is the disconnected
 version of Hatcher Theorem 1.20 (pp. 43-46), needed in the reconstruction
 of Morgan--Tian Proposition 15.3 (pp. 357-358).
 -/
-
 
 open Set
 open scoped unitInterval
@@ -1755,7 +1652,6 @@ theorem sphere_simplyConnected (m : ℕ) : SimplyConnectedSpace (S m) := by
 
 end P5SphereLoops
 
-
 noncomputable section
 open Set Metric
 open scoped Topology ContinuousMap unitInterval
@@ -1833,7 +1729,6 @@ private theorem connected_of_open_cover_overlap {X : Type*} [TopologicalSpace X]
     · exact (hf.congr eqU).continuousAt (hU.mem_nhds ht)
     · exact (continuousOn_const.congr eqV).continuousAt (hV.mem_nhds ht)
   exact (eqU hx).symm.trans ((PreconnectedSpace.constant inferInstance hF).trans (eqU hy))
-
 
 private theorem chart_inside_n {n : ℕ} {M : Type*} [TopologicalSpace M]
     [ChartedSpace (EuclideanSpace ℝ (Fin n)) M]
