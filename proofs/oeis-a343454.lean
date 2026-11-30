@@ -5,16 +5,6 @@ open OMA.S_oeis_a343454
 
 open Polynomial
 
-theorem hh_irr_lin (a b u v : ℤ) (ha : a ≠ 0) (huv : u * b + v * a = 1) :
-    Irreducible (C a * X + C b) := by
-  apply irreducible_of_degree_eq_one_of_isRelPrime_coeff (degree_linear ha)
-  have : IsCoprime ((C a * X + C b).coeff 0) ((C a * X + C b).coeff 1) := by
-    simp only [coeff_add, coeff_C_mul, coeff_X_zero, coeff_X_one, coeff_C,
-      mul_zero, zero_add, mul_one]
-    simp
-    exact ⟨u, v, huv⟩
-  exact this.isRelPrime
-
 theorem hh_irr_quad (a b c u v w : ℤ) (ha : a ≠ 0) (huvw : u * a + v * b + w * c = 1)
     (hroot : ∀ x : ℚ, (a : ℚ) * x ^ 2 + b * x + c ≠ 0) :
     Irreducible (C a * X ^ 2 + C b * X + C c) := by
