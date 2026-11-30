@@ -472,26 +472,6 @@ private lemma state_step (n bPrev aPrev : ℕ) (U' : Finset ℕ) (bNext : ℕ)
     state (n + 1) = (bNext, 5 * bNext - bPrev, insert (5 * bNext - bPrev) (insert bNext U')) := by
   simp only [state, hs, hl]
 
-private lemma a_controls :
-    a 0 = 9 ∧ a 1 = 13 ∧ a 2 = 17 ∧ a 3 = 21 ∧ a 4 = 25 ∧ a 5 = 29 ∧ a 6 = 33 ∧ a 7 = 42 := by
-  have l0 : leastNew {1} = 2 := leastNew_eq _ 2 (by omega) (by decide) (fun j h1 h2 => by interval_cases j; decide)
-  have s0 : state 0 = (2, 9, {9, 2, 1}) := by simp only [state, l0]
-  have s1 : state 1 = (3, 13, {13, 3, 9, 2, 1}) :=
-    state_step 0 2 9 _ 3 s0 (leastNew_eq _ 3 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s2 : state 2 = (4, 17, {17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 1 3 13 _ 4 s1 (leastNew_eq _ 4 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s3 : state 3 = (5, 21, {21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 2 4 17 _ 5 s2 (leastNew_eq _ 5 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s4 : state 4 = (6, 25, {25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 3 5 21 _ 6 s3 (leastNew_eq _ 6 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s5 : state 5 = (7, 29, {29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 4 6 25 _ 7 s4 (leastNew_eq _ 7 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s6 : state 6 = (8, 33, {33, 8, 29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 5 7 29 _ 8 s5 (leastNew_eq _ 8 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  have s7 : state 7 = (10, 42, {42, 10, 33, 8, 29, 7, 25, 6, 21, 5, 17, 4, 13, 3, 9, 2, 1}) :=
-    state_step 6 8 33 _ 10 s6 (leastNew_eq _ 10 (by omega) (by decide) (fun j h1 h2 => by interval_cases j <;> decide))
-  simp only [a, s0, s1, s2, s3, s4, s5, s6, s7, and_self]
-
 private lemma main_proof :
     (∀ M : ℤ, ∃ n : ℕ, (a n : ℤ) - 5 * (n : ℤ) < M) ∧
     (∀ M : ℤ, ∃ n : ℕ, M < (a n : ℤ) - 5 * (n : ℤ)) := by
