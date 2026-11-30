@@ -280,31 +280,6 @@ theorem boundaryMeasure_eq_arcLength_withDensity :
     hprod, withDensity_const]
   rfl
 
-/-- A noncircular, injective polynomial boundary parametrization, with all
-strictly positive moments vanishing for normalized circle measure. -/
-theorem positive_moment_counterexample :
-    ∃ f : ℂ → ℂ, Differentiable ℂ f ∧ InjOn f (closedBall 0 1) ∧
-      (∀ c r, ∃ z ∈ sphere (0 : ℂ) 1, ‖f z - c‖ ≠ r) ∧
-      (∀ n : ℕ, 0 < n → circleAverage (fun z ↦ f z ^ n) 0 1 = 0) := by
-  exact ⟨curve (1/10), differentiable_curve _, injOn_closedBall _ (by norm_num),
-    not_circle _ (by norm_num), positive_moment_zero _⟩
-
-/-- A probability measure carried by a noncircular, injective polynomial
-parametrization that annihilates every strictly positive monomial. -/
-theorem probability_counterexample :
-    ∃ (f : ℂ → ℂ) (μ : Measure ℂ) (ρ : ℂ → ℝ),
-      ContDiff ℂ ⊤ f ∧ InjOn f (closedBall 0 1) ∧
-      (∀ z ∈ closedBall 0 1, ∃ d ≠ 0, HasDerivAt f d z) ∧
-      (∀ c r, ∃ z ∈ sphere (0 : ℂ) 1, ‖f z - c‖ ≠ r) ∧
-      Continuous ρ ∧ (∀ z, 0 < ρ z) ∧
-      μ = (curveArcLength f).withDensity (fun z ↦ ENNReal.ofReal (ρ z)) ∧
-      μ univ = 1 ∧ μ.support = f '' sphere (0 : ℂ) 1 ∧
-      (∀ n : ℕ, 0 < n → (∫ z, z ^ n ∂μ) = 0) := by
-  exact ⟨curve (1/10), boundaryMeasure (1/10), density (1/10), by unfold curve; fun_prop,
-    injOn_closedBall _ (by norm_num), regular_curve _ (by norm_num), not_circle _ (by norm_num),
-    continuous_density _, density_pos _, boundaryMeasure_eq_arcLength_withDensity,
-    boundaryMeasure_univ _, boundaryMeasure_support _, boundaryMeasure_positive_moment _⟩
-
 end PositiveMomentCurve
 
 open Complex Metric Real Set PositiveMomentCurve
