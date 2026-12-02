@@ -189,25 +189,6 @@ private lemma recoveredEnergyDensity_eq (f : Space d → ℝ) (hf : ContDiff ℝ
   simpa only [Real.norm_eq_abs, sq_abs] using
     (EuclideanSpace.basisFun (Fin d) ℝ).sum_sq_norm_inner_left (gradient f x)
 
-/-- For integrable functions, the Fourier distribution pairs with tests through the
-ordinary Fourier transform. -/
-theorem fourierDistribution_eq_integral (f : Space d → ℝ) (hf : Integrable f)
-    (φ : FourierTest d) :
-    fourierDistribution f φ = ∫ ξ, 𝓕 (fun x => (f x : ℂ)) ξ * φ.val ξ := by
-  have hfℂ : Integrable (fun x => (f x : ℂ)) := hf.ofReal
-  have hflip : (innerₗ (Space d)).flip = innerₗ (Space d) := by
-    refine LinearMap.ext fun x => LinearMap.ext fun y => ?_
-    exact real_inner_comm (x : Space d) (y : Space d)
-  symm
-  unfold fourierDistribution
-  simp only [SchwartzMap.fourier_coe, Real.fourier_eq]
-  simpa only [hflip, ContinuousLinearMap.mul_apply', VectorFourier.fourierIntegral,
-    innerₗ_apply_apply] using
-    VectorFourier.integral_bilin_fourierIntegral_eq_flip
-      (L := innerₗ (Space d)) (μ := volume) (ν := volume)
-      (ContinuousLinearMap.mul ℂ ℂ) Real.continuous_fourierChar continuous_inner
-      hfℂ φ.val.integrable
-
 end OMA.S_mo_396149
 
 open OMA.S_mo_396149 in
@@ -223,13 +204,6 @@ namespace OMA
 
 open S_mo_396149 ProbabilityTheory
 
-/-- The Gaussian case with its characteristic function evaluated explicitly. -/
-theorem spectralEnergy_stdGaussian (d : ℕ) (f : Space d → ℝ) (hf : ContDiff ℝ 1 f) :
-    (∫⁻ x, ENNReal.ofReal (‖gradient f x‖ ^ 2) ∂(stdGaussian (Space d))) =
-      spectralEnergy (fourierDistribution f) (fun t => Complex.exp (- ‖t‖ ^ 2 / 2)) := by
-  simpa only [show charFun (stdGaussian (Space d)) = _ from funext charFun_stdGaussian] using
-    (solution d (stdGaussian (Space d)) f hf)
-
 /-- Normalized Euclidean surface measure on the unit sphere in positive dimension,
 pushed forward to the ambient Euclidean space. -/
 noncomputable def uniformUnitSphere (d : ℕ) : ProbabilityMeasure (Space (d + 1)) := by
@@ -238,12 +212,5 @@ noncomputable def uniformUnitSphere (d : ℕ) : ProbabilityMeasure (Space (d + 1
   let surface : FiniteMeasure (Metric.sphere (0 : Space (d + 1)) 1) :=
     ⟨(volume : Measure (Space (d + 1))).toSphere, inferInstance⟩
   exact surface.normalize.map (f := Subtype.val) measurable_subtype_coe.aemeasurable
-
-/-- The ambient Dirichlet energy for the uniform distribution on the unit sphere. -/
-theorem spectralEnergy_uniformUnitSphere (d : ℕ) (f : Space (d + 1) → ℝ)
-    (hf : ContDiff ℝ 1 f) :
-    (∫⁻ x, ENNReal.ofReal (‖gradient f x‖ ^ 2) ∂(uniformUnitSphere d : Measure _)) =
-      spectralEnergy (fourierDistribution f) (charFun (uniformUnitSphere d : Measure _)) :=
-  solution (d + 1) (uniformUnitSphere d : Measure _) f hf
 
 end OMA

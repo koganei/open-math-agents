@@ -54,10 +54,6 @@ lemma sol1 : Eq1 2 Xw (11 / 30) (121 / 30) ∧ Eq2 2 Xw (11 / 30) (121 / 30) :=
 lemma sol2 : Eq1 2 Xw (961 / 40) (31 / 40) ∧ Eq2 2 Xw (961 / 40) (31 / 40) :=
   sol _ _ (by norm_num) (by norm_num)
 
-/-- Third solution: rho = 1927/72, D = 41/72. -/
-lemma sol3 : Eq1 2 Xw (1927 / 72) (41 / 72) ∧ Eq2 2 Xw (1927 / 72) (41 / 72) :=
-  sol _ _ (by norm_num) (by norm_num)
-
 theorem solution : ¬ (∀ N : ℕ, 1 ≤ N → ∀ X : ℕ → ℝ, (∀ n, 0 < X n) →
     {p : ℝ × ℝ | 0 < p.1 ∧ 0 < p.2 ∧ Eq1 N X p.1 p.2 ∧ Eq2 N X p.1 p.2}.Subsingleton) := by
   intro h

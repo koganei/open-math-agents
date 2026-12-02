@@ -138,7 +138,6 @@ theorem six_prefix_bound (N : ℕ) :
   let m := (Set.range greedySidon ∩ Set.Icc 1 N).ncard
   exact (Nat.mul_le_mul_left 6 (prefix_bound N)).trans_eq (polynomial m).2
 
-
 end Erdos340Certificates
 
 -- Credit: @Aranduil
@@ -352,40 +351,5 @@ theorem rich_from_growth {j N m C : ℕ} (hj : 1 ≤ j)
 end Erdos340Multiplicity
 namespace Erdos340Multiplicity
 open Finset
-
-/-- The arithmetic growth target also implies the multiplicity hypothesis.
-Thus the remaining sieve on triples is equivalent to that growth target. -/
-theorem converse (growth : OMA.R_Erdos340_erdos_340_R1.H2) :
-    OMA.R_Erdos340_erdos_340_R1_H2_R1.H2 := by
-  intro j hj
-  obtain ⟨C,N₀,_,g⟩ := growth (4*j)
-  let K := 256^(4*j)*C+12
-  refine ⟨max N₀ (K^3+5*K+1),?_⟩
-  intro N hn
-  let A := initialSet N
-  let m := A.card
-  have card : m = (Set.range greedySidon ∩ Set.Icc 1 N).ncard :=
-    (Set.ncard_eq_toFinset_card _ ((Set.finite_Icc 1 N).subset Set.inter_subset_right)).symm
-  have poly := Erdos340Certificates.six_prefix_bound N
-  change 6*N ≤ (Set.range greedySidon ∩ Set.Icc 1 N).ncard^3+
-    5*(Set.range greedySidon ∩ Set.Icc 1 N).ncard at poly
-  rw [←card] at poly
-  have mk : K < m := by
-    by_contra! h
-    have := Nat.pow_le_pow_left h 3
-    omega
-  have big : 12 ≤ A.card := by change 12 ≤ m; dsimp [K] at mk; omega
-  have large : 256^(4*j)*C < m := by dsimp [K] at mk; omega
-  have sidon : IsSidon (A : Set ℕ) := Set.IsSidon.subset greedy_is_sidon (fun x mem => by
-    have h : x ∈ Set.range greedySidon ∩ Set.Icc 1 N := by simpa [A,initialSet] using mem
-    exact h.1)
-  have gr := g N ((le_max_left ..).trans hn)
-  rw [←card,show 2*(4*j)+2=8*j+2 by omega] at gr
-  have total : m^3 ≤ 64*∑ x ∈ Icc 1 (2*N), multiplicity A x := by
-    dsimp only [A]
-    rw [total_mass]
-    exact many_triples _ big
-  exact rich_from_growth (by omega : 1≤j) large gr (multiplicity A)
-    (fun x _ => multiplicity_le_card _ sidon x) total
 
 end Erdos340Multiplicity

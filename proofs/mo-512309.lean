@@ -166,51 +166,6 @@ theorem disproves_all_exponents : ∀ q : ℝ, 0 < q → (∫⁻ x, ∫⁻ y, ke
   intro q hq
   simp [infinite_row q hq]
 
-/-- At a support point with arbitrarily small positive ball masses, exponent
-one and every larger exponent already give infinite row mass in any space. -/
-theorem critical_row {Y : Type} [MetricSpace Y] [MeasurableSpace Y] [BorelSpace Y]
-    (m : Measure Y) [IsProbabilityMeasure m] [NullSingletonClass m] (x : Y)
-    (hsmall : ∀ δ : ℝ≥0∞, 0 < δ → ∃ r : ℝ, 0 < m (Metric.ball x r) ∧ m (Metric.ball x r) < δ)
-    (q : ℝ) (hq : 1 ≤ q) : (∫⁻ y, kernel m q x y ∂m) = ⊤ := by
-  by_contra hfin
-  obtain ⟨δ,hδ,hac⟩ := exists_pos_setLIntegral_lt_of_measure_lt hfin (one_ne_zero : (1:ℝ≥0∞) ≠ 0)
-  obtain ⟨r,hr,hlt⟩ := hsmall δ hδ
-  let S := Metric.ball x r
-  have hle : 1 ≤ ∫⁻ y in S, kernel m q x y ∂m := by
-    calc
-      1 = (m S)⁻¹ * m S := (ENNReal.inv_mul_cancel hr.ne' (measure_ne_top _ _)).symm
-      _ = ∫⁻ _ in S, (m S)⁻¹ ∂m := (setLIntegral_const _ _).symm
-      _ ≤ _ := by
-        apply lintegral_mono_ae
-        rw [ae_restrict_iff' Metric.isOpen_ball.measurableSet]
-        filter_upwards [m.ae_ne x] with y hne hy
-        have sub : Metric.ball x (dist x y) ⊆ S := Metric.ball_subset_ball (by
-          rw [dist_comm]; exact (Metric.mem_ball.mp hy).le)
-        have hprob : m (Metric.ball x (dist x y)) ≤ 1 := prob_le_one
-        rw [kernel,if_neg hne.symm]
-        calc
-          _ ≤ (m (Metric.ball x (dist x y)))⁻¹ := ENNReal.inv_le_inv.mpr (measure_mono sub)
-          _ = (m (Metric.ball x (dist x y)))^(-1:ℝ) := (ENNReal.rpow_neg_one _).symm
-          _ ≤ _ := ENNReal.rpow_le_rpow_of_exponent_ge hprob (by linarith)
-  exact (not_lt_of_ge hle) (hac S hlt)
-
-/-- An increasing reparametrization of the distance leaves all open balls
-evaluated at interpoint distances, hence the jump kernel, exactly unchanged. -/
-theorem rank_kernel_invariance {Y : Type} [MeasurableSpace Y]
-    (d₁ d₂ : MetricSpace Y) (m : Measure Y) (q : ℝ) (φ : ℝ → ℝ) (hφ : StrictMono φ)
-    (hd : ∀ u v, @dist Y d₂.toDist u v = φ (@dist Y d₁.toDist u v)) (x y : Y) :
-    @kernel Y d₁ _ m q x y = @kernel Y d₂ _ m q x y := by
-  classical
-  unfold kernel
-  split_ifs
-  · rfl
-  · congr 2
-    ext z
-    change @dist Y d₁.toDist z x < @dist Y d₁.toDist x y ↔
-      @dist Y d₂.toDist z x < @dist Y d₂.toDist x y
-    rw [hd,hd]
-    exact hφ.lt_iff_lt.symm
-
 private theorem no_uniform_exponent : ¬ (type_of% @OMA.S_mo_512309.main) := by
   rintro ⟨q,hq,h⟩
   have claim := h X μ

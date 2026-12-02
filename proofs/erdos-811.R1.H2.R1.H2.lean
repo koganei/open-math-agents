@@ -4,7 +4,6 @@ import Mathlib
 -- Erdos811Finite
 section
 
-
 open Finset
 open OMA.S_erdos_811
 
@@ -41,89 +40,12 @@ theorem column_bounds {n : ℕ} {c : Sym2 (Fin n) → Fin 6} (hc : Balanced c)
   · rw [erase_eq_of_notMem hz] at cnt
     omega
 
-/-- A completely balanced host of admissible order has a defect in every proposed cut. -/
-theorem exists_defect {n : ℕ} (hn : 7 ≤ n) (hadm : n % 6 = 1)
-    {c : Sym2 (Fin n) → Fin 6} (hc : Balanced c)
-    (H : Finset (Fin 6)) (hH : H.card = 3) (side : Fin n → Bool) :
-    ∃ u v, u ≠ v ∧ ¬ (c s(u,v) ∈ H ↔ side u ≠ side v) := by
-  classical
-  by_contra! h
-  have degree (v : Fin n) :
-      (univ.filter (fun w => side v ≠ side w)).card = 3 * (n / 6) := by
-    rw [← hH, ← palette_degree hc v H]
-    congr 1
-    ext w
-    simp only [mem_filter, mem_univ, true_and]
-    by_cases hw : w = v
-    · simp [hw]
-    · simpa [hw] using (h v w (Ne.symm hw)).symm
-  let u : Fin n := ⟨0, by omega⟩
-  have hpos : 0 < (univ.filter (fun w => side u ≠ side w)).card := by
-    rw [degree]; omega
-  obtain ⟨v, hv⟩ := card_pos.mp hpos
-  have huv : side u ≠ side v := (mem_filter.mp hv).2
-  have opp : (univ.filter fun w => side v ≠ side w) =
-      (univ.filter fun w => ¬ side u ≠ side w) := by
-    ext w
-    simp only [mem_filter, mem_univ, true_and, not_not]
-    cases hu : side u <;> cases hv : side v <;> cases hw : side w <;> simp_all
-  have count := card_filter_add_card_filter_not (s := (univ : Finset (Fin n)))
-    (fun w => side u ≠ side w)
-  rw [← opp, degree, degree] at count
-  simp only [card_univ, Fintype.card_fin] at count
-  omega
-
-/-- Splitting on the edges incident to one vertex makes its defect relation
-    on every opposite pair exactly triangle parity. -/
-theorem anchored_parity (p q r : Bool) : (r != (p != q)) = ((p != r) != q) := by
-  cases p <;> cases q <;> cases r <;> rfl
-
-theorem rainbow_of_lists {n : ℕ} (c : Sym2 (Fin n) → Fin 6)
-    {u a b v x y : Fin n} {i j k l m t : Fin 6}
-    (vertices : ([u,a,b,v,x,y] : List (Fin n)).Nodup)
-    (colors : ([i,j,k,l,m,t] : List (Fin 6)).Nodup)
-    (e₀ : c s(u,a) = i) (e₁ : c s(a,b) = j) (e₂ : c s(b,v) = k)
-    (e₃ : c s(v,x) = l) (e₄ : c s(x,y) = m) (e₅ : c s(y,u) = t) :
-    ∃ f : Fin 6 → Fin n, RainbowC6 c f := by
-  let f : Fin 6 → Fin n := ![u,a,b,v,x,y]
-  let g : Fin 6 → Fin 6 := ![i,j,k,l,m,t]
-  have asVertices : (fun o : Fin 6 => ([u,a,b,v,x,y] : List (Fin n)).get o) = f := by
-    funext o
-    fin_cases o <;> rfl
-  have asColors : (fun o : Fin 6 => ([i,j,k,l,m,t] : List (Fin 6)).get o) = g := by
-    funext o
-    fin_cases o <;> rfl
-  have cycle : (fun o : Fin 6 => c s(f o,f (o+1))) = g := by
-    funext o
-    fin_cases o
-    exacts [e₀,e₁,e₂,e₃,e₄,e₅]
-  refine ⟨f,?_⟩
-  change Function.Injective f ∧ Function.Injective (fun o : Fin 6 => c s(f o,f (o+1)))
-  rw [cycle,← asVertices,← asColors]
-  exact ⟨vertices.injective_get,colors.injective_get⟩
-
-/-- The asymptotic statement follows once one excludes all sequences of
-    counterexamples with orders at least the corresponding sequence index. -/
-theorem eventual_of_no_sequence
-    (exclude : ∀ (n : ℕ → ℕ) (c : (t : ℕ) → Sym2 (Fin (n t)) → Fin 6),
-      (∀ t, t+7 ≤ n t) → (∀ t, n t % 6 = 1) → (∀ t, Balanced (c t)) →
-      (∀ t f, ¬ RainbowC6 (c t) f) → False) :
-    ∃ N₀ : ℕ, ∀ n ≥ N₀, n % 6 = 1 →
-      ∀ c : Sym2 (Fin n) → Fin 6, Balanced c → ∃ f : Fin 6 → Fin n, RainbowC6 c f := by
-  classical
-  by_contra! fail
-  have h (t : ℕ) := fail (t+7)
-  choose n hn hmod c hbal hfree using h
-  exact exclude n c hn hmod hbal hfree
-
 end Erdos811Finite
 
 end
 
-
 -- Erdos811Profile
 section
-
 
 open Filter MeasureTheory Finset
 open scoped Topology
@@ -244,10 +166,8 @@ end Erdos811Profile
 
 end
 
-
 -- Erdos811Moments
 section
-
 
 open Finset
 
@@ -303,31 +223,12 @@ theorem avg_rectangle {I V : Type*} [Fintype I] [DecidableEq I] [Fintype V]
   rw [rectangle_transpose]
   ring
 
-/-- Polarized inclusion-exclusion for the three different edge colors of
-    a three-edge walk. Matrix multiplication need not commute. -/
-theorem three_color_walks {R : Type*} [Ring R] (a b c : R) :
-    a*b*c + a*c*b + b*a*c + b*c*a + c*a*b + c*b*a =
-      (a+b+c)^3 -
-       ((a^2+b^2+c^2)*(a+b+c) + (a+b+c)*(a^2+b^2+c^2) +
-        a*(a+b+c)*a + b*(a+b+c)*b + c*(a+b+c)*c) +
-       2*(a^3+b^3+c^3) := by
-  noncomm_ring
-
-/-- The distribution at a fixed pair of columns has all entries equal to
-    the target whenever the sum of its entry variances vanishes. -/
-theorem zero_sum_squares {I : Type*} [Fintype I] {p : I → ℝ} {t : ℝ}
-    (h : ∑ i, (p i - t)^2 = 0) (i : I) : p i = t := by
-  have hi := (sum_eq_zero_iff_of_nonneg (fun j _ => sq_nonneg (p j-t))).mp h i (mem_univ i)
-  nlinarith
-
 end Erdos811Moments
 
 end
 
-
 -- Erdos811Sampling
 section
-
 
 open Finset MeasureTheory
 open Erdos811Finite Erdos811Profile OMA.S_erdos_811
@@ -448,10 +349,8 @@ end Erdos811Sampling
 
 end
 
-
 -- Erdos811Weights
 section
-
 
 open MeasureTheory Filter
 open Erdos811Profile
@@ -564,33 +463,12 @@ theorem positive_extension {k : ℕ} (ν : Measure (Profile (k+1))) (μ : Measur
     ∃ x, parent x ∈ B ∧ 0 < u x ∧ typical x :=
   positive_extension_of_le ν μ hu hv (le_of_eq calibration.symm) measB positive v_pos htypical
 
-theorem calibrated_event_integral {k : ℕ} (ν : Measure (Profile (k+1))) (μ : Measure (Profile k))
-    [IsFiniteMeasure ν] [IsFiniteMeasure μ]
-    {u : Profile (k+1) → ℝ} {v : Profile k → ℝ}
-    (hu : Continuous u) (hv : Continuous v) (u₀ : ∀ x, 0 ≤ u x) (v₀ : ∀ p, 0 ≤ v p)
-    (calibration : (ν.withDensity (fun x => ENNReal.ofReal (u x))).map parent =
-      μ.withDensity (fun p => ENNReal.ofReal (v p)))
-    {B : Set (Profile k)} (hB : MeasurableSet B) :
-    (∫ x in parent ⁻¹' B, u x ∂ν) = ∫ p in B, v p ∂μ := by
-  have scalar := congrArg (fun M : Measure (Profile k) => M B) calibration
-  change ((ν.withDensity (fun x => ENNReal.ofReal (u x))).map parent) B =
-    (μ.withDensity (fun p => ENNReal.ofReal (v p))) B at scalar
-  rw [Measure.map_apply (continuous_parent k).measurable hB,
-    withDensity_apply _ (hB.preimage (continuous_parent k).measurable), withDensity_apply _ hB,
-    ← ofReal_integral_eq_lintegral_ofReal
-      (compact_integrable (ν.restrict (parent ⁻¹' B)) hu) (Eventually.of_forall u₀),
-    ← ofReal_integral_eq_lintegral_ofReal
-      (compact_integrable (μ.restrict B) hv) (Eventually.of_forall v₀)] at scalar
-  exact (ENNReal.ofReal_eq_ofReal_iff (integral_nonneg u₀) (integral_nonneg v₀)).mp scalar
-
 end Erdos811Weights
 
 end
 
-
 -- Erdos811Limit
 section
-
 
 open Filter MeasureTheory
 open scoped Topology
@@ -660,10 +538,8 @@ end Erdos811Limit
 
 end
 
-
 -- Erdos811LimitLower
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Limit Erdos811Profile Erdos811Sampling Erdos811Weights Erdos811Moments
@@ -711,10 +587,8 @@ end Erdos811LimitLower
 
 end
 
-
 -- Erdos811Rectangle
 section
-
 
 open Finset MeasureTheory
 open Erdos811Profile Erdos811Moments
@@ -777,10 +651,8 @@ end Erdos811Rectangle
 
 end
 
-
 -- Erdos811Marginals
 section
-
 
 open Finset MeasureTheory Filter
 open Erdos811Profile Erdos811Rectangle Erdos811Moments Erdos811Limit Erdos811Sampling
@@ -850,35 +722,6 @@ theorem transition_swap {k : ℕ} (p : Profile k) (a b : Fin k) (u v : Fin 6) :
   funext w
   simp only [and_comm]
 
-theorem pair_word {p : Profile 2} (u v : Fin 6) : transition p 0 1 u v = p ![u,v] := by
-  unfold transition mass
-  rw [show univ.filter (fun w : Fin 2 → Fin 6 => decide (w 0 = u ∧ w 1 = v) = true) = {![u,v]} by
-    ext w
-    simp only [mem_filter,mem_univ,true_and,decide_eq_true_eq,mem_singleton]
-    constructor
-    · rintro ⟨h₀,h₁⟩
-      funext i
-      fin_cases i
-      · exact h₀
-      · exact h₁
-    · rintro rfl
-      exact ⟨rfl,rfl⟩]
-  exact sum_singleton _ _
-
-/-- The transitions between any two roots form a doubly stochastic
-    coupling after multiplying each cell by six. -/
-theorem stochastic_transition {k : ℕ} (p : Profile k)
-    (balance : ∀ a u, mass p (fun w => decide (w a = u)) = 1/6) (a b : Fin k) :
-    (fun u v => 6*transition p a b u v : Matrix (Fin 6) (Fin 6) ℝ) ∈
-      doublyStochastic ℝ (Fin 6) := by
-  refine mem_doublyStochastic_iff_sum.2 ⟨?_, ?_, ?_⟩
-  · exact fun u v => mul_nonneg (by norm_num) (transition_nonneg p a b u v)
-  · intro u
-    simp [← mul_sum,sum_transitions,balance]
-  · intro v
-    simp_rw [transition_swap p a b]
-    simp [← mul_sum,sum_transitions,balance]
-
 theorem finite_singleton_error {n k : ℕ} (hn : 0 < n) (modulus : n % 6 = 1)
     {c : Sym2 (Fin n) → Fin 6} (balanced : Balanced c) (a : Fin k → Fin n)
     (r : Fin k) (u : Fin 6) :
@@ -930,10 +773,8 @@ end Erdos811Marginals
 
 end
 
-
 -- Erdos811ParityApprox
 section
-
 
 open Finset Erdos811Moments
 
@@ -982,17 +823,6 @@ private theorem correction_bound (c r s₀ s₁ b : Bool) :
 
 noncomputable def error {V : Type*} [Fintype V] (A : V → V → Bool) (r s : V → Bool) : ℝ :=
   avg (fun x => avg (fun y => bit (A x y != (r x ^^ s y))))
-
-/-- Anchoring the labels at a vertex converts its odd triangle count
-    exactly to the number of defective pairs under those labels. -/
-theorem cut_of_few_odd {V : Type*} [Fintype V] [Nonempty V] (A : V → V → Bool) :
-    ∃ v : V, error A (A v) (A v) ≤
-      avg (fun v => avg (fun x => avg (fun y => bit (A v x ^^ A x y ^^ A v y)))) := by
-  have identity (a b c : Bool) : (b != (a ^^ c)) = (a ^^ b ^^ c) := by
-    cases a <;> cases b <;> cases c <;> rfl
-  unfold error
-  simp_rw [identity]
-  exact exists_at_most_avg _
 
 /-- In a symmetric two-shore coloring, nearly separated row and column
     labels give a symmetric parity cut of no more than triple the error,
@@ -1075,10 +905,8 @@ end Erdos811ParityApprox
 
 end
 
-
 -- Erdos811Mixed
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Marginals Erdos811Moments Erdos811ParityApprox
@@ -1155,10 +983,8 @@ end Erdos811Mixed
 
 end
 
-
 -- Erdos811ExtensionSupport
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Weights Erdos811LimitLower Erdos811Mixed
@@ -1173,22 +999,6 @@ noncomputable def occupied {k : ℕ} (p : Profile k) : Finset (Word k) :=
 
 theorem mem_occupied {k : ℕ} {p : Profile k} {q : Word k} :
     q ∈ occupied p ↔ 0 < (p q : ℝ) := by simp [occupied]
-
-theorem measurable_occupied {k : ℕ} (S : Finset (Word k)) :
-    MeasurableSet {p : Profile k | occupied p = S} := by
-  simp only [Finset.ext_iff,Set.ofPred_forall,mem_occupied]
-  apply MeasurableSet.iInter
-  intro q
-  have cell : MeasurableSet {p : Profile k | 0 < (p q : ℝ)} :=
-    measurableSet_lt measurable_const (by fun_prop [Erdos811Marginals.mass, Erdos811Marginals.transition, Erdos811Mixed.agrees, Erdos811Mixed.differs, Erdos811Mixed.mixed, Erdos811Profile.parent, Erdos811Sampling.residual])
-  by_cases h : q ∈ S
-  · simpa only [h,iff_true] using cell
-  · simpa only [h,iff_false,Set.compl_ofPred] using cell.compl
-
-theorem occupied_parent {k : ℕ} (p : Profile (k+1)) (q : Word k) :
-    q ∈ occupied (parent p) ↔ ∃ i, Fin.snoc q i ∈ occupied p := by
-  simp only [mem_occupied]
-  exact parent_support p q
 
 theorem parent_coordinate {k : ℕ} (p : Profile (k+1))
     (total : (∑ w, (p w : ℝ)) = 1) (q : Word k) :
@@ -1213,50 +1023,12 @@ theorem parent_word_mass {k : ℕ} (p : Profile (k+1))
   · simp [h]
   · simp [h]
 
-theorem parent_transition {k : ℕ} (p : Profile (k+1))
-    (total : (∑ w, (p w : ℝ)) = 1) (a b : Fin k) (u v : Fin 6) :
-    transition (parent p) a b u v = transition p a.castSucc b.castSucc u v :=
-  parent_word_mass p total _
-
-/-- Each extension color has a witness over any positive-mass event
-    with a prescribed positive root word. Witnesses can additionally be
-    required to satisfy all almost-sure constraints on child profiles. -/
-theorem foot_witness {k : ℕ} (ν : Measure (Profile (k+1))) (μ : Measure (Profile k))
-    {B : Set (Profile k)} (hB : MeasurableSet B) (positive : μ B ≠ 0)
-    {q : Word k} (support : ∀ p ∈ B, q ∈ occupied p) (l : Fin 6)
-    (calibration :
-      (ν.withDensity (fun x => ENNReal.ofReal (x (Fin.snoc q l) : ℝ))).map parent =
-        μ.withDensity (fun p => ENNReal.ofReal ((p q : ℝ)/6)))
-    {typical : Profile (k+1) → Prop} (htypical : ∀ᵐ x ∂ν, typical x) :
-    ∃ x, parent x ∈ B ∧ Fin.snoc q l ∈ occupied x ∧ typical x := by
-  simp only [mem_occupied] at support ⊢
-  exact positive_extension ν μ (u := fun x => (x (Fin.snoc q l) : ℝ))
-    (v := fun p => (p q : ℝ)/6) (by fun_prop [Erdos811Marginals.mass, Erdos811Marginals.transition, Erdos811Mixed.agrees, Erdos811Mixed.differs, Erdos811Mixed.mixed, Erdos811Profile.parent, Erdos811Sampling.residual]) (by fun_prop [Erdos811Marginals.mass, Erdos811Marginals.transition, Erdos811Mixed.agrees, Erdos811Mixed.differs, Erdos811Mixed.mixed, Erdos811Profile.parent, Erdos811Sampling.residual]) calibration hB positive
-    (fun p hp => div_pos (support p hp) (by norm_num)) htypical
-
-/-- The positive lower bound on mixed membership supplies a witness
-    over each positive-mass event of parent profiles. -/
-theorem mixed_witness {k : ℕ} (ν : Measure (Profile (k+1))) (μ : Measure (Profile k))
-    {B : Set (Profile k)} (hB : MeasurableSet B) (positive : μ B ≠ 0)
-    (H : Finset (Fin 6)) (a b : Fin (k+1)) {δ : ℝ} (hδ : 0 < δ)
-    (domination : μ.withDensity (fun _ => ENNReal.ofReal δ) ≤
-      (ν.withDensity (fun p => ENNReal.ofReal (mixed p H a b))).map parent)
-    {typical : Profile (k+1) → Prop} (htypical : ∀ᵐ x ∂ν, typical x) :
-    ∃ x, parent x ∈ B ∧ 0 < agrees x H a b ∧ 0 < differs x H a b ∧ typical x := by
-  obtain ⟨x,hx,hm,ht⟩ := positive_extension_of_le ν μ
-    (u := fun p => mixed p H a b) (v := fun _ => δ) (by fun_prop [Erdos811Marginals.mass, Erdos811Marginals.transition, Erdos811Mixed.agrees, Erdos811Mixed.differs, Erdos811Mixed.mixed, Erdos811Profile.parent, Erdos811Sampling.residual]) measurable_const
-    domination hB positive (fun _ _ => hδ) htypical
-  obtain ⟨ag,df⟩ := lt_min_iff.mp hm
-  exact ⟨x,hx,ag,df,ht⟩
-
 end Erdos811ExtensionSupport
 
 end
 
-
 -- Erdos811RootPermutations
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Limit Erdos811Weights Erdos811Sampling Erdos811Moments
@@ -1350,10 +1122,8 @@ end Erdos811RootPermutations
 
 end
 
-
 -- Erdos811Collisions
 section
-
 
 open Finset Erdos811Moments
 
@@ -1428,10 +1198,8 @@ end Erdos811Collisions
 
 end
 
-
 -- Erdos811CycleSampling
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Sampling Erdos811Moments Erdos811Marginals
@@ -1541,10 +1309,8 @@ end Erdos811CycleSampling
 
 end
 
-
 -- Erdos811LimitRectangle
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Sampling Erdos811Rectangle Erdos811Limit Erdos811Weights
@@ -1594,10 +1360,8 @@ end Erdos811LimitRectangle
 
 end
 
-
 -- Erdos811Variance
 section
-
 
 open Finset MeasureTheory Filter
 
@@ -1639,10 +1403,8 @@ end Erdos811Variance
 
 end
 
-
 -- Erdos811LimitTrace
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Limit Erdos811LimitRectangle Erdos811Profile Erdos811Weights
@@ -1771,10 +1533,8 @@ end Erdos811LimitTrace
 
 end
 
-
 -- Erdos811FlatContradiction
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811Sampling Erdos811RootPermutations Erdos811Marginals
@@ -1882,10 +1642,8 @@ end Erdos811FlatContradiction
 
 end
 
-
 -- Erdos811PaletteGraph
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811LimitRectangle Erdos811Marginals
@@ -1921,36 +1679,12 @@ theorem wordTransitions_subset {k : ℕ} (p : Profile 2) (q r : Fin k → Color)
   obtain ⟨i,hi,rfl⟩ := mem_image.mp he
   exact oriented_pair_mem p (mem_filter.mp hi).2 (positive i)
 
-/-- A hereditary restriction on two-row palette graphs also constrains all
-    transitions between any two positive words at a typical profile. -/
-theorem dual_shore {k : ℕ} (ν : ProbabilityMeasure (Profile k))
-    (μ : ProbabilityMeasure (Profile 2)) (cap : PaletteGraph → Prop)
-    (hereditary : ∀ A B, A ⊆ B → cap B → cap A)
-    (typical : ∀ᵐ p ∂(μ : Measure (Profile 2)), cap (pairGraph p))
-    (transpose : ∀ q r, (∫ p, (p q : ℝ) * (p r : ℝ) ∂(ν : Measure (Profile k))) =
-      ∫ p, ∏ i, (p ![q i,r i] : ℝ) ∂(μ : Measure (Profile 2))) :
-    ∀ᵐ p ∂(ν : Measure (Profile k)), ∀ q r, 0 < (p q : ℝ) → 0 < (p r : ℝ) →
-      cap (wordTransitions q r) := by
-  refine ae_all_iff.2 (fun q => ae_all_iff.2 (fun r => ?_))
-  by_cases h : cap (wordTransitions q r)
-  · exact Eventually.of_forall (fun _ _ _ => h)
-  · have forbidden : ∀ᵐ p ∂(μ : Measure (Profile 2)), ∃ i, (p ![q i,r i] : ℝ) = 0 := by
-      filter_upwards [typical] with p hp
-      by_contra! noZero
-      exact h (hereditary _ _ (wordTransitions_subset p q r (fun i =>
-        lt_of_le_of_ne (p ![q i,r i]).property.1 (noZero i).symm)) hp)
-    have exclusive := incompatible_columns ν μ q r (transpose q r) forbidden
-    filter_upwards [exclusive] with p hp hq hr
-    exact False.elim (hp ⟨hq,hr⟩)
-
 end Erdos811PaletteGraph
 
 end
 
-
 -- Erdos811LinkTypes
 section
-
 
 open Finset Erdos811PaletteGraph
 
@@ -2009,31 +1743,12 @@ theorem compatible_swap {A U V : PaletteGraph} (h : compatible A U V) :
     compatible A V U :=
   fun f hf e he hconf => h e he f hf ((conflict_comm A f e).mp hconf)
 
-/-- Applying the compatibility operator twice yields a maximal ordered
-    pair containing the initial pair. This verifies the completeness of
-    the enumeration used by the rational pair-cap certificates. -/
-theorem exists_maximal_containing {A U V : PaletteGraph} (hU : U ⊆ simpleEdges)
-    (hV : V ⊆ simpleEdges) (h : compatible A U V) :
-    ∃ U' V', U ⊆ U' ∧ V ⊆ V' ∧ maximalOther A U' = V' ∧ maximalOther A V' = U' := by
-  let V' := maximalOther A U
-  let U' := maximalOther A V'
-  have inclV : V ⊆ V' := (maximalOther_spec hV).2 h
-  have cov : compatible A U V' := (maximalOther_spec (maximalOther_simple A U)).1 (subset_refl _)
-  have inclU : U ⊆ U' := (maximalOther_spec hU).2 (compatible_swap cov)
-  have incl₁ : maximalOther A U' ⊆ V' := maximalOther_antitone inclU
-  have cov' : compatible A V' U' := (maximalOther_spec (maximalOther_simple A V')).1 (subset_refl _)
-  have incl₂ : V' ⊆ maximalOther A U' :=
-    (maximalOther_spec (maximalOther_simple A U)).2 (compatible_swap cov')
-  exact ⟨U',V',inclU,inclV,Subset.antisymm incl₁ incl₂,rfl⟩
-
 end Erdos811LinkTypes
 
 end
 
-
 -- Erdos811LinkSampling
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811PaletteGraph Erdos811LinkTypes Erdos811Marginals
@@ -2044,23 +1759,6 @@ namespace Erdos811LinkSampling
 noncomputable def linkGraph {k : ℕ} (p : Profile k) (a b : Fin k) : PaletteGraph :=
   simpleEdges.filter (fun e => 0 < transition p a b e.1 e.2 ∨ 0 < transition p a b e.2 e.1)
 
-theorem linkGraph_simple {k : ℕ} (p : Profile k) (a b : Fin k) :
-    linkGraph p a b ⊆ simpleEdges := filter_subset _ _
-
-theorem linkGraph_oriented {k : ℕ} (p : Profile k) (a b : Fin k) {i j : Color}
-    (ne : i ≠ j) (positive : 0 < transition p a b i j) : edge i j ∈ linkGraph p a b := by
-  rcases lt_or_gt_of_ne ne with h | h
-  · simp only [edge,min_eq_left h.le,max_eq_right h.le,linkGraph,simpleEdges,mem_filter,mem_univ,true_and]
-    exact ⟨h,Or.inl positive⟩
-  · simp only [edge,min_eq_right h.le,max_eq_left h.le,linkGraph,simpleEdges,mem_filter,mem_univ,true_and]
-    exact ⟨h,Or.inr positive⟩
-
-theorem linkGraph_swap {k : ℕ} (p : Profile k) (a b : Fin k) :
-    linkGraph p a b = linkGraph p b a := by
-  unfold linkGraph
-  simp_rw [← transition_swap p a b]
-  simp [or_comm]
-
 theorem measurable_hasEdge {k : ℕ} (a b : Fin k) (e : Edge) :
     MeasurableSet {p : Profile k | e ∈ linkGraph p a b} := by
   by_cases simple : e ∈ simpleEdges
@@ -2068,24 +1766,6 @@ theorem measurable_hasEdge {k : ℕ} (a b : Fin k) (e : Edge) :
     exact (measurableSet_lt measurable_const (continuous_transition a b e.1 e.2).measurable).union
       (measurableSet_lt measurable_const (continuous_transition a b e.2 e.1).measurable)
   · simp [linkGraph,simple]
-
-theorem measurable_linkGraph {k : ℕ} (a b : Fin k) (G : PaletteGraph) :
-    MeasurableSet {p : Profile k | linkGraph p a b = G} := by
-  simp only [Finset.ext_iff,Set.ofPred_forall]
-  apply MeasurableSet.iInter
-  intro e
-  by_cases he : e ∈ G
-  · simpa only [he,iff_true] using measurable_hasEdge a b e
-  · simpa only [he,iff_false,Set.compl_ofPred] using (measurable_hasEdge a b e).compl
-
-theorem measurable_contains {k : ℕ} (a b : Fin k) (G : PaletteGraph) :
-    MeasurableSet {p : Profile k | G ⊆ linkGraph p a b} := by
-  have cover : {p : Profile k | G ⊆ linkGraph p a b} =
-      ⋂ e : ↥G, {p : Profile k | (e : Edge) ∈ linkGraph p a b} := by
-    ext p
-    simp [Finset.subset_iff,Subtype.forall]
-  rw [cover]
-  exact MeasurableSet.iInter fun e => measurable_hasEdge a b e
 
 theorem linkGraph_realize {k : ℕ} (p : Profile k) (a b : Fin k)
     {e : Edge} (membership : e ∈ linkGraph p a b) :
@@ -2167,10 +1847,8 @@ end Erdos811LinkSampling
 
 end
 
-
 -- Erdos811LawSystem
 section
-
 
 open Finset Filter MeasureTheory
 open Erdos811Profile Erdos811RootPermutations Erdos811Marginals Erdos811Limit
@@ -2256,10 +1934,8 @@ end Erdos811LawSystem
 
 end
 
-
 -- Erdos811LawStatementBridge
 section
-
 
 open Finset Erdos811Profile Erdos811LinkSampling Erdos811LinkTypes
 open Erdos811Marginals Erdos811PaletteGraph
@@ -2278,10 +1954,8 @@ end Erdos811LawStatementBridge
 
 end
 
-
 -- Erdos811AnalyticSeparation
 section
-
 
 open Filter Erdos811LawSystem Erdos811LinkTypes Erdos811LawStatementBridge
 

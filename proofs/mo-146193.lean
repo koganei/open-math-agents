@@ -78,24 +78,6 @@ private theorem tracePairing_of_svd {n : ℕ} (x : Entry n → ℝ) (q u v : Ort
   rw [tracePairing, hx, ← mul_assoc, ← mul_assoc, Matrix.trace_mul_comm]
   simp [← mul_assoc, Matrix.trace, Matrix.mul_diagonal, Unitary.coe_star]
 
-/-- The variational trace norm equals the sum of the diagonal entries in any SVD. -/
-theorem singularSum_eq_of_svd {n : ℕ} (x : Entry n → ℝ) (u v : Orthogonal n)
-    (s : Fin n → ℝ) (hs : ∀ i, 0 ≤ s i)
-    (hx : asMatrix x = u.val * Matrix.diagonal s * star v.val) :
-    singularSum x = ∑ i, s i := by
-  apply le_antisymm
-  · apply ciSup_le
-    intro q
-    rw [tracePairing_of_svd x q u v s hx]
-    refine Finset.sum_le_sum fun i _ => mul_le_of_le_one_left (hs i) ?_
-    exact (le_abs_self _).trans (abs_orthogonal_entry_le_one (star v * star q * u) i i)
-  · have h := le_ciSup (bddAbove_tracePairing x) (u * star v)
-    have hq : star v * star (u * star v) * u = 1 := by
-      simp only [star_mul, star_star]
-      rw [← mul_assoc, Unitary.star_mul_self, one_mul, Unitary.star_mul_self]
-    rw [tracePairing_of_svd x (u * star v) u v s hx, hq] at h
-    simpa [singularSum] using h
-
 private theorem scale_tendsto : Tendsto (fun k : ℕ => (k : ℝ) + 1) atTop atTop :=
   tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop
 
