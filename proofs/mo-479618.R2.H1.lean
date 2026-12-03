@@ -65,7 +65,6 @@ theorem entry_parity (c : ℕ × ℕ → Bool) (n j : ℕ) (hj : j≤n) :
 def flag (n : ℕ) : ℝ := if n%4 < 2 then 1 else -1
 
 theorem abs_flag (n : ℕ) : |flag n| = 1 := by unfold flag; split <;> norm_num
-theorem flag_sq (n : ℕ) : flag n ^ 2 = 1 := by unfold flag; split <;> norm_num
 
 theorem even_step (h : Bool) {a b : ℕ} (ha : a%2=0) (hb : b%2=0) :
     combine h a b%2=0 ∧ flag (combine h a b)=flag a*flag b := by
@@ -631,73 +630,6 @@ theorem odd_density :
 
 def indicator (r n : ℕ) : ℝ := if n%4=r then 1 else 0
 
-theorem residue_density {Ω : Type} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
-    (p : ℝ) (hp : 0 < p) (hp' : p < 1) (C : ℕ × ℕ → Ω → Bool)
-    (hm : ∀ i, Measurable (C i)) (hi : iIndepFun C μ)
-    (h : ∀ i, μ {ω | C i ω = true} = ENNReal.ofReal p) (r : ℕ) (hr : r=0 ∨ r=2) :
-    Tendsto (fun N => block (fun n j => ∫ ω, indicator r (entry (fun i => C i ω) n j) ∂μ) 0 0 N / area N)
-      atTop (𝓝 (1/2)) := by
-  let D (n j : ℕ) := ∫ ω, indicator r (entry (fun i => C i ω) n j) ∂μ
-  let X (n j : ℕ) := ∫ ω, flag (entry (fun i => C i ω) n j) ∂μ
-  have intX (n j : ℕ) : Integrable (fun ω => flag (entry (fun i => C i ω) n j)) μ := integrable_row μ C hm n (fun l => flag (l.getD j 0))
-  have point (n j : ℕ) (hj : j ≤ n) : |D n j-1/2| ≤ |X n j|/2 + digit n j := by
-    by_cases odd : Odd (n.choose j)
-    · have zero : D n j=0 := by
-        have eq (ω : Ω) : indicator r (entry (fun i => C i ω) n j)=0 := by
-          have a := (entry_parity (fun i => C i ω) n j hj).trans (Nat.odd_iff.mp odd)
-          unfold indicator
-          split <;> (first | rfl | (exfalso; rcases hr with h|h <;> omega))
-        simp [D, eq]
-      rw [zero]
-      simp [digit,odd]
-      linarith [abs_nonneg (X n j)]
-    · have even (ω : Ω) : entry (fun i => C i ω) n j % 2 = 0 := by
-        have h := entry_parity (fun i => C i ω) n j hj
-        rw [Nat.odd_iff] at odd
-        omega
-      have eq (ω : Ω) : indicator r (entry (fun i => C i ω) n j) =
-          (1 + (if r=0 then (1:ℝ) else -1)*flag (entry (fun i => C i ω) n j))/2 := by
-        have := even ω
-        rcases hr with h|h <;> subst r <;> unfold indicator flag <;>
-          split_ifs <;> first | (exfalso; omega) | norm_num
-      have dex : D n j = (1 + (if r=0 then (1:ℝ) else -1)*X n j)/2 := by
-        simp only [D,X,eq,integral_div,integral_add (integrable_const _) ((intX n j).const_mul _),
-          integral_const_mul,integral_const,probReal_univ,smul_eq_mul,one_mul]
-      rw [dex]
-      simp only [digit,if_neg odd,Nat.cast_zero,add_zero]
-      rw [show (1+(if r=0 then (1:ℝ) else -1)*X n j)/2-1/2=(if r=0 then (1:ℝ) else -1)*X n j/2 by ring,
-        abs_div,abs_mul]
-      split <;> norm_num
-  have global (N : ℕ) : |block D 0 0 N-area N/2| ≤
-      block (fun n j => |X n j|) 0 0 N / 2 + block (fun n j => (digit n j:ℝ)) 0 0 N := by
-    rw [← block_ones]
-    unfold block
-    simp only [Nat.zero_add,sum_div,← sum_sub_distrib,← sum_add_distrib]
-    apply (abs_sum_le_sum_abs ..).trans
-    apply sum_le_sum
-    intro n _
-    apply (abs_sum_le_sum_abs ..).trans
-    exact sum_le_sum fun j hj => point n j (by have := mem_range.mp hj; omega)
-  have t := ((abs_mean_flag μ p hp hp' C hm hi h).div_const 2).add odd_density
-  rw [Metric.tendsto_atTop] at t ⊢
-  intro e he
-  obtain ⟨K,hK⟩ := t e he
-  refine ⟨max 1 K, fun N hn => ?_⟩
-  have hn' : 0 < N := by omega
-  have pos : 0 < area N := by unfold area; positivity
-  have small := hK N (by omega)
-  simp only [zero_div,zero_add,Real.dist_eq,sub_zero] at small
-  rw [Real.dist_eq]
-  change |block D 0 0 N/area N-1/2| < e
-  rw [show block D 0 0 N/area N-1/2=(block D 0 0 N-area N/2)/area N by field_simp <;> ring,
-    abs_div,abs_of_pos pos]
-  apply lt_of_le_of_lt (div_le_div_of_nonneg_right (global N) pos.le)
-  apply lt_of_le_of_lt _ small
-  apply le_abs.mpr (Or.inl ?_)
-  dsimp [X]
-  ring_nf
-  exact le_rfl
-
 end PascalResidues
 end
 
@@ -881,7 +813,6 @@ private theorem mixed_sum {J K : Type} [Fintype J] [Fintype K] [DecidableEq J] [
   intro b _
   change ((∏ j,law p (a j))*(∏ k,law p (b k)))*f a b=_
   ring
-
 
 def character (S : Finset ℕ) (c : ℕ × ℕ → Bool) (n j : ℕ) :=
   ∏ a ∈ S, flag (entry c n (j+a))
@@ -1362,43 +1293,6 @@ open Finset Filter MeasureTheory ProbabilityTheory PascalBinary PascalCover Pasc
 open scoped Topology
 namespace PascalBlock
 
-/-- A quantitative estimate uniform in the span and number of tested offsets. -/
-theorem word_dyadic_bound {Ω : Type} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
-    (p : ℝ) (hp : 0 < p) (hp' : p < 1) (C : ℕ × ℕ → Ω → Bool)
-    (hm : ∀ i, Measurable (C i)) (hi : iIndepFun C μ)
-    (h : ∀ i, μ {ω | C i ω = true} = ENNReal.ofReal p)
-    (T : Finset ℕ) (v : ℕ → Bool) (w : ℕ) (span : ∀ i ∈ T, i ≤ w) (s k : ℕ) :
-    block (fun n j => |wordProb μ C T v n j - 1/(2:ℝ)^T.card|) 0 0 (2^k) ≤
-      2^T.card*(((2:ℝ)^s+w+1)*(k+1)*(max 3 (2*(1+|1-2*p|)))^k+(w/(2:ℝ)^s)*4^k)
-      + T.card*3^k := by
-  let q := |1-2*p|
-  have hq : 0 ≤ q := abs_nonneg _
-  have qlt : q < 1 := abs_lt.mpr ⟨by linarith,by linarith⟩
-  let U := ((2:ℝ)^s+w+1)*(k+1)*(max 3 (2*(1+q)))^k+(w/(2:ℝ)^s)*4^k
-  have pos : 0 ≤ U := by dsimp [U]; positivity
-  let B := T.powerset.erase ∅
-  let χ (S : Finset ℕ) (n j : ℕ) := |∫ ω, character S (fun i => C i ω) n j ∂μ|
-  have val (S : Finset ℕ) (mem : S ∈ B) : block (χ S) 0 0 (2^k) ≤ U := by
-    have ne := Finset.nonempty_iff_ne_empty.mpr (ne_of_mem_erase mem)
-    have sub : S ⊆ T := mem_powerset.mp (mem_of_mem_erase mem)
-    have width (i : ℕ) (hi : i ∈ S) := span i (sub hi)
-    have unit (n j : ℕ) : χ S n j ≤ 1 := by
-      apply abs_integral_le_integral_abs.trans
-      simp only [abs_character,integral_const,probReal_univ,smul_eq_mul,one_mul,le_refl]
-    exact dyadic_cost (χ S) ne w width q hq qlt.le unit
-      (fun m b r hw odd => character_bias S w width μ p hp.le hp'.le C hm hi h m b r hw odd)
-      s k 0 0 (by decide) (by intro n hn j hj; simp)
-  have sum := sum_le_sum (s := B) (fun S mem => val S mem)
-  rw [sum_const,nsmul_eq_mul] at sum
-  have card : B.card ≤ 2^T.card := by
-    rw [← card_powerset]; exact card_le_card (erase_subset ..)
-  have cap : (B.card:ℝ) ≤ (2:ℝ)^T.card := by exact_mod_cast card
-  have count : block (fun n j => (digit n j:ℝ)) 0 0 (2^k)=(3:ℝ)^k := by
-    have a := PascalResidues.weight_sum k
-    simpa [block,weight] using (show (∑ n ∈ range (2^k), (weight n:ℝ)) = (3:ℝ)^k by exact_mod_cast a)
-  have main := word_global μ C hm T v (2^k)
-  rw [count] at main
-  exact main.trans (add_le_add_left (sum.trans (mul_le_mul_of_nonneg_right cap pos)) _)
 end PascalBlock
 namespace PascalDiagonal
 open PascalBlock PascalParityWindow
@@ -1466,23 +1360,6 @@ theorem diagonal_word (c:ℕ×ℕ→Bool) (n j w:ℕ) (v:ℕ→Bool) :
     refine ⟨c (n+r+1,i+r+1),?_⟩
     simpa only [Z,Nat.add_assoc,Nat.add_comm 1 r] using step_everywhere c (n+r) (i+r)
   simpa only [Z,Nat.add_zero] using read_diagonal Z step w j v
-
-/-- For every bias strictly between zero and one, the expected
-frequency of each w-letter diagonal word of zeros and twos modulo
-four tends to 2^(-w). -/
-theorem diagonal_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
-    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
-    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p) (w:ℕ) (v:ℕ→Bool) :
-    Tendsto (fun N=>PascalCover.block (fun n j=>∫ ω,
-      if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+r)%4=residue (v r) then (1:ℝ) else 0 ∂μ)
-      0 0 N/PascalDensity.area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
-  classical
-  have eq (n j:ℕ) : (∫ ω, if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+r)%4=residue (v r) then (1:ℝ) else 0 ∂μ)=
-      wordProb μ C (Finset.range w) (seed v) n j := by
-    apply integral_congr_ae
-    filter_upwards with ω
-    simp only [wordIndicator,Finset.mem_range,diagonal_word]
-  simpa only [eq,Finset.card_range] using word_frequency μ p hp hp' C hm ind law (Finset.range w) (seed v)
 
 private def backwards (c:ℕ×ℕ→Bool) (n origin i:ℕ) :=
   if i≤origin then entry c n (origin-i) else 0
@@ -1571,43 +1448,6 @@ private theorem shift_cost (F:ℕ→ℕ→ℝ) (unit:∀ n j,F n j∈Set.Icc 0 1
     _ ≤ ∑ _n∈range N,(k:ℝ) := sum_le_sum (fun n _=>rowCost n)
     _ = _ := by simp
 
-/-- At unshifted starting columns the boundary contributes at most w-1
-positions per row, hence it does not affect the limiting word law. -/
-theorem column_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
-    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
-    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p) (w:ℕ) (v:ℕ→Bool) :
-    Tendsto (fun N=>PascalCover.block (fun n j=>∫ ω,
-      if ∀ r<w,entry (fun i=>C i ω) (n+r) j%4=residue (v r) then (1:ℝ) else 0 ∂μ)
-      0 0 N/PascalDensity.area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
-  classical
-  let F (n j:ℕ) := ∫ ω, if ∀ r<w,entry (fun i=>C i ω) (n+r) j%4=residue (v r) then (1:ℝ) else 0 ∂μ
-  let k := w-1
-  let G (n j:ℕ) := F n (j+k)
-  have unit (n j:ℕ) : F n j∈Set.Icc 0 1 := by
-    dsimp only [F]
-    refine ⟨integral_nonneg (fun _=>by split <;> norm_num),?_⟩
-    calc
-      _ ≤ ∫ _ω:Ω,(1:ℝ) ∂μ := integral_mono_of_nonneg (Eventually.of_forall (fun _=>by split <;> norm_num))
-        (integrable_const 1) (Eventually.of_forall (fun _=>by split <;> norm_num))
-      _ = _ := by simp
-  have linear := PascalDensity.vanish (fun N=>(N:ℝ)) (fun _=>by positivity)
-    (fun _ _ h=>Nat.cast_le.mpr h) 2 (by norm_num) (by norm_num)
-    (fun t=>by push_cast;nlinarith [show 0≤(t:ℝ)*2^t by positivity])
-  have rate := linear.mul_const (k:ℝ)
-  simp only [zero_mul] at rate
-  have error : Tendsto (fun N=>(PascalCover.block F 0 0 N-PascalCover.block G 0 0 N)/PascalDensity.area N)
-      atTop (𝓝 0) := by
-    apply squeeze_zero_norm _ rate
-    intro N
-    simp only [Real.norm_eq_abs,abs_div,abs_of_nonneg (PascalDensity.area_nonneg N)]
-    have bound := div_le_div_of_nonneg_right (shift_cost F unit k N) (PascalDensity.area_nonneg N)
-    calc
-      _ ≤ (N:ℝ)*k/PascalDensity.area N := bound
-      _ = _ := by ring
-  have good := shifted_column_frequency μ p hp hp' C hm ind law w v
-  change Tendsto (fun N=>PascalCover.block G 0 0 N/PascalDensity.area N) _ _ at good
-  have both := error.add good
-  simpa only [sub_div,sub_add_cancel,zero_add,F] using both
 end PascalDiagonal
 
 namespace PascalSpacetime
@@ -1695,68 +1535,6 @@ private theorem integrable_obs {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [I
   congr 1
   exact propext (forall_congr' fun q=>forall_congr' fun h=>by simp only [entry,eq q h])
 
-/-- The limiting expected frequency of any finite arrangement of residues modulo
-four across several rows is the fraction of horizontal binary seeds whose XOR
-evolution produces it. Coordinates (r,i) observe row n+r and column j+i+r. -/
-theorem cylinder_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
-    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
-    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p)
-    (w:ℕ) (T:Finset (ℕ×ℕ)) (width:∀ q∈T,q.2+q.1<w) (v:ℕ×ℕ→ℕ) :
-    Tendsto (fun N=>block (fun n j=>∫ ω,
-      if ∀ q∈T,entry (fun i=>C i ω) (n+q.1) (j+q.2+q.1)%4=v q then (1:ℝ) else 0 ∂μ)
-      0 0 N/area N) atTop
-      (𝓝 (((univ.filter (fun s:Fin w→Bool=>∀ q∈T,residue (evolve (extend s) q.1 q.2)=v q)).card:ℝ)/(2:ℝ)^w)) := by
-  classical
-  let G := univ.filter (compatible (w:=w) T v)
-  let P (n j:ℕ) := ∫ ω,obs T v n j (fun i=>C i ω) ∂μ
-  let A (s:Fin w→Bool) := wordProb μ C (range w) (extend s)
-  let M (S:Finset (Fin w→Bool)) (N:ℕ) := block (fun n j=>∑ s∈S,A s n j) 0 0 N/area N
-  have lim (S:Finset (Fin w→Bool)) : Tendsto (M S) atTop (𝓝 ((S.card:ℝ)/(2:ℝ)^w)) := by
-    have each (s:Fin w→Bool) (_:s∈S) : Tendsto (fun N=>block (A s) 0 0 N/area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
-      simpa [A] using word_frequency μ p hp hp' C hm ind law (range w) (extend s)
-    simpa only [M,block_sum,sum_div,sum_const,nsmul_eq_mul,mul_one_div] using tendsto_finsetSum S each
-  have inte (n j:ℕ) (s:Fin w→Bool) : Integrable (fun ω=>atom s n j (fun i=>C i ω)) μ :=
-    PascalResidues.integrable_row μ C hm n (fun l=>wordIndicator (range w) (extend s) (fun i=>l.getD (j+i) 0))
-  have lower (n j:ℕ) : (∑ s∈G,A s n j) ≤ P n j := by
-    change (∑ s∈G,∫ ω,atom s n j (fun i=>C i ω) ∂μ) ≤ _
-    rw [←integral_finsetSum _ (fun s _=>inte n j s)]
-    exact integral_mono (integrable_finsetSum _ (fun s _=>inte n j s))
-      (integrable_obs μ C hm w T width v n j) (fun ω=>(sandwich w T width v n j _).1)
-  have upper (n j:ℕ) : (∑ s∈Gᶜ,A s n j) ≤ 1-P n j := by
-    change (∑ s∈Gᶜ,∫ ω,atom s n j (fun i=>C i ω) ∂μ) ≤ _
-    rw [←integral_finsetSum _ (fun s _=>inte n j s)]
-    have h := integral_mono (integrable_finsetSum Gᶜ (fun s _=>inte n j s))
-      ((integrable_const (1:ℝ)).sub (integrable_obs μ C hm w T width v n j))
-      (fun ω=>(sandwich w T width v n j (fun i=>C i ω)).2)
-    simpa only [Pi.sub_apply,integral_sub (integrable_const (1:ℝ)) (integrable_obs μ C hm w T width v n j),
-      integral_const,probReal_univ,one_smul,P] using h
-  have card : (Gᶜ.card:ℝ)+G.card=(2:ℝ)^w := by
-    exact_mod_cast (show Gᶜ.card+G.card=2^w by simpa using G.card_compl_add_card)
-  have eq : 1-(Gᶜ.card:ℝ)/(2:ℝ)^w=G.card/(2:ℝ)^w := by
-    field_simp
-    linarith
-  have high := (tendsto_const_nhds (x:=(1:ℝ))).sub (lim Gᶜ)
-  rw [eq] at high
-  have hg : (univ.filter (fun s:Fin w→Bool=>∀ q∈T,residue (evolve (extend s) q.1 q.2)=v q))=G := by
-    ext s
-    simp only [G,mem_filter,compatible]
-  rw [hg]
-  change Tendsto (fun N=>block P 0 0 N/area N) _ (𝓝 ((G.card:ℝ)/(2:ℝ)^w))
-  apply (lim G).squeeze' high
-  · exact .of_forall fun N=>div_le_div_of_nonneg_right (block_mono lower N) (area_nonneg N)
-  · filter_upwards [eventually_ge_atTop 1] with N hN
-    have pos : 0<area N := by
-      have : 0<N := by omega
-      unfold area
-      positivity
-    have h := block_mono upper N
-    have delta : block (fun n j=>1-P n j) 0 0 N=area N-block P 0 0 N := by
-      rw [←PascalResidues.block_ones N]
-      simp only [block,sum_sub_distrib]
-    rw [delta] at h
-    change block P 0 0 N/area N ≤ 1-block (fun n j=>∑ s∈Gᶜ,A s n j) 0 0 N/area N
-    rw [le_sub_iff_add_le,←add_div,div_le_iff₀ pos,one_mul]
-    linarith
 end PascalSpacetime
 
 namespace PascalAmplification
@@ -1942,65 +1720,6 @@ theorem positive_tail_density (hpos:0<p) (hlt:p<1) (k:ℕ) (b:ℝ) (hb:b<(p^3)^k
 /-- Mean of the d-th powers of all cells in the first N rows, in expectation. -/
 noncomputable def moment (d N:ℕ) : ℝ :=
   block (fun n j=>∫ ω,(entry (fun i=>C i ω) n j:ℝ)^d ∂μ) 0 0 N/area N
-
-/-- A finite-time version, including the endpoints p=0 and p=1. Repeating
-the three-coin doubling event k times above a boundary cell gives geometric
-growth of its descendant's d-th moment whenever 2^d p^3 > 1. -/
-theorem cell_moment_growth (d k n:ℕ) :
-    ((2:ℝ)^d*p^3)^k ≤ ∫ ω,(entry (fun i=>C i ω) (n+2*k) k:ℝ)^d ∂μ := by
-  induction k with
-  | zero => simp only [pow_zero,Nat.mul_zero,Nat.add_zero,entry,left_edge,Nat.cast_one,one_pow,
-      integral_const,probReal_univ,one_smul,le_refl]
-  | succ k ih =>
-    let r := n+2*k
-    have step := gain μ p hp hp' C hm ind bias (fun a=>((2:ℝ)*a)^d) (fun a=>(a:ℝ)^d)
-      (fun a=>by positivity) (fun a=>by positivity) (fun a b h=>pow_le_pow_left₀
-        (by positivity) (by exact_mod_cast h) d) r k
-    simp only [mul_pow,integral_const_mul] at step
-    rw [pow_succ]
-    calc
-      _ ≤ (∫ ω,(entry (fun i=>C i ω) r k:ℝ)^d ∂μ)*((2:ℝ)^d*p^3) :=
-        mul_le_mul_of_nonneg_right ih (by positivity)
-      _ = p^3*((2:ℝ)^d*∫ ω,(entry (fun i=>C i ω) r k:ℝ)^d ∂μ) := by ring
-      _ ≤ _ := by simpa only [r,show n+2*(k+1)=n+2*k+2 by omega] using step
-
-/-- For every positive bias, sufficiently high fixed integer moments diverge.
-The sufficient condition is explicit: 2^d times p^3 exceeds one. -/
-theorem moment_diverges (hpos:0<p) (hlt:p<1) (d:ℕ) (growth:1<(2:ℝ)^d*p^3) :
-    Tendsto (moment μ C d) atTop atTop := by
-  apply tendsto_atTop.2
-  intro b
-  obtain ⟨k,hk⟩ := pow_unbounded_of_one_lt (4*b) growth
-  have pos : 0 < (p^3)^k := by positivity
-  have ht := positive_tail_density μ p hp hp' C hm ind bias hpos hlt k ((p^3)^k/4) (by linarith)
-  filter_upwards [ht] with N hN
-  let t : ℕ := 2^(k+1)
-  have cell (n j:ℕ) : (t:ℝ)^d*tail μ C t n j ≤ ∫ ω,(entry (fun i=>C i ω) n j:ℝ)^d ∂μ := by
-    unfold tail
-    rw [←integral_const_mul]
-    apply integral_mono_of_nonneg (.of_forall (fun ω=>by split <;> positivity))
-      (PascalResidues.integrable_row μ C hm n (fun l=>(l.getD j 0:ℝ)^d))
-    filter_upwards with ω
-    split_ifs with h
-    · rw [mul_one]
-      exact pow_le_pow_left₀ (by positivity) (by exact_mod_cast h) d
-    · rw [mul_zero]; positivity
-  have blockbound := div_le_div_of_nonneg_right (block_mono cell N) (area_nonneg N)
-  have lower : (t:ℝ)^d*(block (tail μ C t) 0 0 N/area N) ≤ moment μ C d N := by
-    simpa only [moment,block,←mul_div_assoc,mul_sum] using blockbound
-  have tbound : ((2:ℝ)^d)^k ≤ (t:ℝ)^d := by
-    dsimp [t]
-    push_cast
-    rw [←pow_mul, Nat.mul_comm, pow_mul]
-    exact pow_le_pow_left₀ (by positivity) (by
-      rw [pow_succ]
-      linarith [show 0≤(2:ℝ)^k by positivity]) d
-  calc
-    b ≤ ((2:ℝ)^d)^k*((p^3)^k/4) := by
-      rw [mul_pow] at hk
-      linarith
-    _ ≤ (t:ℝ)^d*((p^3)^k/4) := mul_le_mul_of_nonneg_right tbound (by positivity)
-    _ ≤ _ := (mul_le_mul_of_nonneg_left hN.le (by positivity)).trans lower
 
 end PascalAmplification
 
@@ -2289,46 +2008,6 @@ private theorem mean_eq (N:ℕ) : (∫ ω,mean (fun i=>C i ω) N ∂μ) =
   simp_rw [rowSum,row_length]
   simp only [valAt,entry,integral_finsetSum _ (fun j _=>PascalResidues.integrable_row μ C hm _ (fun l=>(l.getD j 0:ℝ)))]
 
-omit hp hp' in
-/-- At every bias 0 < p < 1/2, the expected arithmetic mean of the first N
-rows eventually exceeds each real number below this bound. -/
-theorem expected_mean_lower (hpos:0<p) (half:p<1/2) (b:ℝ)
-    (hb:b<(1-p)*(1+p*(1-p))/(1-2*p)) :
-    ∀ᶠ N in atTop,b<∫ ω,mean (fun i=>C i ω) N ∂μ := by
-  have hp := hpos.le
-  have hp' : p≤1 := by linarith
-  let M := block (valAt μ C) 0 0
-  let R := block (reward μ p C) 0 0
-  let t := 2*p
-  let q := 1-p
-  let v := 1+p*(1-p)
-  let L := q*v/(1-t)
-  have ht : t<1 := by dsimp [t];linarith
-  have hq : 0≤q := sub_nonneg.mpr hp'
-  have fixed : L*(1-t)=q*v := by dsimp [L];field_simp [(sub_pos.mpr ht).ne']
-  have step (n:ℕ) : t*M (n+1)+q*R n ≤ M (n+2) :=
-    (add_le_add (le_refl _) (mul_le_mul_of_nonneg_left (triangle_variation μ p hp hp' C hm ind bias n) hq)).trans
-      (triangle_step μ p hp hp' C hm ind bias (n+1))
-  have lower (k:ℕ) : Lower (fun n=>M n/area n) (L*(1-t^k)) := by
-    induction k with
-    | zero =>
-      simp only [pow_zero,sub_self,mul_zero]
-      intro a ha
-      refine .of_forall fun n=>ha.trans_le (div_nonneg ?_ (area_nonneg n))
-      exact sum_nonneg (fun _ _=>sum_nonneg (fun _ _=>integral_nonneg (fun _=>Nat.cast_nonneg _)))
-    | succ k ih =>
-      have h := bootstrap M R t q _ v (by dsimp [t];positivity) step
-        (reward_limit μ p C hm ind bias hpos (by linarith)) ih
-      convert h using 1
-      rw [pow_succ]
-      linarith only [fixed]
-  have asym := (tendsto_const_nhds (x:=(1:ℝ))).sub (tendsto_pow_atTop_nhds_zero_of_lt_one
-    (show 0≤t by dsimp [t];positivity) ht)
-  have limit := asym.const_mul L
-  simp only [sub_zero,mul_one] at limit
-  obtain ⟨k,hk⟩ := (limit.eventually_const_lt (show b<L from hb)).exists
-  filter_upwards [lower k b hk] with N hN
-  rwa [mean_eq μ C hm]
 end PascalFirstMoment
 
 theorem OMA.solution : OMA.R_mo_479618_R2.H1 := by

@@ -25,26 +25,6 @@ private theorem gap (a k : ℕ) :
     rw [recur]
     nlinarith only [Nat.zero_le ((k+2)*a^(k+1)),Nat.zero_le a]
 
-/-- An exact necessary gap bound when the proposed exponent divides one input. -/
-theorem necessary {e o p d z : ℕ} (hp : 2≤p) (oe : e=p*d) (pos : 0<e) (oPos : 0<o)
-    (eq : e^o+o^e=z^p) : p*o^((p-1)*d)<e^o := by
-  have base : o^e=(o^d)^p := by rw [←pow_mul,oe,Nat.mul_comm d p]
-  rw [base] at eq
-  have lt : o^d<z := by
-    by_contra! no
-    have m := Nat.pow_le_pow_left no p
-    have a : 0<e^o := pow_pos pos _
-    omega
-  have hb := Nat.pow_le_pow_left (Nat.succ_le_of_lt lt) p
-  obtain ⟨k,ek⟩ := Nat.exists_eq_add_of_le' hp
-  subst p
-  have g := gap (o^d) k
-  rw [show k+2-1=k+1 by omega,Nat.mul_comm (k+1) d,pow_mul]
-  change (o^d+1)^(k+2)≤z^(k+2) at hb
-  have compare := g.trans hb
-  rw [←eq] at compare
-  omega
-
 private theorem geom_small {o : ℕ} (ho : 2≤o) (j : ℕ) : 2*(j+6)≤o^(j+4) := by
   induction j with
   | zero => have := Nat.pow_le_pow_left ho 4; norm_num at *;omega
@@ -169,21 +149,5 @@ theorem PowerGap.ratio_bounds : OMA.R_oeis_a373867_R1_H2_R1.H3 := by
   intro e o p a z he ho hp base eq
   exact ⟨PowerGap.common_bound ho (by omega) hp base eq,
     fun h hpos threshold => PowerGap.common_narrow ho (by omega) hp hpos threshold base eq⟩
-
-/-- If one of two inputs greater than one divides the other and at least one is
-even, their Leyland sum is a square exactly for the unordered pair {2,6}. -/
-theorem OMA.Leyland_divisible_square_iff {x y z : ℕ} (hx : 1<x) (hy : 1<y)
-    (div : y∣x ∨ x∣y) (even : Even x ∨ Even y) :
-    x^y+y^x=z^2 ↔ ((x=6 ∧ y=2) ∨ (x=2 ∧ y=6)) ∧ z=10 := by
-  constructor
-  · intro eq
-    rcases div with d|d
-    · have ev : Even x := even.elim id (fun h => even_iff_two_dvd.mpr ((even_iff_two_dvd.mp h).trans d))
-      obtain ⟨a,b,c⟩ := OMA.R_oeis_a373867_R1_H2_R1.divisible_square PowerGap.ratio_bounds hx hy ev d eq
-      exact ⟨Or.inl ⟨a,b⟩,c⟩
-    · have ev : Even y := even.elim (fun h => even_iff_two_dvd.mpr ((even_iff_two_dvd.mp h).trans d)) id
-      obtain ⟨b,a,c⟩ := OMA.R_oeis_a373867_R1_H2_R1.divisible_square PowerGap.ratio_bounds hy hx ev d (by rwa [add_comm])
-      exact ⟨Or.inr ⟨a,b⟩,c⟩
-  · rintro ⟨(⟨rfl,rfl⟩|⟨rfl,rfl⟩),rfl⟩ <;> decide
 
 theorem OMA.solution : OMA.R_oeis_a373867_R1_H2_R1.H3 := PowerGap.ratio_bounds

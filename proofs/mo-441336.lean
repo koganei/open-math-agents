@@ -31,15 +31,6 @@ private lemma norm_toLp_prod_zero_right {E F : Type*}
     simp
   nlinarith [norm_nonneg (WithLp.toLp 2 (x, (0 : F)) : WithLp 2 (E × F)), norm_nonneg x]
 
-private lemma norm_toLp_prod_zero_left {E F : Type*}
-    [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [NormedAddCommGroup F] [InnerProductSpace ℝ F] (y : F) :
-    ‖(WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F))‖ = ‖y‖ := by
-  have hsq : ‖(WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F))‖ ^ 2 = ‖y‖ ^ 2 := by
-    rw [WithLp.prod_norm_sq_eq_of_L2]
-    simp
-  nlinarith [norm_nonneg (WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F)), norm_nonneg y]
-
 private lemma norm_toLp_prod_zero_right_complex {E F : Type*}
     [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [NormedAddCommGroup F] [InnerProductSpace ℂ F] (x : E) :
@@ -48,15 +39,6 @@ private lemma norm_toLp_prod_zero_right_complex {E F : Type*}
     rw [WithLp.prod_norm_sq_eq_of_L2]
     simp
   nlinarith [norm_nonneg (WithLp.toLp 2 (x, (0 : F)) : WithLp 2 (E × F)), norm_nonneg x]
-
-private lemma norm_toLp_prod_zero_left_complex {E F : Type*}
-    [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [NormedAddCommGroup F] [InnerProductSpace ℂ F] (y : F) :
-    ‖(WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F))‖ = ‖y‖ := by
-  have hsq : ‖(WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F))‖ ^ 2 = ‖y‖ ^ 2 := by
-    rw [WithLp.prod_norm_sq_eq_of_L2]
-    simp
-  nlinarith [norm_nonneg (WithLp.toLp 2 ((0 : E), y) : WithLp 2 (E × F)), norm_nonneg y]
 
 private lemma realNormalSection_derivs {d : ℕ}
     {f : EuclideanSpace ℝ (Fin 2) → EuclideanSpace ℝ (Fin d)}

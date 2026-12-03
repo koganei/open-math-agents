@@ -156,59 +156,6 @@ namespace GaussianGibbsBounds
 
 open Finset
 
-theorem replica_lower_bound {ι : Type} [Fintype ι] (x w : ι → ℝ) (a : ℝ)
-    (hw : ∀ i, 0 ≤ w i) (hs : ∑ i, w i = 1) :
-    Real.exp (a * (∑ i, w i * x i)^2) ≤
-      ∑ i, ∑ j, (w i * w j) * Real.exp (a * x i * x j) := by
-  classical
-  let W : ι × ι → ℝ := fun p => w p.1 * w p.2
-  let V : ι × ι → ℝ := fun p => a * x p.1 * x p.2
-  have hW : ∑ p, W p = 1 := by
-    simp [W, Fintype.sum_prod_type, ← Finset.mul_sum, hs]
-  have hJ := convexOn_exp.map_sum_le
-    (t := (univ : Finset (ι × ι))) (w := W) (p := V)
-    (fun p _ => mul_nonneg (hw p.1) (hw p.2)) hW (fun _ _ => Set.mem_univ _)
-  simp only [smul_eq_mul, Fintype.sum_prod_type, W, V] at hJ
-  have hval : a * (∑ i, w i * x i)^2 =
-      ∑ i, ∑ j, w i * w j * (a * x i * x j) := by
-    rw [pow_two, Finset.sum_mul]
-    simp_rw [Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro i hi
-    apply Finset.sum_congr rfl
-    intro j hj
-    ring
-  rw [hval]
-  exact hJ
-
-theorem weighted_energy_bound {ι : Type} [Fintype ι] [Nonempty ι]
-    (x : ι → ℝ) (b : ℝ) :
-    let Z := ∑ i, Real.exp (-b * x i)
-    let w := fun i => Real.exp (-b * x i) / Z
-    Real.exp (b * ∑ i, w i * x i) ≤ Fintype.card ι / Z := by
-  classical
-  let Z := ∑ i, Real.exp (-b * x i)
-  let w := fun i => Real.exp (-b * x i) / Z
-  have hZ : 0 < Z := Finset.sum_pos (fun i _ => Real.exp_pos _) Finset.univ_nonempty
-  have hw : ∑ i, w i = 1 := by
-    unfold w
-    rw [← Finset.sum_div]
-    exact div_self hZ.ne'
-  have hJ := convexOn_exp.map_sum_le (t := (univ : Finset ι))
-    (w := w) (p := fun i => b * x i)
-    (fun i _ => div_nonneg (Real.exp_pos _).le hZ.le) hw (fun _ _ => Set.mem_univ _)
-  simp only [smul_eq_mul] at hJ
-  change Real.exp (b * ∑ i, w i * x i) ≤ _
-  calc
-    _ = Real.exp (∑ i, w i * (b * x i)) := by rw [Finset.mul_sum]; congr 1; apply Finset.sum_congr rfl; intros; ring
-    _ ≤ _ := hJ
-    _ = _ := by
-      have hterm (i : ι) : w i * Real.exp (b * x i) = 1 / Z := by
-        unfold w
-        rw [div_mul_eq_mul_div, ← Real.exp_add]
-        simp
-      simp only [hterm, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-      ring
 end GaussianGibbsBounds
 
 theorem OMA.solution : type_of% @OMA.S_mo_129103.main :=

@@ -38,13 +38,6 @@ private lemma mono_mod_four_of_squarefree_sumset {A : Finset ℕ}
       exact not_four_dvd_of_squarefree hab h4
     · exact hb3
 
-private lemma bddAbove_sqfree_card (N : ℕ) :
-    BddAbove {k : ℕ | ∃ A : Finset ℕ,
-      A ⊆ Finset.Icc 1 N ∧ (∀ n ∈ A + A, Squarefree n) ∧ A.card = k} := by
-  refine ⟨N, ?_⟩
-  rintro k ⟨A, hsub, -, rfl⟩
-  exact (Finset.card_le_card hsub).trans (by simp)
-
 end OMA.R_Erdos1109_erdos_1109_variants_polylog_R1
 
 theorem OMA.solution : OMA.R_Erdos1109_erdos_1109_variants_polylog_R1.H1 := by

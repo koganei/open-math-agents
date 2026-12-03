@@ -128,25 +128,6 @@ theorem finite_test {d m : ℕ} (A : Generators d m) : basisTest A = true ↔ Ad
     rw [det_expansion] at hy
     exact Nat.dvd_one.mp (hy ▸ bound y)
 
-/-- The decision procedure in the original column membership formulation. -/
-theorem columns_in_submodules {d m : ℕ} (A : Generators d m) :
-    basisTest A = true ↔ ∃ M : Matrix (Fin d) (Fin d) ℤ,
-      (∀ i, M.col i ∈ Submodule.span ℤ (Set.range (A i))) ∧ M.det.natAbs = 1 := by
-  rw [finite_test]
-  constructor
-  · rintro ⟨x, hx⟩
-    let B := Matrix.of fun i => ∑ j, x i j • A i j
-    refine ⟨B.transpose, fun i => (Submodule.mem_span_range_iff_exists_fun ℤ).mpr ⟨x i, rfl⟩, ?_⟩
-    simpa [B] using hx
-  · rintro ⟨M, hM, hd⟩
-    choose x hx using fun i => (Submodule.mem_span_range_iff_exists_fun ℤ).mp (hM i)
-    refine ⟨x, ?_⟩
-    have hmat : Matrix.of (fun i => ∑ j, x i j • A i j) = M.transpose := by
-      ext i k
-      exact congrFun (hx i) k
-    rw [hmat, Matrix.det_transpose]
-    exact hd
-
 end LatticeTransversals
 
 theorem OMA.solution : type_of% @OMA.S_mo_445167.main :=

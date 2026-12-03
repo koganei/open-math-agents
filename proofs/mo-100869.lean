@@ -68,37 +68,6 @@ theorem secondSection_mem : secondSection K ∈ twistedL K := by
   change eval 1 (secondSection K) = 2 * eval 0 (secondSection K)
   norm_num [secondSection]
 
-/-- 若该扭曲模由一个多项式生成，该多项式会同时整除两个互素截面。 -/
-theorem twistedL_not_cyclic [CharZero K] :
-    ¬ ∃ g : K[X], g ∈ twistedL K ∧
-      ∀ f : K[X], f ∈ twistedL K →
-        ∃ a : nodalA K, (a : K[X]) * g = f := by
-  rintro ⟨g, hg, hgen⟩
-  obtain ⟨a, ha⟩ := hgen (firstSection K) (firstSection_mem K)
-  obtain ⟨b, hb⟩ := hgen (secondSection K) (secondSection_mem K)
-  have hg_two : g ∣ (2 : K[X]) := by
-    refine ⟨(a : K[X]) * (2 - X) + (b : K[X]), ?_⟩
-    calc
-      (2 : K[X]) = firstSection K * (2 - X) + secondSection K := by
-        dsimp [firstSection, secondSection]
-        ring
-      _ = g * ((a : K[X]) * (2 - X) + (b : K[X])) := by
-        rw [← ha, ← hb]
-        ring
-  have htwo_unit : IsUnit (2 : K[X]) := by
-    change IsUnit (C (2 : K))
-    exact isUnit_C.mpr (isUnit_iff_ne_zero.mpr (by norm_num))
-  have hg_unit : IsUnit g := isUnit_of_dvd_unit hg_two htwo_unit
-  obtain ⟨c, hc, hcg⟩ := Polynomial.isUnit_iff.mp hg_unit
-  have htw : c = 2 * c := by
-    change eval 1 g = 2 * eval 0 g at hg
-    simpa only [← hcg, eval_C] using hg
-  have hc_zero : c = 0 := by
-    have hcancel : c + c = c + 0 := by
-      simpa only [two_mul, add_zero] using htw.symm
-    exact add_left_cancel hcancel
-  exact hc.ne_zero hc_zero
-
 end
 
 end MO100869
@@ -174,21 +143,6 @@ theorem pairing_mem_nodal {f g : K[X]}
   simp only [eval_mul]
   rw [hf, ← hg]
   ring
-
-/-- 正向扭曲模由两条显式截面生成，系数确实属于 A 而非仅属于 K[t]。 -/
-theorem twistedL_generated_by_two [CharZero K] {f : K[X]} (hf : f ∈ twistedL K) :
-    ∃ a b : nodalA K,
-      f = (a : K[X]) * firstSection K + (b : K[X]) * secondSection K := by
-  let a : nodalA K := ⟨dualFirst K * f, pairing_mem_nodal K hf (dualFirst_mem K)⟩
-  let b : nodalA K := ⟨dualSecond K * f, pairing_mem_nodal K hf (dualSecond_mem K)⟩
-  refine ⟨a, b, ?_⟩
-  change f = (dualFirst K * f) * firstSection K + (dualSecond K * f) * secondSection K
-  calc
-    f = f * 1 := by ring
-    _ = f * (firstSection K * dualFirst K + secondSection K * dualSecond K) := by
-      rw [dual_frame_identity]
-    _ = (dualFirst K * f) * firstSection K +
-        (dualSecond K * f) * secondSection K := by ring
 
 /-- 对偶扭曲模同样二生成，是线性方程模的直接候选。 -/
 theorem dualM_generated_by_two [CharZero K] {g : K[X]} (hg : g ∈ dualM K) :
@@ -908,15 +862,6 @@ theorem lineIdeal_not_generated_by_one :
     _ = linearCoeffs K p := by rw [ha]
     _ = q := hpq
 
-/-- 以 Mathlib 的标准主理想定义表述最终非主结论。 -/
-theorem lineIdeal_not_principal : ¬ (lineIdeal K).IsPrincipal := by
-  rintro ⟨⟨F, hF⟩⟩
-  apply lineIdeal_not_generated_by_one K
-  refine ⟨F, ?_⟩
-  intro p
-  rw [hF]
-  exact Ideal.mem_span_singleton'
-
 end
 
 end MO100869
@@ -1501,13 +1446,6 @@ theorem polynomial_mem_nonZeroDivisors_of_contentIdeal_eq_top
   apply Polynomial.mem_nonZeroDivisors_iff.mpr
   exact polynomial_scalar_eq_zero_of_contentIdeal_eq_top p hp
 
-/-- 任意系数环同态均保持单位系数条件，不要求同态单射。 -/
-theorem polynomial_map_mem_nonZeroDivisors_of_contentIdeal_eq_top
-    (p : Polynomial R) (hp : p.contentIdeal = ⊤) (f : R →+* S) :
-    p.map f ∈ nonZeroDivisors (Polynomial S) := by
-  apply polynomial_mem_nonZeroDivisors_of_contentIdeal_eq_top
-  rw [Polynomial.contentIdeal_map_eq_map_contentIdeal, hp, Ideal.map_top]
-
 /--
 一族单变量多项式的共同 McCoy 论证。
 
@@ -1691,14 +1629,6 @@ theorem mvPolynomial_mem_nonZeroDivisors_of_coefficientIdeal_eq_top
   exact (mvPolynomial_mem_nonZeroDivisors_iff F).mpr
     (mvPolynomial_scalar_eq_zero_of_coefficientIdeal_eq_top F hF)
 
-/-- 任意系数环同态下的正则性，变量类型也不必有限。 -/
-theorem mvPolynomial_map_mem_nonZeroDivisors_of_coefficientIdeal_eq_top
-    {σ : Type*} (F : MvPolynomial σ R) (hF : coefficientIdeal F = ⊤)
-    (f : R →+* S) :
-    MvPolynomial.map f F ∈ nonZeroDivisors (MvPolynomial σ S) := by
-  exact mvPolynomial_mem_nonZeroDivisors_of_coefficientIdeal_eq_top _
-    (coefficientIdeal_map_eq_top F hF f)
-
 end
 
 end MO100869
@@ -1800,22 +1730,6 @@ theorem flat_quotient_span_singleton_of_quotient_mul_eq_zero
   apply hregular I
   rw [← map_mul]
   exact Ideal.Quotient.eq_zero_iff_mem.mpr hb
-
-/--
-使用 Mathlib 标准非零因子子幺半群表述的入口。
-
-前提遍历 A 的所有理想，而不是仅遍历闭点或要求 f 在 B 中正则。
--/
-theorem flat_quotient_span_singleton_of_nonZeroDivisors
-    {A B : Type*} [CommRing A] [CommRing B] [Algebra A B]
-    [Module.Flat A B] (f : B)
-    (hregular : ∀ I : Ideal A,
-      Ideal.Quotient.mk (I.map (algebraMap A B)) f ∈
-        nonZeroDivisors (B ⧸ I.map (algebraMap A B))) :
-    Module.Flat A (B ⧸ Ideal.span {f}) := by
-  apply flat_quotient_span_singleton_of_quotient_mul_eq_zero f
-  intro I
-  exact mem_nonZeroDivisors_iff_left.mp (hregular I)
 
 end
 
@@ -2324,35 +2238,6 @@ private theorem polynomial_mem_extended_coefficientIdeal
     simpa only [MvPolynomial.algebraMap_eq, C_mul_monomial, mul_one] using h
   simpa only [← F.as_sum] using hsum
 
-/--
-任意多变量多项式的主理想商对系数环平坦，必迫使系数理想幂等。
-
-适用于任意 σ，且没有齐次性、有限型、整环或域假设。
-F 属于其扩张系数理想与 (F) 的交，故 F=aF，其中 a 的系数在 C(F) 中；
-逐系数计算右端即得到所有原系数都在 C(F)² 中。
--/
-theorem coefficientIdeal_mul_self_of_flat_quotient
-    {σ A : Type*} [CommRing A] (F : MvPolynomial σ A)
-    [Module.Flat A (MvPolynomial σ A ⧸ Ideal.span {F})] :
-    coefficientIdeal F * coefficientIdeal F = coefficientIdeal F := by
-  classical
-  let I : Ideal A := coefficientIdeal F
-  have hF : F ∈ I.map (algebraMap A (MvPolynomial σ A)) * Ideal.span {F} :=
-    ideal_inf_le_mul_of_flat_quotient (Ideal.span {F}) I
-      ⟨polynomial_mem_extended_coefficientIdeal F, Ideal.subset_span (by simp)⟩
-  obtain ⟨a, ha, haF⟩ := Ideal.mem_mul_span_singleton.mp hF
-  apply le_antisymm Ideal.mul_le_left
-  apply Ideal.span_le.mpr
-  rintro c ⟨m, rfl⟩
-  change coeff m F ∈ I * I
-  have hcoeff : coeff m (a * F) ∈ I * I := by
-    rw [coeff_mul]
-    apply Submodule.sum_mem
-    intro n hn
-    exact Ideal.mul_mem_mul (coeff_mem_of_mem_extended_ideal I a ha n.1)
-      (coeff_mem_coefficientIdeal F n.2)
-  simpa only [haF] using hcoeff
-
 end
 
 end MO100869
@@ -2531,14 +2416,6 @@ theorem idempotent_hypersurface_flat (F : MvPolynomial σ A) (e : A)
   have hcF := (idempotent_coefficient_support F e he hcoeff).2
   exact hypersurface_flat_of_split_completion F (F + C (1 - e)) e heG hcF
     (hunit _ (idempotent_completion_coefficientIdeal F e he hcoeff))
-
-/-- 与原题有限变量S=A[X₀,…,Xₙ₋₁]直接对应的接口。 -/
-theorem idempotent_hypersurface_flat_fin (n : ℕ) (F : MvPolynomial (Fin n) A) (e : A)
-    (he : e ^ 2 = e) (hcoeff : coefficientIdeal F = Ideal.span {e})
-    (hunit : ∀ G : MvPolynomial (Fin n) A, coefficientIdeal G = ⊤ →
-      Module.Flat A (MvPolynomial (Fin n) A ⧸ Ideal.span {G})) :
-    Module.Flat A (MvPolynomial (Fin n) A ⧸ Ideal.span {F}) :=
-  idempotent_hypersurface_flat F e (by simpa only [pow_two] using he) hcoeff hunit
 
 end
 

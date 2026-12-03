@@ -89,7 +89,6 @@ theorem peel {p e u i : ℕ} (hp : 1<p) (ep : 0<e) (ip : i<p) :
 
 end Erdos396Cofactor
 
-
 namespace Erdos396Cofactor
 open Finset
 
@@ -127,31 +126,7 @@ theorem necessary {p e u i : ℕ} (hp : 1<p) (ep : 0<e) (up : 0<u) (low : 2*i<p)
        _ ≤ p^e*(2*u) := Nat.mul_le_mul_left _ power
        _ = _ := by ring
 
-/-- On an odd base the smallest positive cofactor that can supply e carries is
-(p^e+1)/2. At this boundary all of the first e base-p positions carry. -/
-theorem sharp {p e : ℕ} (hp : 1<p) (odd : Odd p) :
-    let u := (p^e+1)/2
-    ∀ j ∈ Icc 1 e,j∈carries p u 0 := by
-  intro u j hj
-  obtain ⟨jp,je⟩ := Finset.mem_Icc.mp hj
-  have gt : 1<p^j := one_lt_pow₀ hp (by omega)
-  have div : p^j ∣ p^e := pow_dvd_pow p je
-  have ou := odd.pow (n:=e)
-  have eq : 2*u=p^e+1 := by obtain ⟨z,zp⟩ := ou; dsimp [u]; omega
-  have h := (Nat.modEq_zero_iff_dvd.mpr div).add_right 1
-  have k : 2*u≡1 [MOD p^j] := by simpa only [eq,Nat.zero_add] using h
-  have rem : (2*(u%(p^j)))%(p^j)=1 := by
-    have c := ((Nat.mod_modEq u (p^j)).mul_left 2).trans k
-    simpa only [Nat.ModEq,Nat.mod_eq_of_lt gt] using c
-  apply (mem_carries hp).mpr
-  refine ⟨jp,?_⟩
-  by_contra! h
-  simp only [Nat.add_zero] at h
-  rw [Nat.mod_eq_of_lt h] at rem
-  omega
-
 end Erdos396Cofactor
-
 
 namespace Erdos396Cofactor
 open Finset
@@ -193,7 +168,6 @@ theorem first_block_enough {p e u i : ℕ} (hp : 1<p) (odd : Odd p)
   simpa only [Nat.card_Icc,add_tsub_cancel_right] using Finset.card_le_card (first_block hp odd lower upper)
 
 end Erdos396Cofactor
-
 
 namespace Erdos396Cofactor
 open Finset

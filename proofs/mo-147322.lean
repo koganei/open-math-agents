@@ -98,7 +98,6 @@ private lemma frame_frontier {a b c y z : ℝ}
     rintro ⟨hs',_,ht''⟩
     rcases h with h|h <;> linarith
 
-
 private abbrev ve (y z s w : ℝ) : Set E := frame y z s '' Icc (-w) w
 private abbrev he (y z t a : ℝ) : Set E := (fun s => frame y z s t) '' Ioo (-a) a
 
@@ -207,7 +206,6 @@ private lemma radial_ray {K : Set E} {u : E} {r : ℝ} (hu : ‖u‖=1) (hr : 0<
   simp [radialBody, hn, hr.ne', norm_smul, Real.norm_eq_abs,
     abs_of_pos hr, hu, hp]
 
-
 /-- All rectangular boxes fail, even if the marked point is their center.
 Permuting the axes puts the three positive half-side lengths in this order. -/
 theorem box_not_convex {a b c : ℝ} (ha : 0<a) (hac : a≤c) (hcb : c≤b) :
@@ -262,14 +260,6 @@ theorem box_not_convex {a b c : ℝ} (ha : 0<a) (hac : a≤c) (hcb : c≤b) :
 def ballProfile (R d : ℝ) : Set E :=
   {x | (‖x‖^2 - R^2/2)^2 + (d*x 0)^2  ≤  (R^2/2)^2}
 
-theorem ballProfile_ray {R d r : ℝ} {u : E} (hu : ‖u‖=1) (hr : 0<r) :
-    r • u ∈ ballProfile R d ↔ r^2  ≤  R^2 - (d*u 0)^2 := by
-  change (‖r • u‖^2-R^2/2)^2 + (d*(r*u 0))^2  ≤  (R^2/2)^2 ↔ _
-  rw [norm_smul, Real.norm_eq_abs, abs_of_pos hr, hu, mul_one]
-  calc
-    _ ↔ r^2*r^2 ≤ r^2*(R^2-(d*u 0)^2) := by constructor <;> intro h <;> nlinarith only [h]
-    _ ↔ _ := mul_le_mul_iff_right₀ (sq_pos_of_pos hr)
-
 private lemma ballProfile_convex {R d : ℝ} (hd : 2*d^2 ≤ R^2) :
     Convex ℝ (ballProfile R d) := by
   let m := R^2/2
@@ -305,8 +295,6 @@ private lemma ballProfile_convex {R d : ℝ} (hd : 2*d^2 ≤ R^2) :
   rw [heq]
   exact (hmax.add hlin).convex_le _
 
-
-
 private abbrev axisPoint (s t : ℝ) : E := WithLp.toLp 2 ![s,t,0]
 
 private lemma axisPoint_norm_sq (s t : ℝ) : ‖axisPoint s t‖^2=s^2+t^2 := by
@@ -318,45 +306,6 @@ private lemma axisPoint_mem {s t R d : ℝ} :
       (s^2+t^2-R^2/2)^2+(d*s)^2 ≤ (R^2/2)^2 := by
   change (‖axisPoint s t‖^2-R^2/2)^2+(d*s)^2 ≤ _ ↔ _
   rw [axisPoint_norm_sq]
-
-/-- The normalized ball profile is convex precisely up to the offset R / √2. -/
-theorem ballProfile_convex_iff {R d : ℝ} (hd : 0 ≤ d) (hdR : d<R) :
-    Convex ℝ (ballProfile R d) ↔ 2*d^2 ≤ R^2 := by
-  refine ⟨fun hconv => ?_, ballProfile_convex⟩
-  by_contra! h
-  let m := R^2/2
-  have hm : 0 < m := by dsimp [m]; have hp : 0 < R := lt_of_le_of_lt hd hdR; positivity
-  have hless : m<d^2 := by dsimp [m]; linarith
-  have hdp : 0<d := by
-    rcases hd.eq_or_lt with he|he
-    · nlinarith
-    · exact he
-  let s := m/d
-  have hs : 0<s := div_pos hm hdp
-  have hds : d*s=m := by dsimp [s]; field_simp
-  have hsq : s^2 < m := by
-    dsimp [s]
-    rw [div_pow, div_lt_iff₀ (sq_pos_of_pos hdp)]
-    nlinarith [mul_pos hm (sub_pos.mpr hless)]
-  let t := Real.sqrt (m-s^2)
-  have ht : t^2=m-s^2 := Real.sq_sqrt (by linarith)
-  have hmem (v : ℝ) (hv : v^2=t^2) : axisPoint s v ∈ ballProfile R d := by
-    rw [axisPoint_mem, hds]
-    change (s^2+v^2-m)^2+m^2 ≤ m^2
-    rw [hv, ht]
-    ring_nf
-    rfl
-  have h1 := hmem t rfl
-  have h2 := hmem (-t) (by ring)
-  have half := hconv h1 h2 (show (0:ℝ) ≤ 1/2 by norm_num)
-    (show (0:ℝ) ≤ 1/2 by norm_num) (by norm_num)
-  have he : (1/2:ℝ) • axisPoint s t + (1/2:ℝ) • axisPoint s (-t) = axisPoint s 0 := by
-    ext i
-    fin_cases i <;> simp [axisPoint]
-    all_goals ring
-  rw [he, axisPoint_mem, hds] at half
-  change (s^2+0^2-m)^2+m^2 ≤ m^2 at half
-  nlinarith [sq_pos_of_neg (sub_neg.mpr hsq)]
 
 end OMA.S_mo_147322
 

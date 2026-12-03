@@ -117,18 +117,6 @@ theorem radius_lower {k p a b : ℕ} (ha : a ∈ ruler k) (hb : b ∈ ruler k) (
       exact (by omega : (m : ℤ) ≤ -(x-z*p)).trans (neg_le_abs _)
   exact Int.ofNat_le.mp (by simpa only [Int.natCast_natAbs] using hdist)
 
-/-- Together the two bounds identify the exact finite maximum of the pairwise minimum. -/
-theorem exact_finite_radius {k p : ℕ} (hk : 0 < k) (hp : k*k+1 < p) :
-    (∀ t < p, ∃ a ∈ ruler k, ∃ b ∈ ruler k, a < b ∧
-        radius p ((t : ℤ)*b - (t : ℤ)*a) ≤ p/(k*k+1)) ∧
-    (∃ t < p, ∀ a ∈ ruler k, ∀ b ∈ ruler k, a < b →
-        p/(k*k+1) ≤ radius p ((t : ℤ)*b - (t : ℤ)*a)) := by
-  have hD : 1 < k*k+1 := by have := Nat.mul_pos hk hk; omega
-  exact ⟨fun t _ => radius_upper hk (by omega) t,
-    ⟨p/(k*k+1), Nat.div_lt_self (by omega) hD,
-      fun _ ha _ hb hab => radius_lower ha hb hab⟩⟩
-
-
 theorem disproof : ¬ PolynomialSeparationEstimate := by
   intro h
   obtain ⟨N, hN⟩ := h 1 (by decide)
@@ -165,8 +153,4 @@ end MO377052
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_377052.main) :=
   MO377052.disproof
-
-
-
-
 

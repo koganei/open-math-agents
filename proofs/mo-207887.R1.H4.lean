@@ -96,43 +96,6 @@ theorem unit_word (w : FreeGroup (Fin 3)) (h : exponent w=1 ∨ exponent w= -1)
     (G : Type) [Group G] [Group.IsNilpotent G] (x y : G) : Function.Bijective (eval w x y) :=
   word_bijective w (exponent w) G (fun g => by rcases h with h|h <;> simp [h]) x y
 
-/-- Coprimality with the group order suffices in finite nilpotent groups. -/
-theorem coprime_word (w : FreeGroup (Fin 3)) (G : Type) [Group G] [Finite G] [Group.IsNilpotent G]
-    (h : (exponent w).gcd (Nat.card G)=1) (x y : G) : Function.Bijective (eval w x y) := by
-  let d := exponent w
-  let n : ℤ := Nat.card G
-  apply word_bijective w (d.gcdA n)
-  intro g
-  have bez := Int.gcd_eq_gcd_ab d n
-  change d.gcd n=1 at h
-  rw [h] at bez
-  have vanish : g^n=1 := by simpa [n] using (pow_card_eq_one' (x := g))
-  calc g^(exponent w*d.gcdA n) = g^(d*d.gcdA n+n*d.gcdB n) := by
-         rw [zpow_add,zpow_mul g n,vanish,one_zpow,mul_one]
-       _ = g := by rw [←bez];simp
-
-/-- Bijectivity in all nilpotent groups is characterized by testing the
-total exponent in the infinite cyclic group. -/
-theorem universal_iff (w : FreeGroup (Fin 3)) :
-    (∀ (G : Type) [Group G] [Group.IsNilpotent G] (x y : G), Function.Bijective (eval w x y)) ↔
-    exponent w=1 ∨ exponent w= -1 := by
-  refine ⟨?_,unit_word w⟩
-  intro all
-  obtain ⟨a,h⟩ := (all (Multiplicative ℤ) 1 1).2 (Multiplicative.ofAdd 1)
-  have calcw : eval w 1 1 a=(a:Multiplicative ℤ)^(exponent w) := by
-    have t := twist (1 : Multiplicative ℤ) 1 1 a (by simp [Subgroup.mem_center_iff,mul_comm]) w
-    have hom : FreeGroup.lift ![(1 : Multiplicative ℤ),1,1] = 1 := by
-      apply FreeGroup.ext_hom
-      intro i
-      fin_cases i <;> simp
-    have one : eval w (1 : Multiplicative ℤ) 1 1=1 := by
-      change (FreeGroup.lift ![(1 : Multiplicative ℤ),1,1]) w=1
-      rw [hom];rfl
-    simpa only [one,one_mul] using t
-  rw [calcw] at h
-  have prod : exponent w*a.toAdd=1 := by simpa [mul_comm] using congrArg Multiplicative.toAdd h
-  exact Int.isUnit_iff.mp (isUnit_iff_dvd_one.mpr ⟨_,prod.symm⟩)
-
 end WordNilpotent
 
 theorem OMA.solution : OMA.R_mo_207887_R1.H4 := WordNilpotent.word_bijective

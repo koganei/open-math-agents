@@ -45,8 +45,6 @@ theorem divisor_power_bound (j n : ℕ) (hj : 0 < j) (hn : 0 < n) :
         intro a ha
         exact Finset.mem_range.mpr (Finset.mem_filter.mp ha).2)
 
-
-
 def squares (t : ℕ) := (range t).image fun a => a ^ 2
 
 private lemma recover_square {t u : ℕ} (h : u ∈ squares t) : u.sqrt ^ 2 = u := by
@@ -118,7 +116,6 @@ private lemma energy_bound (S : Finset ℕ) (D : ℕ)
     _ = _ := by
       simp [Finset.sum_add_distrib, Finset.sum_ite_eq']
       ring
-
 
 private def divisorMax (x : ℕ) := (range (x+1)).sup fun n => n.divisors.card
 
@@ -220,87 +217,6 @@ private theorem half_support (A : Finset ℕ) (R : ℕ → ℕ) (U : ℕ)
   have hbig : A.card ≤ 2*W.card := by omega
   have := Nat.mul_le_mul_left (h+1) hbig
   nlinarith
-
-/-- The asserted growth implies the small-multiplicity version: the deletion
-of very heavy fibers cannot exhaust the support. -/
-theorem converse (core : OMA.R_Erdos323_erdos_323_parts_i_R2.H2) :
-    OMA.R_Erdos323_erdos_323_parts_i_R2_H2_R1.H2 := by
-  intro k hk j hj
-  obtain ⟨C,N,hC⟩ := core k (by omega) j hj
-  let K := 2 * 2^k
-  refine ⟨K*C, max 1 N, ?_⟩
-  intro x hx
-  have hx1 : 1 ≤ x := (le_max_left ..).trans hx
-  have hk0 : k ≠ 0 := by omega
-  let b := Nat.nthRoot k x
-  let B := b+1
-  let Q : Finset (Fin k → Fin B) := univ
-  let φ := fun v : Fin k → Fin B => ∑ i, (v i : ℕ)^k
-  let R := fun n : ℕ => (Q.filter (fun v => φ v = n)).card
-  let A := (range (x+1)).filter (fun n => 0 < R n)
-  have hc : A.card = Erdos323.f k k x := by
-    change A.card = {n : ℕ | n ≤ x ∧ ∃ v : Fin k → ℕ, n = ∑ i, v i^k}.ncard
-    rw [← Set.ncard_coe_finset]
-    congr 1
-    ext n
-    change n ∈ A ↔ _
-    constructor
-    · intro hn
-      obtain ⟨hbound,hpos⟩ := Finset.mem_filter.mp hn
-      obtain ⟨v,hv⟩ := Finset.card_pos.mp hpos
-      exact ⟨Nat.le_of_lt_succ (Finset.mem_range.mp hbound), fun i => (v i : ℕ),
-        (Finset.mem_filter.mp hv).2.symm⟩
-    · rintro ⟨hn,v,he⟩
-      refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), Finset.card_pos.mpr ?_⟩
-      have hv (i : Fin k) : v i ≤ b := by
-        apply (Nat.le_nthRoot_iff hk0).mpr
-        have hle : v i ^ k ≤ ∑ z, v z ^ k := Finset.single_le_sum (f := fun z => v z ^ k) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
-        omega
-      exact ⟨fun i => ⟨v i, Nat.lt_succ_of_le (hv i)⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, he.symm⟩⟩
-  have hm : 0 < A.card := Finset.card_pos.mpr ⟨0, Finset.mem_filter.mpr ⟨by simp, by
-    apply Finset.card_pos.mpr
-    refine ⟨fun _ => ⟨0, by dsimp [B]; omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
-    simp [φ, hk0]⟩⟩
-  have hsum : ∑ n ∈ A, R n ≤ Q.card := by
-    change (∑ n ∈ A, (Q.filter (fun v => φ v = n)).card) ≤ Q.card
-    rw [Finset.sum_card_fiberwise_eq_card_filter]
-    exact Finset.card_filter_le ..
-  have hU : Q.card ≤ 2^k*x := by
-    have hbb : 1 ≤ b := (Nat.le_nthRoot_iff hk0).mpr (by simpa using hx1)
-    have hpow : b^k ≤ x := Nat.pow_nthRoot_le (.inl hk0)
-    calc
-      Q.card = B^k := by simp [Q]
-      _ ≤ (2*b)^k := Nat.pow_le_pow_left (by dsimp [B]; omega) k
-      _ ≤ _ := by rw [mul_pow]; exact Nat.mul_le_mul_left _ hpow
-  let h := 2*Q.card/A.card
-  let L := A.filter (fun n => R n ≤ h)
-  have hf := hC x ((le_max_right ..).trans hx)
-  rw [← hc] at hf
-  have ht : h^j ≤ (K*C)^j*x := by
-    refine Nat.le_of_mul_le_mul_right ?_ (pow_pos hm j)
-    have hh : h*A.card ≤ K*x := (Nat.div_mul_le_self (2*Q.card) A.card).trans (by
-      dsimp [K]; nlinarith)
-    calc
-      _ = (h*A.card)^j := (mul_pow ..).symm
-      _ ≤ (K*x)^j := Nat.pow_le_pow_left hh j
-      _ = K^j*x^j := mul_pow ..
-      _ ≤ K^j*(C^j*A.card^j*x) := Nat.mul_le_mul_left _ hf
-      _ = _ := by rw [mul_pow]; ring
-  let T := (range (x+1)).filter (fun n => 0<R n ∧ R n^j ≤ (K*C)^j*x)
-  have hLT : L ⊆ T := by
-    intro n hn
-    obtain ⟨ha,hv⟩ := Finset.mem_filter.mp hn
-    obtain ⟨hr,hp⟩ := Finset.mem_filter.mp ha
-    exact Finset.mem_filter.mpr ⟨hr,hp,(Nat.pow_le_pow_left hv j).trans ht⟩
-  have hmL := half_support A R Q.card hm hsum
-  change A.card ≤ 2*L.card at hmL
-  have hK : 2 ≤ K := by dsimp [K]; have := Nat.two_pow_pos k; omega
-  have hmT : A.card ≤ K*T.card := hmL.trans (Nat.mul_le_mul hK (Finset.card_le_card hLT))
-  change x^j ≤ (K*C)^j * T.card^j * x
-  calc
-    _ ≤ C^j * A.card^j * x := hf
-    _ ≤ C^j * (K*T.card)^j * x := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hmT j))
-    _ = _ := by simp only [mul_pow]; ring
 
 end Erdos323Multiplicity
 
