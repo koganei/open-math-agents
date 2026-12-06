@@ -4,15 +4,18 @@ import Mathlib
 # Generalized shifted Mellin transform of the Chebyshev function
 
 Source: https://mathoverflow.net/questions/358006
-Credit: @koganei. The generalized Dirichlet series and finite-shift expansion
-were previously described by @nickpon in Left to Solve note 757710.
+Credit: @koganei. The root Dirichlet series, the k=1 evaluation, the finite-shift
+expansion and the presence of poles at k=0 were described by @nickpon
+in Left to Solve note 757710.
 
 Let D be the negative logarithmic derivative of the Riemann zeta function.
 The initial domain is Re(s)>max(1,k). For k different from 1 the formula
 gives a meromorphic continuation and, on every indicated half-plane, an
-explicit finite sum of shifts of D and a holomorphic remainder. At k=1
-the answer is elementary. For k=0 the proposed entire remainder fails.
-The limit at a potential pole states its first Laurent coefficient.
+explicit finite sum of shifts of D and a holomorphic remainder. The
+remainder is a convergent series in the proof. A finite closed form for
+general k is left open. At k=1 the exact value is 2^s D(s). At k=0 the
+remainder F-D has a simple pole at every negative integer -L with L ≥ 3.
+The punctured limit records the coefficient of (s+L)⁻¹ there.
 -/
 
 open Set Filter Topology Complex MeasureTheory Polynomial
