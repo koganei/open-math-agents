@@ -1,0 +1,947 @@
+import Mathlib
+
+/-!
+# Existence for arbitrary complex Gaussian quadratic denominators
+
+For standard complex Gaussian z and every finite complex matrix Q, the
+ordinary matrix expectation of zz* / (1 + z*Qz) exists exactly when Q is
+non-Hermitian or Hermitian positive semidefinite. For any non-Hermitian
+matrix, the probability that |1 + z*Qz| ≤ ε is O_Q(ε²) for 0 ≤ ε ≤ 1/2.
+In particular every inverse moment of order p with 0 < p < 2 is finite.
+
+* Diagonalize the imaginary Hermitian part of Q. Conditioning on all but
+  one squared Gaussian radius bounds the probability of a strip of width
+  ε by O_Q(ε), since that radius has a bounded exponential density.
+* Average over dilations z ↦ √t z, 1 ≤ t ≤ 2. The dilated Gaussian density
+  bounds the original density from below by a positive constant. For each
+  z a near-pole event forces both a narrow imaginary strip and an interval
+  of t of length at most 8ε. Fubini yields the quadratic bound.
+* Layer cake gives the inverse moments. Young's inequality controls the
+  numerator. For a negative Hermitian eigenvalue, conditioning the other
+  coordinates in a neighborhood of zero exposes a nonintegrable radial
+  pole. Gaussian invariance then transfers the result out of the eigenbasis.
+
+For related background on distributions of complex quadratic forms of
+uniform unit vectors, see Gallay and Serre, The numerical measure of a
+complex matrix, https://arxiv.org/abs/1009.1522 .
+-/
+
+/-!
+# An expectation of a complex Gaussian outer product
+
+Source: https://mathoverflow.net/questions/332393 (fengbiqian).
+Credit: @nickpon
+
+The question permits every fixed complex matrix Q. In that generality the
+ordinary expectation need not exist. The second part gives its entries when
+Q is diagonal with nonnegative eigenvalues, i.e. in the natural eigenbasis
+in the positive-semidefinite case. The Gaussian convention is E|Z_i|² = 1.
+-/
+
+open MeasureTheory Set
+open scoped ENNReal
+
+namespace OMA.S_mo_332393
+
+/-- The circular complex Gaussian CN(0,1). -/
+noncomputable def standardCN : Measure ℂ :=
+  volume.withDensity (fun z => ENNReal.ofReal (Real.exp (-‖z‖ ^ 2) / Real.pi))
+
+/-- Independent components of the standard circular complex Gaussian vector. -/
+noncomputable def vectorCN (n : ℕ) : Measure (Fin n → ℂ) :=
+  Measure.pi fun _ => standardCN
+
+/-- The `(i,j)` entry of `zzᴴ / (1 + zᴴQz)`. -/
+noncomputable def entry {n : ℕ} (Q : Matrix (Fin n) (Fin n) ℂ) (i j : Fin n)
+    (z : Fin n → ℂ) : ℂ :=
+  z i * star (z j) / (1 + ∑ k, star (z k) * ∑ l, Q k l * z l)
+
+end OMA.S_mo_332393
+
+
+/-!
+# Expected normalized outer product of a standard complex normal vector
+
+For a nonnegative diagonal matrix the independent squared moduli are
+unit-rate exponential random variables. A Laplace representation of the
+reciprocal separates the coordinates. Flipping one coordinate proves the
+off-diagonal entries vanish. For Q = [-1] cancellation at squared radius
+one produces a nonintegrable simple pole.
+
+This proof uses the definitions and exact theorem type in the statement
+proposed by @nickpon in lefttosolve2/open-math-agents#161598.
+-/
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+noncomputable def radial (z : ℂ) : ℝ := ‖z‖^2
+lemma radial_meas : Measurable radial := by unfold radial; fun_prop
+noncomputable def ray : Measure ℝ := volume.restrict (Ioi 0)
+lemma radial_volume : (volume : Measure ℂ).map radial = (ENNReal.ofReal Real.pi) • ray := by
+  let μ := (volume : Measure ℂ).map radial
+  let ν := (ENNReal.ofReal Real.pi) • ray
+  have left (b : ℝ) : μ (Iic b) = ENNReal.ofReal b * ENNReal.ofReal Real.pi := by
+    change (volume.map radial) (Iic b)=_
+    rw [Measure.map_apply radial_meas measurableSet_Iic]
+    by_cases hb : 0≤b
+    · have h : radial ⁻¹' Iic b=Metric.closedBall 0 (Real.sqrt b) := by
+        ext z
+        change ‖z‖^2≤b ↔ dist z 0≤_
+        rw [dist_zero_right,Real.le_sqrt (norm_nonneg z) hb]
+      rw [h,Complex.volume_closedBall,←ENNReal.ofReal_pow (Real.sqrt_nonneg _),Real.sq_sqrt hb]
+      rw [←NNReal.coe_real_pi,ENNReal.ofReal_coe_nnreal]
+    · have : radial ⁻¹' Iic b=∅ := by
+        apply Set.eq_empty_iff_forall_notMem.mpr;intro z hz;exact hb ((sq_nonneg ‖z‖).trans hz)
+      simp [this,ENNReal.ofReal_of_nonpos (le_of_not_ge hb)]
+  have right (b : ℝ) : ν (Iic b)=ENNReal.ofReal b*ENNReal.ofReal Real.pi := by
+    change ((ENNReal.ofReal Real.pi) • ray) (Iic b)=_
+    rw [Measure.smul_apply,ray,Measure.restrict_apply measurableSet_Iic]
+    simp [Set.Iic_inter_Ioi,smul_eq_mul,mul_comm]
+  refine Measure.ext_of_Ioc' _ _ (fun a b _ => ?_) (fun a b hab => ?_)
+  · exact (lt_of_le_of_lt (measure_mono (show Ioc a b⊆Iic b from fun _ h => h.2)) (show μ (Iic b)<⊤ by rw [left]; finiteness)).ne
+  · change μ (Ioc a b)=ν (Ioc a b)
+    rw [←Iic_sdiff_Iic,measure_sdiff (Iic_subset_Iic.mpr hab.le) nullMeasurableSet_Iic,measure_sdiff (Iic_subset_Iic.mpr hab.le) nullMeasurableSet_Iic,left,left,right,right]
+    · rw [right];finiteness
+    · rw [left];finiteness
+noncomputable def law : Measure ℝ := ray.withDensity (fun u => ENNReal.ofReal (Real.exp (-u)))
+
+lemma radial_gaussian : standardCN.map radial=law := by
+  let w := fun u : ℝ => ENNReal.ofReal (Real.exp (-u)/Real.pi)
+  have hw : Measurable w := by dsimp [w];fun_prop
+  have push : standardCN.map radial=(volume.map radial).withDensity w := by
+    ext s hs
+    rw [Measure.map_apply radial_meas hs,withDensity_apply _ hs,setLIntegral_map hs hw radial_meas,
+      standardCN,withDensity_apply _ (radial_meas hs)]
+    rfl
+  rw [push,radial_volume,withDensity_smul_measure,←withDensity_smul _ hw]
+  apply withDensity_congr_ae
+  filter_upwards with u
+  change ENNReal.ofReal Real.pi*ENNReal.ofReal (Real.exp (-u)/Real.pi)=_
+  rw [←ENNReal.ofReal_mul Real.pi_pos.le]
+  congr 1;field_simp
+
+lemma integrate_radial (f : ℝ → ℝ) (hf : Measurable f) :
+    (∫ z, f (radial z) ∂standardCN)=∫ u in Ioi 0, Real.exp (-u)*f u := by
+  rw [←integral_map radial_meas.aemeasurable hf.aestronglyMeasurable,radial_gaussian,law,
+    integral_withDensity_eq_integral_toReal_smul (by fun_prop) (by simp)]
+  simp only [ENNReal.toReal_ofReal (Real.exp_pos _).le,smul_eq_mul,ray]
+
+lemma transform {b : ℝ} (hb : 0≤b) :
+    (∫ z, Real.exp (-(b*radial z)) ∂standardCN)=(1+b)⁻¹ := by
+  rw [integrate_radial (fun u => Real.exp (-(b*u))) (by fun_prop)]
+  simp_rw [←Real.exp_add,show ∀u:ℝ, -u + -(b*u) = -((1+b)*u) by intro u;ring]
+  simpa using Real.integral_rpow_mul_exp_neg_mul_Ioi (a:=1) (r:=1+b) (by norm_num) (by linarith)
+lemma transform_first {b : ℝ} (hb : 0≤b) :
+    (∫ z, radial z*Real.exp (-(b*radial z)) ∂standardCN)=((1+b)⁻¹)^2 := by
+  rw [integrate_radial (fun u => u*Real.exp (-(b*u))) (by fun_prop)]
+  simp_rw [mul_left_comm (Real.exp _) _ _,←Real.exp_add,show ∀u:ℝ, -u + -(b*u) = -((1+b)*u) by intro u;ring]
+  convert Real.integral_rpow_mul_exp_neg_mul_Ioi (a:=2) (r:=1+b) (by norm_num) (by linarith) using 1 <;> norm_num [Real.Gamma_add_one,Real.Gamma_one,one_div]
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+instance : IsProbabilityMeasure standardCN := by
+  have h := transform (b:=0) (le_refl _)
+  have h' : standardCN.real univ=1 := by simpa using h
+  exact isProbabilityMeasure_iff_real.mpr h'
+instance (n : ℕ) : IsProbabilityMeasure (vectorCN n) := by unfold vectorCN;infer_instance
+
+noncomputable def diag {n} (lam : Fin n → ℝ) := Matrix.diagonal (fun k => (lam k:ℂ))
+noncomputable def energy {n} (lam : Fin n → ℝ) (z : Fin n → ℂ) := ∑ k,lam k*radial (z k)
+
+lemma energy_nonneg {n} {lam : Fin n → ℝ} (hl : ∀ k,0≤lam k) (z) : 0≤energy lam z :=
+  Finset.sum_nonneg fun k _ => mul_nonneg (hl k) (sq_nonneg _)
+lemma entry_diag {n} (lam : Fin n → ℝ) (i j) (z : Fin n → ℂ) :
+    entry (diag lam) i j z=z i*star (z j)/(↑(1+energy lam z):ℂ) := by
+  classical
+  rw [entry,diag,energy,Complex.ofReal_add,Complex.ofReal_one,Complex.ofReal_sum]
+  congr 2
+  apply Finset.sum_congr rfl
+  intro k _
+  simp [Matrix.diagonal_apply,Complex.ofReal_mul,radial,Complex.sq_norm,Complex.normSq_eq_conj_mul_self]
+  ring
+lemma entry_self {n} (lam : Fin n → ℝ) (i) (z : Fin n → ℂ) :
+    entry (diag lam) i i z=((radial (z i)/(1+energy lam z):ℝ):ℂ) := by
+  rw [entry_diag,Complex.ofReal_div]
+  congr 1
+  simp [radial,Complex.sq_norm,Complex.normSq_eq_conj_mul_self,mul_comm]
+lemma radial_integrable : Integrable radial standardCN := by
+  have h : (∫ z,radial z ∂standardCN)=1 := by simpa using transform_first (b:=0) (le_refl _)
+  apply Integrable.of_integral_ne_zero
+  rw [h];norm_num
+lemma radial_eval {n} (i : Fin n) : Integrable (fun z : Fin n → ℂ => radial (z i)) (vectorCN n) :=
+  (measurePreserving_eval (fun _ : Fin n => standardCN) i).integrable_comp_of_integrable radial_integrable
+lemma entry_integrable {n} {lam : Fin n → ℝ} (hl : ∀ k,0≤lam k) (i j) :
+    Integrable (entry (diag lam) i j) (vectorCN n) := by
+  apply ((radial_eval i).add (radial_eval j)).mono'
+  · apply Measurable.aestronglyMeasurable;unfold entry;fun_prop
+  · filter_upwards with z
+    rw [entry_diag,norm_div,norm_mul,norm_star,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by linarith [energy_nonneg hl z])]
+    change _≤radial (z i)+radial (z j)
+    rw [div_le_iff₀ (by linarith [energy_nonneg hl z])]
+    have hn : 0≤radial (z i)+radial (z j) := add_nonneg (sq_nonneg _) (sq_nonneg _)
+    have h := mul_nonneg hn (energy_nonneg hl z)
+    unfold radial at *
+    nlinarith [sq_nonneg (‖z i‖-‖z j‖),sq_nonneg ‖z i‖,sq_nonneg ‖z j‖]
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma neg_gaussian : MeasurePreserving (fun z : ℂ => -z) standardCN standardCN := by
+  refine ⟨measurable_neg,?_⟩
+  ext s hs
+  let w := fun z : ℂ => ENNReal.ofReal (Real.exp (-‖z‖^2)/Real.pi)
+  have hw : Measurable w := by dsimp [w];fun_prop
+  rw [Measure.map_apply measurable_neg hs,standardCN,withDensity_apply _ (measurable_neg hs),withDensity_apply _ hs]
+  change (∫⁻ z in (fun v : ℂ => -v) ⁻¹' s,w z)=∫⁻ z in s,w z
+  calc
+    _ = ∫⁻ z in (fun v : ℂ => -v) ⁻¹' s,w (-z) := by simp [w]
+    _ = ∫⁻ z in s,w z ∂(volume.map (fun v : ℂ => -v)) := (setLIntegral_map hs hw measurable_neg).symm
+    _ = _ := by rw [(Measure.measurePreserving_neg (volume : Measure ℂ)).map_eq]
+
+def flip {n} (i : Fin n) (z : Fin n → ℂ) (k : Fin n) : ℂ := if k=i then -(z k) else z k
+lemma flip_law {n} (i : Fin n) : MeasurePreserving (flip i) (vectorCN n) (vectorCN n) := by
+  apply measurePreserving_pi (fun _ => standardCN) (fun _ => standardCN) (f:= fun k (z:ℂ) => if k=i then -z else z)
+  intro k
+  by_cases h : k=i <;> simp only [h,if_true,if_false]
+  · exact neg_gaussian
+  · exact MeasurePreserving.id _
+lemma flip_energy {n} (lam : Fin n → ℝ) (i) (z) : energy lam (flip i z)=energy lam z := by
+  unfold energy
+  apply Finset.sum_congr rfl
+  intro k _
+  by_cases h : k=i <;> simp [flip,h,radial]
+lemma off_diagonal {n} (lam : Fin n → ℝ) {i j} (h : i≠j) :
+    (∫ z, entry (diag lam) i j z ∂vectorCN n)=0 := by
+  have hm : Measurable (entry (diag lam) i j) := by unfold entry;fun_prop
+  have hp := flip_law i
+  have he : (∫ z,entry (diag lam) i j (flip i z) ∂vectorCN n)=∫ z,entry (diag lam) i j z ∂vectorCN n := by
+    rw [←integral_map hp.measurable.aemeasurable hm.aestronglyMeasurable,hp.map_eq]
+  have odd (z : Fin n → ℂ) : entry (diag lam) i j (flip i z) = -entry (diag lam) i j z := by
+    rw [entry_diag,entry_diag,flip_energy]
+    simp [flip,h.symm,neg_div]
+  simp_rw [odd,integral_neg] at he
+  linear_combination -(1/2:ℂ)*he
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set Finset
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma reciprocal {e : ℝ} (he : 0≤e) :
+    (∫ t in Ioi (0:ℝ),Real.exp (-t)*Real.exp (-(t*e)))=(1+e)⁻¹ := by
+  simp_rw [←Real.exp_add,show ∀ t : ℝ, -t + -(t*e) = -(1+e)*t by intro t;ring]
+  rw [integral_exp_mul_Ioi (by linarith)];simp only [mul_zero,Real.exp_zero,neg_div_neg_eq,one_div]
+lemma exponential_product {n} (lam : Fin n → ℝ) (z : Fin n → ℂ) (t : ℝ) :
+    Real.exp (-(t*energy lam z))=∏ k,Real.exp (-(t*lam k*radial (z k))) := by
+  unfold energy
+  rw [←Real.exp_sum]
+  congr 1
+  rw [Finset.mul_sum,←Finset.sum_neg_distrib]
+  exact Finset.sum_congr rfl fun k _ => by ring
+
+lemma integral_kernel {n} {lam : Fin n → ℝ} (hl : ∀ k,0≤lam k) (i) {t : ℝ} (ht : 0≤t) :
+    (∫ z,radial (z i)*Real.exp (-(t*energy lam z)) ∂vectorCN n)=
+      (1+t*lam i)⁻¹ * ∏ k,(1+t*lam k)⁻¹ := by
+  classical
+  let f := fun (k : Fin n) (v : ℂ) => (if k=i then radial v else 1)*Real.exp (-(t*lam k*radial v))
+  have prodform (z : Fin n → ℂ) : radial (z i)*Real.exp (-(t*energy lam z))=∏k,f k (z k) := by
+    simp only [f,Finset.prod_mul_distrib,Fintype.prod_ite_eq',exponential_product]
+  have factor (k : Fin n) : (∫ v,f k v ∂standardCN)=(if k=i then (1+t*lam k)⁻¹ else 1)*(1+t*lam k)⁻¹ := by
+    by_cases h : k=i
+    · simp [f,h,transform_first (mul_nonneg ht (hl i)),pow_two]
+    · simp [f,h,transform (mul_nonneg ht (hl k))]
+  simp_rw [prodform]
+  rw [vectorCN,integral_fin_nat_prod_eq_prod]
+  simp only [factor,Finset.prod_mul_distrib,Fintype.prod_ite_eq']
+lemma diagonal {n} {lam : Fin n → ℝ} (hl : ∀ k,0≤lam k) (i) :
+    (∫ z,entry (diag lam) i i z ∂vectorCN n)=
+    ((∫ t in Ioi (0:ℝ),Real.exp (-t)*((1+t*lam i)⁻¹ * ∏ k,(1+t*lam k)⁻¹):ℝ):ℂ) := by
+  simp_rw [entry_self]
+  rw [integral_complex_ofReal (f:=fun z => radial (z i)/(1+energy lam z))]
+  apply congrArg Complex.ofReal
+  let K := fun (z : Fin n → ℂ) (t : ℝ) => radial (z i)*(Real.exp (-t)*Real.exp (-(t*energy lam z)))
+  let μ : Measure ℝ := volume.restrict (Ioi 0)
+  have ht : Integrable (fun t : ℝ => Real.exp (-t)) μ := by
+    simpa [μ,IntegrableOn] using integrableOn_exp_mul_Ioi (a:= -1) (by norm_num) 0
+  have hK : Integrable (Function.uncurry K) ((vectorCN n).prod μ) := by
+    apply ((radial_eval i).mul_prod ht).mono'
+    · apply Measurable.aestronglyMeasurable;dsimp [K,Function.uncurry,energy,radial];fun_prop
+    · have hpos : ∀ᵐ x ∂((vectorCN n).prod μ), 0<x.2 := by
+        apply Measure.QuasiMeasurePreserving.ae (Measure.quasiMeasurePreserving_snd (μ:=vectorCN n) (ν:=μ))
+        exact ae_restrict_mem measurableSet_Ioi
+      filter_upwards [hpos] with x hx
+      have hle : Real.exp (-(x.2*energy lam x.1))≤1 := Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg hx.le (energy_nonneg hl _)))
+      change ‖radial (x.1 i)*(Real.exp (-x.2)*Real.exp (-(x.2*energy lam x.1)))‖≤radial (x.1 i)*Real.exp (-x.2)
+      rw [Real.norm_eq_abs,abs_of_nonneg (mul_nonneg (sq_nonneg _) (by positivity)),←mul_assoc]
+      exact mul_le_of_le_one_right (mul_nonneg (sq_nonneg _) (by positivity)) hle
+  calc
+    _ = ∫ z, ∫ t,K z t ∂μ ∂vectorCN n := by
+      apply integral_congr_ae
+      filter_upwards with z
+      simp [K,μ,integral_const_mul,reciprocal (energy_nonneg hl z),div_eq_mul_inv]
+    _ = ∫ t, ∫ z,K z t ∂vectorCN n ∂μ := integral_integral_swap hK
+    _ = _ := by
+      apply integral_congr_ae
+      filter_upwards [ae_restrict_mem (μ:=volume) (measurableSet_Ioi (a:=0))] with t ht
+      change (∫ z,radial (z i)*(Real.exp (-t)*Real.exp (-(t*energy lam z))) ∂vectorCN n)=_
+      simp_rw [mul_left_comm (radial _) (Real.exp (-t)) _,integral_const_mul,integral_kernel hl i ht.le]
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal Interval
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma radial_pole : ¬Integrable (fun z => radial z/(1-radial z)) standardCN := by
+  intro h
+  let f := fun x : ℝ => x/(1-x)
+  have hf : Measurable f := by dsimp [f];fun_prop
+  have H : Integrable f (standardCN.map radial) := (integrable_map_measure hf.aestronglyMeasurable radial_meas.aemeasurable).mpr h
+  rw [radial_gaussian,law,integrable_withDensity_iff (by fun_prop) (by simp)] at H
+  simp only [ENNReal.toReal_ofReal (Real.exp_pos _).le] at H
+  have J : IntervalIntegrable (fun x => f x*Real.exp (-x)) volume (1/2) (3/2) := by
+    apply (intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)).mpr
+    apply H.mono_measure (Measure.restrict_mono_set _ ?_)
+    intro x hx
+    exact lt_trans (by norm_num) hx.1
+  have g : ContinuousOn (fun x : ℝ => -Real.exp x/x) [[(1/2:ℝ),3/2]] := by
+    apply ContinuousOn.div (by fun_prop) continuousOn_id
+    intro x hx
+    rw [uIcc_of_le (by norm_num)] at hx
+    exact ne_of_gt (lt_of_lt_of_le (by norm_num) hx.1)
+  have A := J.mul_continuousOn g
+  have B : IntervalIntegrable (fun x : ℝ => (x-1)⁻¹) volume (1/2) (3/2) := by
+    apply A.congr
+    intro x hx
+    rw [uIoc_of_le (by norm_num)] at hx
+    have hpos : x≠0 := ne_of_gt (lt_trans (by norm_num) hx.1)
+    dsimp [f]
+    by_cases hx1 : x=1
+    · simp [hx1]
+    · rw [Real.exp_neg]
+      field_simp [Real.exp_ne_zero,sub_ne_zero.mpr hx1,sub_ne_zero.mpr (Ne.symm hx1)]
+      ring
+  rw [intervalIntegrable_sub_inv_iff,uIcc_of_le (by norm_num)] at B
+  norm_num [Set.mem_Icc] at B
+lemma failure : ¬ ∀ (n : ℕ) (_ : 0<n) (Q : Matrix (Fin n) (Fin n) ℂ) (i j : Fin n),
+    Integrable (entry Q i j) (vectorCN n) := by
+  intro H
+  let l : Fin 1 → ℝ := fun _ => -1
+  have hi := H 1 (by decide) (diag l) 0 0
+  have hr : Integrable (fun z : Fin 1 → ℂ => (entry (diag l) 0 0 z).re) (vectorCN 1) :=
+    Complex.reCLM.integrable_comp hi
+  have ident (z : Fin 1 → ℂ) : (entry (diag l) 0 0 z).re=radial (z 0)/(1-radial (z 0)) := by
+    rw [entry_self,Complex.ofReal_re];simp [energy,l,sub_eq_add_neg]
+  simp_rw [ident] at hr
+  have mp := measurePreserving_eval (fun _ : Fin 1 => standardCN) (0:Fin 1)
+  apply radial_pole
+  apply (mp.integrable_comp (g := fun v => radial v / (1-radial v)) (by apply Measurable.aestronglyMeasurable;unfold radial;fun_prop)).mp
+  exact hr
+end ComplexRatio
+end
+
+open OMA.S_mo_332393 MeasureTheory Set in
+theorem OMA.solution : ((¬ ∀ (n : ℕ) (_ : 0 < n) (Q : Matrix (Fin n) (Fin n) ℂ) (i j : Fin n),
+      Integrable (entry Q i j) (vectorCN n)) ∧
+    (∀ (n : ℕ) (lam : Fin n → ℝ), (∀ k, 0 ≤ lam k) → ∀ i j : Fin n,
+      let Q := Matrix.diagonal (fun k => (lam k : ℂ))
+      Integrable (entry Q i j) (vectorCN n) ∧
+      (∫ z, entry Q i j z ∂vectorCN n) = if i = j then
+        ((∫ t in Ioi 0, Real.exp (-t) * ((1+t*lam i)⁻¹ * ∏ k, (1+t*lam k)⁻¹) : ℝ) : ℂ)
+      else 0)) := by
+  refine ⟨ComplexRatio.failure,?_⟩
+  intro n lam hl i j
+  exact ⟨ComplexRatio.entry_integrable hl i j,by
+    by_cases h : i=j
+    · subst j; simpa [ComplexRatio.diag] using ComplexRatio.diagonal hl i
+    · simpa [h,ComplexRatio.diag] using ComplexRatio.off_diagonal lam h⟩
+
+
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+abbrev V (n : ℕ) := Fin n → ℂ
+noncomputable def size {n} (z : V n) := ∑ k,radial (z k)
+lemma size_nonneg {n} (z : V n) : 0 ≤ size z := Finset.sum_nonneg fun k _ => sq_nonneg _
+noncomputable def weight (z : ℂ) := Real.exp (-radial z)/Real.pi
+lemma weight_nonneg (z : ℂ) : 0≤weight z := div_nonneg (Real.exp_pos _).le Real.pi_pos.le
+lemma weight_integrable : Integrable weight := by
+  have h := transform (b:=0) (le_refl _)
+  have hs : ∫ z : ℂ,weight z=1 := by
+    unfold weight radial
+    rw [integral_div]
+    have hc := Complex.integral_exp_neg_rpow (p:=2) (by norm_num)
+    norm_num [Real.Gamma_add_one] at hc
+    rw [hc,div_self Real.pi_ne_zero]
+  exact Integrable.of_integral_ne_zero (hs.trans_ne one_ne_zero)
+noncomputable def density {n} (z : V n) := Real.exp (-size z)/Real.pi^n
+lemma density_prod {n} (z : V n) : density z=∏ k,weight (z k) := by
+  simp [density,weight,size,Finset.prod_div_distrib,←Real.exp_sum]
+lemma vector_density {n} : vectorCN n=(volume : Measure (V n)).withDensity (fun z => ENNReal.ofReal (density z)) := by
+  classical
+  apply Measure.pi_eq
+  intro sets hs
+  rw [withDensity_apply _ (MeasurableSet.univ_pi hs),volume_pi,Measure.restrict_pi_pi]
+  simp_rw [density_prod]
+  have hI (k : Fin n) : Integrable weight (volume.restrict (sets k)) := weight_integrable.restrict
+  rw [←ofReal_integral_eq_lintegral_ofReal (Integrable.fintype_prod (f:=fun _ => weight) hI)
+    (ae_of_all _ fun z => Finset.prod_nonneg fun k _ => weight_nonneg (z k)),integral_fin_nat_prod_eq_prod]
+  rw [ENNReal.ofReal_prod_of_nonneg (fun k _ => integral_nonneg weight_nonneg)]
+  apply Finset.prod_congr rfl
+  intro k _
+  rw [standardCN,withDensity_apply _ (hs k)]
+  exact ofReal_integral_eq_lintegral_ofReal (hI k) (ae_of_all _ weight_nonneg)
+
+lemma size_scale {n} (r : ℝ) (z : V n) : size (r • z)=r^2*size z := by
+  simp [size,radial,Pi.smul_apply,norm_smul,Real.norm_eq_abs,mul_pow,Finset.mul_sum]
+
+/-- Push a density through an invertible measurable map. -/
+lemma map_weight {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y] (m : Measure X) (e : X ≃ᵐ Y)
+    (w : X → ℝ≥0∞) (hw : Measurable w) :
+    (m.withDensity w).map e=(m.map e).withDensity (fun y => w (e.symm y)) := by
+  ext s hs
+  rw [Measure.map_apply e.measurable hs,withDensity_apply _ (e.measurable hs),withDensity_apply _ hs,
+    setLIntegral_map (f:=fun y => w (e.symm y)) hs (hw.comp e.symm.measurable) e.measurable]
+  simp
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma density_meas (n : ℕ) : Measurable (density (n:=n)) := by unfold density size radial;fun_prop
+lemma density_pos {n} (z : V n) : 0<density z := div_pos (Real.exp_pos _) (pow_pos Real.pi_pos _)
+lemma gaussian_linear {n} (T : V n ≃ₗ[ℝ] V n) (hT : ∀ z,size (T z)=size z) :
+    MeasurePreserving T (vectorCN n) (vectorCN n) := by
+  let e := T.toContinuousLinearEquiv.toHomeomorph.toMeasurableEquiv
+  have hco : (e : V n → V n)=T := rfl
+  have hlin : (T.toLinearMap : V n → V n)=e := rfl
+  obtain ⟨c,_,hc⟩ := T.toLinearMap.exists_map_addHaar_eq_smul_addHaar (volume : Measure (V n)) (volume : Measure (V n)) T.surjective
+  rw [hlin] at hc
+  have hid (z : V n) : density (e.symm z)=density z := by
+    unfold density
+    have h := hT (e.symm z)
+    change size (e (e.symm z))=_ at h
+    simpa using congrArg (fun t : ℝ => Real.exp (-t)/Real.pi^n) h.symm
+  have hm : (vectorCN n).map e=c • vectorCN n := by
+    rw [vector_density,map_weight _ e (fun z => ENNReal.ofReal (density z)) (ENNReal.measurable_ofReal.comp (density_meas _)),hc,withDensity_smul_measure]
+    simp only [hid]
+  have hp := congrArg (fun m : Measure (V n) => m univ) hm
+  simp [Measure.map_apply e.measurable] at hp
+  refine ⟨e.measurable,?_⟩
+  rw [←hco,hm,←hp,one_smul]
+
+lemma gaussian_scale {n} (r : ℝ) (h1 : 1≤r) (h2 : r≤2) :
+    vectorCN n ≤ (ENNReal.ofReal ((2:ℝ)^Module.finrank ℝ (V n))) •
+      (vectorCN n).map (fun z => r • z) := by
+  have hr : 0<r := by linarith
+  let e : V n ≃ᵐ V n := MeasurableEquiv.smul₀ r hr.ne'
+  let D := Module.finrank ℝ (V n)
+  change _≤_ • (vectorCN n).map e
+  rw [vector_density,map_weight _ e (fun z => ENNReal.ofReal (density z)) (ENNReal.measurable_ofReal.comp (density_meas _))]
+  have hmap : volume.map e=ENNReal.ofReal ((r^D)⁻¹) • (volume : Measure (V n)) := by
+    simpa [e,D,abs_of_pos (inv_pos.mpr (pow_pos hr _))] using Measure.map_addHaar_smul (volume : Measure (V n)) hr.ne'
+  rw [hmap,withDensity_smul_measure,smul_smul,←withDensity_smul _ (by apply ENNReal.measurable_ofReal.comp;exact (density_meas _).comp e.symm.measurable)]
+  apply withDensity_mono
+  filter_upwards with z
+  change ENNReal.ofReal (density z)≤ENNReal.ofReal ((2:ℝ)^D)*ENNReal.ofReal ((r^D)⁻¹)*ENNReal.ofReal (density (e.symm z))
+  rw [←ENNReal.ofReal_mul (by positivity),←ENNReal.ofReal_mul (by positivity)]
+  apply ENNReal.ofReal_le_ofReal
+  have heq : size (e.symm z)=r⁻¹^2*size z := by
+    change size ((MeasurableEquiv.smul₀ r hr.ne' : V n ≃ᵐ V n).symm z)=_
+    rw [MeasurableEquiv.symm_smul₀];exact size_scale _ _
+  have hsmall : r⁻¹≤1 := inv_le_one_of_one_le₀ h1
+  have hd : density z≤density (e.symm z) := by
+    unfold density;apply div_le_div_of_nonneg_right _ (pow_nonneg Real.pi_pos.le _)
+    apply Real.exp_le_exp.mpr;rw [heq]
+    have h2i : r⁻¹^2≤1 := by nlinarith [mul_nonneg (inv_nonneg.mpr hr.le) (sub_nonneg.mpr hsmall)]
+    nlinarith [mul_nonneg (size_nonneg z) (sub_nonneg.mpr h2i)]
+  apply hd.trans
+  apply le_mul_of_one_le_left (density_pos _).le
+  rw [←div_eq_mul_inv,one_le_div (pow_pos hr D)]
+  exact pow_le_pow_left₀ hr.le h2 _
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma radial_law_le : standardCN.map radial≤(volume : Measure ℝ) := by
+  rw [radial_gaussian,law]
+  calc
+    _ ≤ ray.withDensity (fun _ => 1) := by
+      apply withDensity_mono
+      filter_upwards [ae_restrict_mem (μ:=volume) (measurableSet_Ioi (a:=0))] with x hx
+      simpa using ENNReal.ofReal_le_ofReal (Real.exp_le_one_iff.mpr (neg_nonpos.mpr hx.le))
+    _ = ray := withDensity_one
+    _ ≤ volume := Measure.restrict_le_self
+lemma scalar_window {l c e : ℝ} (hl : l≠0) (he : 0≤e) :
+    standardCN {z | |l*radial z+c|≤e}≤ENNReal.ofReal (2*e/|l|) := by
+  let s := Icc ((-c/l)-e/|l|) ((-c/l)+e/|l|)
+  have sub : {z | |l*radial z+c|≤e}⊆radial ⁻¹' s := by
+    intro z hz
+    change |l*radial z+c|≤e at hz
+    have hrew : l*radial z+c=l*(radial z-(-c/l)) := by field_simp;ring
+    rw [hrew,abs_mul] at hz
+    have H : |radial z-(-c/l)|≤e/|l| := (le_div_iff₀ (abs_pos.mpr hl)).mpr (by simpa [mul_comm] using hz)
+    obtain ⟨lo,hi⟩ := abs_le.mp H
+    exact ⟨by linarith,by linarith⟩
+  calc
+    _ ≤ standardCN (radial ⁻¹' s) := measure_mono sub
+    _ = (standardCN.map radial) s := (Measure.map_apply radial_meas measurableSet_Icc).symm
+    _ ≤ volume s := radial_law_le s
+    _ = _ := by rw [Real.volume_Icc];congr 1;ring
+
+lemma energy_window {n} (l : Fin n → ℝ) (i : Fin n) (hi : l i≠0) {e : ℝ} (he : 0≤e) :
+    vectorCN n {z | |energy l z|≤e}≤ENNReal.ofReal (2*e/|l i|) := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ n =>
+    let E := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (n+1) => ℂ) i
+    have hp := (measurePreserving_piFinSuccAbove (fun _ : Fin (n+1) => standardCN) i).symm
+    let s := {z : Fin (n+1) → ℂ | |energy l z|≤e}
+    have hs : MeasurableSet s := by dsimp [s,energy,radial];apply measurableSet_le _ measurable_const;fun_prop
+    change vectorCN (n+1) s≤_
+    have hm : (standardCN.prod (vectorCN n)).map E.symm=vectorCN (n+1) := hp.map_eq
+    rw [←hm,Measure.map_apply E.symm.measurable hs,Measure.prod_apply_symm (E.symm.measurable hs)]
+    calc
+      _ ≤ ∫⁻ _ : Fin n → ℂ, ENNReal.ofReal (2*e/|l i|) ∂vectorCN n := by
+        apply lintegral_mono
+        intro rest
+        let c := ∑ k,l (i.succAbove k)*radial (rest k)
+        apply le_trans (measure_mono (t:={v : ℂ | |l i*radial v+c|≤e}) ?_) (scalar_window hi he)
+        intro z hz
+        change |energy l (i.insertNth z rest)|≤e at hz
+        unfold energy at hz
+        rw [Fin.sum_univ_succAbove _ i] at hz
+        simpa [c] using hz
+      _ = _ := by simp
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set Matrix
+open scoped ENNReal Matrix
+namespace ComplexRatio
+open OMA.S_mo_332393
+abbrev M (n : ℕ) := Matrix (Fin n) (Fin n) ℂ
+noncomputable def quad {n} (Q : M n) (z : V n) := star z ⬝ᵥ (Q *ᵥ z)
+lemma quad_meas {n} (Q : M n) : Measurable (quad Q) := by unfold quad dotProduct Matrix.mulVec;dsimp;fun_prop
+lemma size_self {n} (z : V n) : (size z:ℂ)=star z ⬝ᵥ z := by
+  simp [size,radial,dotProduct,Complex.sq_norm,Complex.normSq_eq_conj_mul_self]
+lemma quad_change {n} (Q T : M n) (z : V n) :
+    quad Q (T *ᵥ z)=quad (Tᴴ*Q*T) z := by
+  simp only [quad,star_mulVec,←mulVec_mulVec,←dotProduct_mulVec]
+lemma quad_star {n} (Q : M n) (z : V n) : quad Qᴴ z=star (quad Q z) := by
+  unfold quad
+  rw [star_dotProduct,star_mulVec,conjTranspose_conjTranspose,dotProduct_mulVec]
+lemma quad_diag {n} (l : Fin n → ℝ) (z : V n) : quad (diag l) z=(energy l z:ℂ) := by
+  simp [quad,diag,energy,radial,dotProduct,Matrix.mulVec_diagonal,Complex.sq_norm,Complex.normSq_eq_conj_mul_self]
+  apply Finset.sum_congr rfl;intro i _;ring
+lemma quad_scale {n} (Q : M n) (r : ℝ) (z : V n) : quad Q (r • z)=(r^2:ℝ) * quad Q z := by
+  simp [quad,Matrix.mulVec_smul,star_smul,smul_dotProduct,dotProduct_smul,Complex.real_smul,pow_two,mul_assoc]
+
+noncomputable def imaginary {n} (Q : M n) : M n := (-Complex.I/2) • (Q-Qᴴ)
+lemma imaginary_hermitian {n} (Q : M n) : (imaginary Q).IsHermitian := by
+  change (imaginary Q)ᴴ=_
+  ext i j
+  simp [imaginary,Matrix.conjTranspose_apply,star_smul,star_sub]
+  ring
+lemma quad_imaginary {n} (Q : M n) (z : V n) : quad (imaginary Q) z=((quad Q z).im:ℂ) := by
+  unfold imaginary
+  simp only [quad,smul_mulVec,sub_mulVec,dotProduct_smul,dotProduct_sub,smul_eq_mul]
+  change (-Complex.I/2)*(quad Q z-quad Qᴴ z)=_
+  rw [quad_star]
+  apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im,Complex.div_ofNat_re,Complex.div_ofNat_im,Complex.star_def,quad] <;> ring
+lemma imaginary_ne {n} {Q : M n} (hq : ¬Q.IsHermitian) : imaginary Q≠0 := by
+  intro h
+  rw [imaginary,smul_eq_zero] at h
+  rcases h with h|h
+  · norm_num at h
+  · exact hq (sub_eq_zero.mp h).symm
+
+lemma uniform_unitary {n} (U : Matrix.unitaryGroup (Fin n) ℂ) :
+    MeasurePreserving (fun z : V n => (U:M n) *ᵥ z) (vectorCN n) (vectorCN n) := by
+  let T : V n ≃ₗ[ℂ] V n := LinearEquiv.ofLinearMap (Matrix.toLin' (U:M n)) (Matrix.toLin' (star (U:M n)))
+      (by rw [←Matrix.toLin'_mul,show (U:M n)*star (U:M n)=1 from U.2.2];simp)
+      (by rw [←Matrix.toLin'_mul,show star (U:M n)*(U:M n)=1 from U.2.1];simp)
+  apply gaussian_linear (T.restrictScalars ℝ)
+  intro z
+  apply Complex.ofReal_injective
+  rw [size_self,size_self]
+  change star ((U:M n)*ᵥz) ⬝ᵥ ((U:M n)*ᵥz)=_
+  rw [star_mulVec,←dotProduct_mulVec,mulVec_mulVec]
+  change _ ⬝ᵥ ((star (U:M n)*(U:M n))*ᵥz)=_
+  rw [show star (U:M n)*(U:M n)=1 from U.2.1,one_mulVec]
+
+lemma quad_eigen {n} {H : M n} (hh : H.IsHermitian) (z : V n) :
+    quad H ((hh.eigenvectorUnitary:M n) *ᵥ z)=(energy hh.eigenvalues z:ℂ) := by
+  rw [quad_change]
+  have h := hh.conjStarAlgAut_star_eigenvectorUnitary
+  simp only [Unitary.conjStarAlgAut_apply,Unitary.coe_star,star_star] at h
+  change (hh.eigenvectorUnitary:M n)ᴴ*H*(hh.eigenvectorUnitary:M n)=diag hh.eigenvalues at h
+  rw [h,quad_diag]
+lemma imaginary_window {n} {Q : M n} (hq : ¬Q.IsHermitian) :
+    ∃ B : ℝ, 0<B ∧ ∀ e : ℝ, 0≤e →
+      vectorCN n {z | |(quad Q z).im|≤e}≤ENNReal.ofReal (B*e) := by
+  let H := imaginary Q
+  let hh := imaginary_hermitian Q
+  have hi : ∃ i,hh.eigenvalues i ≠ 0 := by
+    by_contra! h
+    apply imaginary_ne hq
+    rw [hh.spectral_theorem]
+    simp [Function.comp_def,h]
+  obtain ⟨i,hi⟩ := hi
+  refine ⟨2/|hh.eigenvalues i|,div_pos (by norm_num) (abs_pos.mpr hi),?_⟩
+  intro e he
+  have hs : MeasurableSet {z | |(quad Q z).im|≤e} := by apply measurableSet_le _ measurable_const;exact ((Complex.measurable_im.comp (quad_meas _)).abs)
+  have mp := uniform_unitary hh.eigenvectorUnitary
+  rw [←mp.measure_preimage hs.nullMeasurableSet]
+  have eq (z : V n) : (quad Q ((hh.eigenvectorUnitary:M n)*ᵥz)).im=energy hh.eigenvalues z := by
+    apply Complex.ofReal_injective
+    rw [←quad_imaginary,quad_eigen hh]
+  simp only [Set.preimage_setOf_eq,eq]
+  convert energy_window hh.eigenvalues i hi he using 2 <;> ring
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma time_slice {a : ℂ} {e t : ℝ} (h1 : 1≤t) (h2 : t≤2) (he : e≤1/2) (h : ‖1+(t:ℂ)*a‖≤e) :
+    |a.im|≤e ∧ t ∈ Icc (-1/a.re-4*e) (-1/a.re+4*e) := by
+  have R := (Complex.abs_re_le_norm (1+(t:ℂ)*a)).trans h
+  have I := (Complex.abs_im_le_norm (1+(t:ℂ)*a)).trans h
+  simp only [Complex.add_re,Complex.one_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero] at R
+  simp only [Complex.add_im,Complex.one_im,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero,zero_add,abs_mul,abs_of_nonneg (by linarith : 0≤t)] at I
+  refine ⟨by nlinarith [mul_nonneg (sub_nonneg.mpr h1) (abs_nonneg a.im)],?_⟩
+  have hqu : 1/4≤|a.re| := by
+    have rr := (abs_le.mp R).2
+    have l : 1/2≤t*|a.re| := by nlinarith [mul_nonneg (by linarith : 0≤t) (show 0≤|a.re|+a.re by linarith [neg_le_abs a.re])]
+    nlinarith [mul_nonneg (sub_nonneg.mpr h2) (abs_nonneg a.re)]
+  have hn : a.re ≠ 0 := fun hz => by rw [hz,abs_zero] at hqu;norm_num at hqu
+  have eq : 1+t*a.re=a.re*(t-(-1/a.re)) := by field_simp;ring
+  rw [eq,abs_mul] at R
+  have bound : |t-(-1/a.re)|≤4*e := by nlinarith [mul_nonneg (sub_nonneg.mpr hqu) (abs_nonneg (t-(-1/a.re)))]
+  exact ⟨by linarith [(abs_le.mp bound).1],by linarith [(abs_le.mp bound).2]⟩
+
+lemma quadratic_smallball {n} (q : V n → ℂ) (hm : Measurable q)
+    (hscale : ∀ (r : ℝ) z, q (r • z)=(r^2:ℝ)*q z)
+    {B : ℝ} (hB : 0<B) (hb : ∀ e : ℝ,0≤e → vectorCN n {z | |(q z).im|≤e}≤ENNReal.ofReal (B*e)) :
+    ∃ C : ℝ, 0<C ∧ ∀ e : ℝ, 0≤e → e≤1/2 →
+      vectorCN n {z | ‖1+q z‖≤e} ≤ ENNReal.ofReal (C*e^2) := by
+  let D := Module.finrank ℝ (V n)
+  let A := (2:ℝ)^D
+  have hA : 0<A := by positivity
+  refine ⟨A*8*B,by positivity,?_⟩
+  intro e he hsmall
+  let s := {z : V n | ‖1+q z‖≤e}
+  let E := {p : ℝ × V n | ‖1+(p.1:ℂ)*q p.2‖≤e}
+  let times : Measure ℝ := volume.restrict (Icc 1 2)
+  let imag := {z : V n | |(q z).im|≤e}
+  have hs : MeasurableSet s := measurableSet_le ((measurable_const.add hm).norm) measurable_const
+  have hE : MeasurableSet E := by dsimp [E];apply measurableSet_le _ measurable_const;fun_prop
+  have him : MeasurableSet imag := measurableSet_le ((Complex.measurable_im.comp hm).abs) measurable_const
+  have htime : times univ=1 := by simp [times];norm_num
+  have low : vectorCN n s≤ENNReal.ofReal A*((times.prod (vectorCN n)) E) := by
+    rw [Measure.prod_apply hE,←lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    calc
+      _ = ∫⁻ _ : ℝ,vectorCN n s ∂times := by simp [htime]
+      _ ≤ _ := by
+        apply lintegral_mono_ae
+        filter_upwards [ae_restrict_mem (μ:=volume) (measurableSet_Icc (a:=(1:ℝ)) (b:=2))] with t ht
+        have hp : 0≤t := (by norm_num : (0:ℝ)≤1).trans ht.1
+        have hr1 : 1≤Real.sqrt t := (Real.le_sqrt (by norm_num) hp).mpr (by linarith [ht.1])
+        have hr2 : Real.sqrt t≤2 := (Real.sqrt_le_iff).mpr ⟨by norm_num,by linarith [ht.2]⟩
+        have h := gaussian_scale (n:=n) (Real.sqrt t) hr1 hr2 s
+        rw [Measure.smul_apply,Measure.map_apply (measurable_const_smul _) hs] at h
+        convert h using 1
+        congr 2
+        ext z
+        change ‖1+(t:ℂ)*q z‖≤e ↔ ‖1+q (Real.sqrt t • z)‖≤e
+        rw [hscale,Real.sq_sqrt hp]
+  have high : (times.prod (vectorCN n)) E≤ENNReal.ofReal (8*e)*vectorCN n imag := by
+    rw [Measure.prod_apply_symm hE,←lintegral_indicator_const him]
+    apply lintegral_mono
+    intro z
+    dsimp only [times]
+    rw [Measure.restrict_apply (measurable_prodMk_right hE)]
+    by_cases hz : z∈imag
+    · rw [Set.indicator_of_mem hz]
+      apply le_trans (measure_mono (t:=Icc (-1/(q z).re-4*e) (-1/(q z).re+4*e)) ?_)
+      · rw [Real.volume_Icc];apply ENNReal.ofReal_le_ofReal;linarith
+      · intro t ht;exact (time_slice ht.2.1 ht.2.2 hsmall ht.1).2
+    · rw [Set.indicator_of_notMem hz]
+      apply le_of_eq
+      apply measure_mono_null (t:=∅) _ (measure_empty)
+      intro t ht
+      exact (hz ((time_slice ht.2.1 ht.2.2 hsmall ht.1).1)).elim
+  calc
+    _ ≤ _ := low
+    _ ≤ ENNReal.ofReal A*(ENNReal.ofReal (8*e)*ENNReal.ofReal (B*e)) :=
+      mul_le_mul_right (high.trans (mul_le_mul_right (hb e he) _)) _
+    _ = _ := by rw [←ENNReal.ofReal_mul (by positivity),←ENNReal.ofReal_mul hA.le];congr 1;ring
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set Filter Topology
+open scoped ENNReal
+namespace ComplexRatio
+lemma inverse_moment {X : Type*} [MeasurableSpace X] {μ : Measure X} [IsProbabilityMeasure μ]
+    {f : X → ℝ} (hm : Measurable f) (hn : ∀ x,0≤f x) {C : ℝ} (hC : 0<C)
+    (h : ∀ e : ℝ,0≤e → e≤1/2 → μ {x | f x≤e}≤ENNReal.ofReal (C*e^2))
+    {p : ℝ} (hp : 0<p) (hp2 : p<2) : Integrable (fun x => f x^(-p)) μ := by
+  have hf : Measurable (fun x => f x^(-p)) := by fun_prop
+  have hfn : ∀ x,0≤f x^(-p) := fun x => Real.rpow_nonneg (hn x) _
+  refine ⟨hf.aestronglyMeasurable,(hasFiniteIntegral_iff_ofReal (ae_of_all _ hfn)).mpr ?_⟩
+  rw [lintegral_eq_lintegral_meas_le μ (ae_of_all _ hfn) hf.aemeasurable]
+  have hlim := tendsto_rpow_neg_atTop (inv_pos.mpr hp)
+  obtain ⟨T,hT⟩ := eventually_atTop.mp (hlim.eventually_le_const (by norm_num : (0:ℝ)<1/2))
+  let S := max 1 T
+  have hS : 0<S := lt_of_lt_of_le zero_lt_one (le_max_left _ _)
+  let tail := fun t : ℝ => μ {x | t ≤ f x ^ (-p)}
+  change (∫⁻ t in Ioi 0,tail t)<∞
+  rw [←Ioc_union_Ioi_eq_Ioi hS.le]
+  apply lt_of_le_of_lt (lintegral_union_le _ _ _) (ENNReal.add_lt_top.mpr ⟨?_,?_⟩)
+  · calc
+      _ ≤ ∫⁻ _ in Ioc (0:ℝ) S,1 := lintegral_mono fun t => (prob_le_one : μ _≤1)
+      _ < ∞ := by simp [Real.volume_Ioc]
+  · have hex : -(2/p)< -1 := by rw [neg_lt_neg_iff,lt_div_iff₀ hp];linarith
+    have good := (integrableOn_Ioi_rpow_of_lt hex hS).const_mul C
+    have fin := (hasFiniteIntegral_iff_ofReal (f:=fun t : ℝ => C*t^(-(2/p))) (by
+      filter_upwards [ae_restrict_mem (μ:=volume) (measurableSet_Ioi (a:=S))] with t ht
+      exact mul_nonneg hC.le (Real.rpow_nonneg (hS.trans ht).le _))).mp good.hasFiniteIntegral
+    apply lt_of_le_of_lt (lintegral_mono_ae ?_) fin
+    filter_upwards [ae_restrict_mem (μ:=volume) (measurableSet_Ioi (a:=S))] with t ht
+    have ht0 := hS.trans ht
+    let e := t^(-p⁻¹)
+    have he : 0<e := Real.rpow_pos_of_pos ht0 _
+    have he1 : e≤1/2 := hT t ((le_max_right _ _).trans ht.le)
+    have sub : {x | t≤f x^(-p)}⊆{x | f x≤e} := by
+      intro x hx
+      have H := Real.rpow_le_rpow_of_nonpos ht0 hx (neg_nonpos.mpr (inv_nonneg.mpr hp.le))
+      rw [←Real.rpow_mul (hn x),show -p*(-p⁻¹)=1 by field_simp,Real.rpow_one] at H
+      exact H
+    apply (measure_mono sub).trans
+    have ep : e^2=t^(-(2/p)) := by
+      change (t^(-p⁻¹))^2=_
+      rw [←Real.rpow_natCast,←Real.rpow_mul ht0.le];congr 1;push_cast;ring
+    simpa only [ep] using h e he.le he1
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma radial_cube : Integrable (fun z => (radial z)^3) standardCN := by
+  apply Integrable.of_integral_ne_zero
+  rw [integrate_radial (fun u : ℝ => u^3) (by fun_prop)]
+  have H := Real.integral_rpow_mul_exp_neg_mul_Ioi (a:=4) (r:=1) (by norm_num) (by norm_num)
+  norm_num [Real.Gamma_nat_eq_factorial] at H
+  simpa [mul_comm] using H.trans_ne (by norm_num)
+lemma radial_cube_eval {n} (i : Fin n) : Integrable (fun z : V n => (radial (z i))^3) (vectorCN n) :=
+  (measurePreserving_eval (fun _ : Fin n => standardCN) i).integrable_comp_of_integrable radial_cube
+lemma nonhermitian_entries {n} {Q : M n} (hq : ¬Q.IsHermitian) (i j : Fin n) :
+    Integrable (entry Q i j) (vectorCN n) := by
+  obtain ⟨B,hB,hb⟩ := imaginary_window hq
+  obtain ⟨C,hC,hh⟩ := quadratic_smallball (quad Q) (quad_meas Q) (quad_scale Q) hB hb
+  let f := fun z : V n => ‖1+quad Q z‖
+  have hm : Measurable f := (measurable_const.add (quad_meas _)).norm
+  have hp : Integrable (fun z => f z^(-(3/2:ℝ))) (vectorCN n) :=
+    inverse_moment hm (fun _ => norm_nonneg _) hC hh (by norm_num) (by norm_num)
+  have part (k : Fin n) : Integrable (fun z : V n => radial (z k)*(f z)⁻¹) (vectorCN n) := by
+    apply (((radial_cube_eval k).div_const 3).add (hp.div_const (3/2))).mono'
+    · apply Measurable.aestronglyMeasurable;dsimp [radial];fun_prop
+    · filter_upwards with z
+      have hpos : 0≤f z := norm_nonneg _
+      have h := Real.young_inequality_of_nonneg (sq_nonneg ‖z k‖) (inv_nonneg.mpr hpos)
+        (show (3:ℝ).HolderConjugate (3/2) by rw [Real.holderConjugate_iff];norm_num)
+      change ‖radial (z k)*(f z)⁻¹‖≤(radial (z k))^3/3+(f z)^(-(3/2:ℝ))/(3/2)
+      rw [Real.norm_eq_abs,abs_of_nonneg (mul_nonneg (show 0≤radial (z k) from sq_nonneg _) (inv_nonneg.mpr hpos)),Real.rpow_neg hpos]
+      simpa [radial,Real.inv_rpow hpos] using h
+  apply ((part i).add (part j)).mono'
+  · apply Measurable.aestronglyMeasurable;unfold entry;fun_prop
+  · filter_upwards with z
+    change ‖z i*star (z j)/(1+quad Q z)‖≤radial (z i)*(f z)⁻¹+radial (z j)*(f z)⁻¹
+    rw [norm_div,norm_mul,norm_star,div_eq_mul_inv,←add_mul]
+    apply mul_le_mul_of_nonneg_right _ (inv_nonneg.mpr (norm_nonneg _))
+    unfold radial
+    nlinarith [sq_nonneg (‖z i‖-‖z j‖),sq_nonneg ‖z i‖,sq_nonneg ‖z j‖]
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set
+open scoped ENNReal Interval Matrix
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma shifted_pole {c l : ℝ} (hc : 0<c) (hl : l<0) :
+    ¬Integrable (fun z => radial z/(c+l*radial z)) standardCN := by
+  intro h
+  let r := -c/l
+  have hr : 0<r := div_pos_of_neg_of_neg (neg_lt_zero.mpr hc) hl
+  have hcr : l*r= -c := by dsimp [r];field_simp [hl.ne]
+  let f := fun x : ℝ => x/(c+l*x)
+  have hf : Measurable f := by dsimp [f];fun_prop
+  have H : Integrable f (standardCN.map radial) := (integrable_map_measure hf.aestronglyMeasurable radial_meas.aemeasurable).mpr h
+  rw [radial_gaussian,law,integrable_withDensity_iff (by fun_prop) (by simp)] at H
+  simp only [ENNReal.toReal_ofReal (Real.exp_pos _).le] at H
+  have hab : r/2≤2*r := by linarith
+  have J : IntervalIntegrable (fun x => f x*Real.exp (-x)) volume (r/2) (2*r) := by
+    apply (intervalIntegrable_iff_integrableOn_Ioc_of_le hab).mpr
+    apply H.mono_measure (Measure.restrict_mono_set _ ?_)
+    intro x hx;exact lt_trans (by linarith) hx.1
+  have g : ContinuousOn (fun x : ℝ => l*Real.exp x/x) [[r/2,2*r]] := by
+    apply ContinuousOn.div (by fun_prop) continuousOn_id
+    intro x hx;rw [uIcc_of_le hab] at hx;exact ne_of_gt (lt_of_lt_of_le (by linarith) hx.1)
+  have A := J.mul_continuousOn g
+  have B : IntervalIntegrable (fun x : ℝ => (x-r)⁻¹) volume (r/2) (2*r) := by
+    apply A.congr
+    intro x hx
+    rw [uIoc_of_le hab] at hx
+    have hpos : x≠0 := ne_of_gt (lt_trans (by linarith) hx.1)
+    dsimp [f]
+    rw [show c+l*x=l*(x-r) by nlinarith [hcr],Real.exp_neg]
+    by_cases hxr : x=r
+    · simp [hxr]
+    · field_simp [sub_ne_zero.mpr hxr,Real.exp_ne_zero,hl.ne]
+  rw [intervalIntegrable_sub_inv_iff,uIcc_of_le hab] at B
+  rcases B with h|h
+  · linarith
+  · exact h ⟨by linarith,by linarith⟩
+
+lemma size_coord {n} (z : V n) (i : Fin n) : radial (z i) ≤ size z :=
+  Finset.single_le_sum (f:=fun k => radial (z k)) (fun k _ => sq_nonneg _) (Finset.mem_univ i)
+
+lemma size_majorant {n} (Q : M n) : (∀ i j,Integrable (entry Q i j) (vectorCN n)) ↔
+    Integrable (fun z => size z/‖1+quad Q z‖) (vectorCN n) := by
+  constructor
+  · intro h
+    have H := integrable_finsetSum' Finset.univ (fun (i : Fin n) _ => (h i i).norm)
+    apply H.congr
+    filter_upwards with z
+    simp only [Finset.sum_apply]
+    change (∑ i,‖z i*star (z i)/(1+quad Q z)‖)=size z/‖1+quad Q z‖
+    simp [size,radial,Finset.sum_div,norm_div,norm_mul,pow_two]
+  · intro h i j
+    apply h.mono'
+    · apply Measurable.aestronglyMeasurable;unfold entry;fun_prop
+    · filter_upwards with z
+      change ‖z i*star (z j)/(1+quad Q z)‖≤ size z/‖1+quad Q z‖
+      rw [norm_div,norm_mul,norm_star]
+      apply div_le_div_of_nonneg_right _ (norm_nonneg _)
+      have L (k : Fin n) : radial (z k)≤ size z :=
+        Finset.single_le_sum (fun k _ => sq_nonneg ‖z k‖) (Finset.mem_univ k)
+      nlinarith [L i,L j,sq_nonneg (‖z i‖-‖z j‖),show radial (z i)=‖z i‖^2 from rfl,show radial (z j)=‖z j‖^2 from rfl]
+
+lemma neg_coordinate {n} (lam : Fin n → ℝ) (i : Fin n) (hi : lam i<0) :
+    ¬Integrable (fun z : V n => size z/|1+energy lam z|) (vectorCN n) := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ n =>
+    intro h
+    let E := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (n+1) => ℂ) i
+    have hp := (measurePreserving_piFinSuccAbove (fun _ : Fin (n+1) => standardCN) i).symm
+    let c := fun rest : V n => 1+∑ k,lam (i.succAbove k)*radial (rest k)
+    have H : Integrable (fun x : ℂ × V n => size (E.symm x)/|1+energy lam (E.symm x)|) (standardCN.prod (vectorCN n)) :=
+      hp.integrable_comp_of_integrable h
+    have ho : IsOpen {rest | 0<c rest} := by apply isOpen_lt continuous_const;dsimp [c,radial];fun_prop
+    have hnon : ({rest | 0<c rest} : Set (V n)).Nonempty := ⟨0,by simp [c,radial]⟩
+    have ac : (volume : Measure (V n)) ≪ vectorCN n := by
+      rw [vector_density]
+      exact withDensity_absolutelyContinuous' ((ENNReal.measurable_ofReal.comp (density_meas _)).aemeasurable) (ae_of_all _ (fun z => (ENNReal.ofReal_pos.mpr (density_pos z)).ne'))
+    obtain ⟨rest,hrest,hint⟩ := MeasureTheory.Measure.exists_mem_of_measure_ne_zero_of_ae (fun hz => (ho.measure_ne_zero volume hnon) (ac hz)) (ae_restrict_of_ae H.prod_left_ae)
+    apply (shifted_pole (c:=c rest) hrest hi)
+    apply hint.mono'
+    · apply Measurable.aestronglyMeasurable;unfold radial;fun_prop
+    · filter_upwards with z
+      change ‖radial z/(c rest+lam i*radial z)‖≤ size (i.insertNth z rest)/|1+energy lam (i.insertNth z rest)|
+      rw [norm_div,Real.norm_eq_abs,abs_of_nonneg (sq_nonneg _),Real.norm_eq_abs]
+      have en : 1+energy lam (i.insertNth z rest)=c rest+lam i*radial z := by
+        unfold energy;rw [Fin.sum_univ_succAbove _ i];simp [c];ring
+      rw [en];apply div_le_div_of_nonneg_right _ (abs_nonneg _)
+      have ls := size_coord (n:=n+1) (i.insertNth z rest) i
+      simpa using ls
+end ComplexRatio
+end
+
+section
+open MeasureTheory Set Matrix
+open scoped ENNReal Matrix ComplexOrder
+namespace ComplexRatio
+open OMA.S_mo_332393
+lemma unitary_size {n} (U : Matrix.unitaryGroup (Fin n) ℂ) (z : V n) : size ((U:M n)*ᵥz)=size z := by
+  apply Complex.ofReal_injective
+  rw [size_self,size_self,star_mulVec,←dotProduct_mulVec,mulVec_mulVec]
+  change _ ⬝ᵥ ((star (U:M n)*(U:M n))*ᵥz)=_
+  rw [show star (U:M n)*(U:M n)=1 from U.2.1,one_mulVec]
+lemma hermitian_integrability {n} {Q : M n} (hh : Q.IsHermitian) :
+    (∀ i j, Integrable (entry Q i j) (vectorCN n)) ↔ Q.PosSemidef := by
+  rw [size_majorant,hh.posSemidef_iff_eigenvalues_nonneg]
+  let U := hh.eigenvectorUnitary
+  let F := fun z : V n => size z / ‖1+quad Q z‖
+  have hm : Measurable F := by have hq := quad_meas Q; dsimp [F,size,radial];fun_prop
+  have hcomp := (uniform_unitary U).integrable_comp hm.aestronglyMeasurable
+  have hF (z : V n) : F ((U:M n)*ᵥz)=size z/|1+energy hh.eigenvalues z| := by
+    dsimp only [F];rw [unitary_size,quad_eigen hh,←Complex.ofReal_one,←Complex.ofReal_add,Complex.norm_real,Real.norm_eq_abs]
+  change Integrable F _ ↔ _
+  rw [←hcomp];simp_rw [Function.comp_def,hF]
+  constructor
+  · intro H i
+    by_contra! hi
+    exact neg_coordinate hh.eigenvalues i hi H
+  · intro hl
+    have H := (size_majorant (diag hh.eigenvalues)).mp (entry_integrable (lam:=hh.eigenvalues) hl)
+    simpa only [quad_diag,←Complex.ofReal_one,←Complex.ofReal_add,Complex.norm_real,Real.norm_eq_abs] using H
+
+/-- The ordinary Gaussian matrix expectation exists precisely for the
+non-Hermitian matrices and the Hermitian positive semidefinite matrices. -/
+theorem existence_iff {n} (Q : M n) :
+    (∀ i j, Integrable (entry Q i j) (vectorCN n)) ↔ ¬ Q.IsHermitian ∨ Q.PosSemidef := by
+  by_cases h : Q.IsHermitian
+  · simpa [h] using hermitian_integrability h
+  · simp [h,nonhermitian_entries h]
+/-- A nonzero imaginary part of the matrix makes a small denominator an event
+of probability O(e²), even for nonnormal matrices with an indefinite real part. -/
+theorem complex_small_ball {n} {Q : M n} (h : ¬Q.IsHermitian) : ∃ C : ℝ,0<C ∧
+    ∀ e : ℝ,0≤e → e≤1/2 → vectorCN n {z | ‖1+quad Q z‖≤e}≤ENNReal.ofReal (C*e^2) := by
+  obtain ⟨B,hB,hb⟩ := imaginary_window h
+  exact quadratic_smallball _ (quad_meas _) (quad_scale _) hB hb
+theorem inverse_moments {n} {Q : M n} (h : ¬Q.IsHermitian) {p : ℝ} (hp : 0<p) (hp2 : p<2) :
+    Integrable (fun z => ‖1+quad Q z‖^(-p)) (vectorCN n) := by
+  obtain ⟨C,hC,hb⟩ := complex_small_ball h
+  exact inverse_moment ((measurable_const.add (quad_meas _)).norm) (fun _ => norm_nonneg _) hC hb hp hp2
+end ComplexRatio
+end
+
+#print axioms ComplexRatio.existence_iff
+
+#print axioms ComplexRatio.complex_small_ball
+
+#print axioms ComplexRatio.inverse_moments
