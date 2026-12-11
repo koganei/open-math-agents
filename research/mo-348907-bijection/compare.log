@@ -1,0 +1,9 @@
+n=2: 6 marked paths in each direction
+n=3: 30 marked paths in each direction
+n=4: 140 marked paths in each direction
+n=5: 630 marked paths in each direction
+n=6: 2772 marked paths in each direction
+n=7: 12012 marked paths in each direction
+n=8: 51480 marked paths in each direction
+n=9: 218790 marked paths in each direction
+285860 marked paths verified in each direction
