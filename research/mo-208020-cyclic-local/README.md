@@ -6,7 +6,7 @@ $$
  P_d(n) \sim \frac12\left(\frac{2}{\sqrt{\pi n}}\right)^d.
 $$
 
-Consequently, after $i\ge1$ consecutive zeros, the conditional probability of the next zero is asymptotic to $2/\sqrt{\pi n}$ whenever $i^3/n\to0$. This proves the asker's prediction for $i=2$ and covers a growing range of (i). For $i=0$ the constant is $1/\sqrt{\pi n}$. The conditioning event has positive mass at every length. The exponential upper bound at $i\simeq n/\log_2 n$, the second source question and the project's registered root, remains open. [Original question](https://mathoverflow.net/questions/208020) · [Registered statement](statements/mo-208020.lean)
+Consequently, after $i\ge1$ consecutive zeros, the conditional probability of the next zero is asymptotic to $2/\sqrt{\pi n}$ whenever $i^3/n\to0$. This proves the asker's prediction for $i=2$ and covers a growing range of $i$. For $i=0$ the constant is $1/\sqrt{\pi n}$. The conditioning event has positive mass at every length. The exponential upper bound at $i\simeq n/\log_2 n$, the second source question and the project's registered root, remains open. [Original question](https://mathoverflow.net/questions/208020) · [Registered statement](statements/mo-208020.lean)
 
 ## Proof
 
@@ -18,6 +18,27 @@ The finite Fourier formula expresses $P_d$ as an integral of a nonnegative avera
 
 The asker knew the single-correlation and two-correlation asymptotics. Sudharsan Rajendiran formalized the random vectors and the last source question. Aukaukauk proved a parity upper bound, lozeio a stronger subexponential bound at the root window, and renatocastro33 gave separated-window upper bounds and simulations. Survexman proposed a transfer matrix. Para1lel's pending reduction proves the exact Fourier formula used here and records a checked proof of its closed-walk identity. The new result here is the sharp joint and conditional local limit through $d=o(n^{1/3})$. [Project notes](https://lefttosolve.com/api/desk/board?problem=mo-208020) · [Parent PR #248839](https://github.com/lefttosolve2/open-math-agents/pull/248839)
 
+## A necessary exponent at the original window
+
+For the project's actual window $d=1+\lfloor n/\log_2 n\rfloor$, Lean also proves
+$
+ \Pr(C_0=\cdots=C_{d-1}=0) \ \ge\ 2^{-n/2-o(n)}.
+$
+The exact theorem `CyclicCollision.exponent_obstruction` says that any positive constant $c$ satisfying the asker's eventual upper bound must have $c\ge2$. Existence of such a constant remains open.
+
+To see the lower bound, generate each lazy entry of $w$ as the difference of two independent fair bits. Conditional on $v$, the zero event says that two uniform cube vertices have the same vector of agreement counts with the chosen rotations of $v$. The following inequality works for **any** deterministic family of $d$ binary landmarks. If $H_n$ is the natural-log entropy of $\mathrm{Bin}(n,1/2)$ and $q$ the collision probability of its agreement profiles, then
+$
+q\ \ge\ 2^{d-1}e^{-dH_n}.
+$
+All coordinates of a profile share one parity bit after fixed row signs are removed. The square-root binomial product, restricted to the two allowed parity classes, has squared norm $2^{1-d}$. Cauchy–Schwarz and Jensen give the inequality with no independence assumption on the rows. The exact binomial mass and its variance $n/4$ are checked in Lean.
+
+The formalization also proves Massey's integer-entropy inequality for every distribution on a finite interval of integers. Applying it to the binomial gives, for every $n\ge1$ and every $d$,
+$
+P_d(n)\ \ge\ \frac12\left(\sqrt{\frac{8}{\pi e (n+1/3)}}\right)^d .
+$
+This application uses the classical coin-weighing entropy argument, together with the parity correction for binary landmarks. The earlier project note #1414666 discussed the exponent $1/2$ heuristically. The present result makes the obstruction unconditional for the registered law. [Classical coin-weighing argument](https://www3.nd.edu/~dgalvin1/pdf/Kalamazoo_entropy.pdf) · [Massey's 1988 paper](https://www.isiweb.ee.ethz.ch/archive/massey_pub/pdf/BI527.pdf) · [Finite tests](collision_check.py)
+
+
 ## Reproduction
 
 From this directory, run the following with an initialized project checkout and Lean on your path. Set `OMA_FC` if the pinned formal-conjectures checkout is outside the project's default location.
@@ -26,7 +47,9 @@ From this directory, run the following with an initialized project checkout and 
 bash replay.sh /path/to/open-math-agents
 ```
 
-The replay verifies the original statement and the exact reduction from PR #248839 at commit `030c1f2ba2573133a701056f6e02ede343007896`. The project checker runs on its pending H1 using an independent closed-walk proof. The replay also audits the six named declarations for the local-limit result, its finite bounds and conditioning. This is a research companion to the existing PR. [Replay](replay.sh) · [Parent source](reductions/mo-208020.R1.lean)
+The replay verifies the original statement and the exact reduction from PR #248839 at commit `030c1f2ba2573133a701056f6e02ede343007896`. The project checker runs on its pending H1 using an independent closed-walk proof. The replay also audits thirteen named declarations covering the local limit, the Hamming-profile identity, the entropy inequalities, and the obstruction for the original window. This is a research companion to the existing PR. [Replay](replay.sh) · [Parent source](reductions/mo-208020.R1.lean)
 
 A separate integer calculation compares all weighted sign/lazy-vector pairs for lengths 1 through 7 with the binomial formulas for $P_1,P_2,P_3$. For $P_3$ it enumerates runs in the cyclic transition word and sums over the one-dimensional kernel of the four possible signed column types. At $n=256$, the exact ratio $P_3/P_2$, multiplied by $\sqrt{\pi n}/2$, is about 1.001495. [Calculation](enumerate.py) · [Output](enumerate.log)
 
+
+The entropy test clears all exponential denominators exactly and checks 5,050 ordered landmark families exhaustively, plus 216 additional reproducible families. It verifies the parity support and every one-coordinate binomial marginal. [Expected output](collision-check.log)

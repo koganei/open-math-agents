@@ -9,6 +9,11 @@ zeros is asymptotic to (2 / sqrt (pi n))^d / 2 whenever d is positive
 and d^3/n tends to zero. The conditional probability of the next zero is
 then asymptotic to 2 / sqrt (pi n), including the asker's case i = 2.
 
+An independent argument proves that c >= 2 is necessary in the original
+exponential upper-bound question. It identifies correlations with collisions
+of Hamming profiles and applies the coin-weighing entropy method and the
+Massey variance bound with the unit-cell correction.
+
 Source: https://mathoverflow.net/questions/208020
 Credit: @koganei. Sudharsan Rajendiran formalized the original random
 variables. Para1lel established the exact Fourier formula, following
@@ -1209,6 +1214,637 @@ theorem z_zero : Tendsto (fun n => conditional n 0 * √(π*n)) atTop (𝓝 1) :
 
 end
 end CyclicLocal
+
+namespace CyclicCollision
+open CyclicLocal Finset Classical OMA.S_mo_208020
+noncomputable section
+
+def lazyBit (p : Bool×Bool) : Fin 3 := if p.1 = p.2 then 0 else if p.1 then 1 else 2
+
+theorem word_law (n : ℕ) (f : (Fin n → Fin 3) → ℝ) :
+    avg (fun p : Fin n → Bool×Bool => f (fun j => lazyBit (p j))) = ∑ w, weightW w * f w := by
+  let I (b : Fin 3) (p : Bool×Bool) : ℝ := if lazyBit p=b then 1 else 0
+  have mask (w : Fin n → Fin 3) (p : Fin n → Bool×Bool) :
+      (∏ j,I (w j) (p j)) = if (fun j => lazyBit (p j))=w then 1 else 0 := by
+    split_ifs with h
+    · rw [←h];simp [I]
+    · obtain ⟨j,hj⟩ := Function.ne_iff.mp h
+      exact prod_eq_zero (mem_univ j) (by simp [I,hj])
+  have step (p : Fin n → Bool×Bool) :
+      f (fun j => lazyBit (p j)) = ∑ w : Fin n → Fin 3,f w * ∏ j,I (w j) (p j) := by
+    simp [mask]
+  have atom (b : Fin 3) : avg (I b) = if b=0 then 1/2 else 1/4 := by
+    unfold avg
+    rw [Fintype.sum_prod_type]
+    simp only [Fintype.sum_bool]
+    fin_cases b <;> norm_num [I,lazyBit,Fin.reduceFinMk,show (2:Fin 3) ≠ 0 by decide,show (2:Fin 3) ≠ 1 by decide]
+    decide
+  simp_rw [step,avg_sum,avg_smul,avg_iid,atom]
+  simp [weightW,mul_comm]
+
+def score {n : ℕ} (a b : Fin n → Bool) : Fin (n+1) :=
+  ⟨(univ.filter fun j => a j = b j).card, Nat.lt_succ_of_le (by
+    simpa using card_le_card (filter_subset (fun j => a j = b j) (univ : Finset (Fin n))))⟩
+
+def profile {d n : ℕ} (M : Fin d → Fin n → Bool) (a : Fin n → Bool) (i : Fin d) := score (M i) a
+
+def rotations {n d : ℕ} (hn : 0<n) (v : Fin n → Bool) (i : Fin d) (j : Fin n) :=
+  window hn v j i
+
+theorem score_val {n : ℕ} (a b : Fin n → Bool) :
+    ((score a b).val : ℤ) = ∑ j,if a j=b j then (1:ℤ) else 0 := by
+  change ((univ.filter (fun j => a j=b j)).card:ℤ) = _
+  rw [Finset.sum_boole]
+
+theorem corr_score {n d : ℕ} (hn : 0<n) (v a b : Fin n → Bool) (i : Fin d) :
+    C v (fun j => lazyBit (a j,b j)) i =
+        (profile (rotations hn v) a i).val - ((profile (rotations hn v) b i).val : ℤ) := by
+  unfold C profile
+  rw [score_val,score_val,←sum_sub_distrib,←Fin.sum_univ_eq_sum_range]
+  apply sum_congr rfl
+  intro j _
+  simp only [entW,dif_pos j.isLt,entV,dif_pos (Nat.mod_lt _ hn),rotations,window,Nat.add_comm i.val j.val]
+  have atom (c x y : Bool) : wval (lazyBit (x,y)) * vval c =
+      (if c=x then (1:ℤ) else 0) - (if c=y then 1 else 0) := by
+    cases c <;> cases x <;> cases y <;> norm_num [vval,wval,lazyBit,show (2:Fin 3) ≠ 0 by decide,show (2:Fin 3) ≠ 1 by decide]
+  exact atom _ _ _
+
+def collision {α β : Type*} [Fintype α] [DecidableEq β] (F : α → β) :=
+  avg (fun a => avg (fun b => if F a = F b then (1:ℝ) else 0))
+
+theorem fixed_law {n d : ℕ} (hn : 0<n) (v : Fin n → Bool) :
+    (∑ w : Fin n → Fin 3, if ∀ i : Fin d,C v w i=0 then weightW w else 0) =
+      collision (profile (rotations hn v : Fin d → Fin n → Bool)) := by
+  let f (w : Fin n → Fin 3) : ℝ := if ∀ i : Fin d,C v w i=0 then 1 else 0
+  have l := word_law n f
+  have wt (w : Fin n → Fin 3) : weightW w * f w = if ∀ i : Fin d,C v w i=0 then weightW w else 0 := by
+    unfold f;split_ifs <;> simp
+  simp only [wt] at l
+  rw [←l]
+  let F := profile (rotations hn v : Fin d → Fin n → Bool)
+  let e := Equiv.arrowProdEquivProdArrow (Fin n) (fun _ => Bool) (fun _ => Bool)
+  let J (p : (Fin n → Bool)×(Fin n → Bool)) : ℝ := if F p.1=F p.2 then 1 else 0
+  have H (p : Fin n → Bool×Bool) : f (fun j => lazyBit (p j)) = J (e p) := by
+    dsimp [f,J,F,e,Equiv.arrowProdEquivProdArrow]
+    congr 1
+    apply propext
+    rw [funext_iff]
+    apply forall_congr';intro i
+    have hh := corr_score (d:=d) hn v (fun j => (p j).1) (fun j => (p j).2) i
+    simpa [sub_eq_zero,Fin.ext_iff] using (congrArg (· = (0:ℤ)) hh |> eq_iff_iff.mp)
+  calc
+    _ = avg (fun p => J (e p)) := avg_congr H
+    _ = avg J := avg_equiv e J
+    _ = _ := avg_pair (fun a b => if F a=F b then (1:ℝ) else 0)
+
+theorem joint_law {n d : ℕ} (hn : 0<n) : joint n d =
+    avg (fun v : Fin n → Bool => collision (profile (rotations hn v : Fin d → Fin n → Bool))) := by
+  simp_rw [←fixed_law hn]
+  unfold joint avg
+  simp only [Fintype.card_fun,Fintype.card_fin,Fintype.card_bool,Nat.cast_pow,Nat.cast_ofNat]
+  rw [sum_div]
+  apply sum_congr rfl;intro v _
+  rw [sum_div]
+  apply sum_congr rfl;intro w _
+  split_ifs <;> simp [div_eq_mul_inv,inv_pow,mul_comm]
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Finset Real Classical
+noncomputable section
+
+def atom {α β : Type*} [Fintype α] [DecidableEq β] (F : α → β) (y : β) : ℝ :=
+  avg (fun a => if F a=y then 1 else 0)
+
+theorem atom_nonneg {α β : Type*} [Fintype α] [DecidableEq β] (F : α → β) (y : β) :
+    0 ≤ atom F y := by unfold atom avg;positivity
+
+theorem atom_at_pos {α β : Type*} [Fintype α] [DecidableEq β] (F : α → β) (a : α) :
+    0 < atom F (F a) := by
+  let _ : Nonempty α := ⟨a⟩
+  unfold atom avg
+  apply div_pos _ (by positivity)
+  exact sum_pos' (fun _ _ => by split_ifs <;> norm_num) ⟨a,mem_univ _,by simp⟩
+
+theorem push_avg {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β] (F : α → β) (f : β → ℝ) :
+    avg (fun x => f (F x)) = ∑ y, f y * atom F y := by
+  have e (x : α) : f (F x) = ∑ y : β, f y * (if F x=y then (1:ℝ) else 0) := by simp
+  simp_rw [e,avg_sum,avg_smul]
+  rfl
+
+theorem collision_sum {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β] (F : α → β) :
+    collision F = ∑ y,atom F y ^ 2 := by
+  unfold collision
+  have h (x : α) : avg (fun b => if F x=F b then (1:ℝ) else 0) = atom F (F x) := by
+    apply avg_congr;intro b;by_cases h : F x=F b <;> simp_all [eq_comm]
+  simp_rw [h,push_avg F (atom F),sq]
+
+theorem probe {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β] (F : α → β) (g : β → ℝ) :
+    (avg (fun x => g (F x)))^2 ≤ (∑ y,g y^2)*collision F := by
+  rw [push_avg,collision_sum]
+  exact sum_mul_sq_le_sq_mul_sq _ _ _
+
+def flip {n} (v : Fin n → Bool) : (Fin n → Bool) ≃ (Fin n → Bool) where
+  toFun a j := if v j then a j else !(a j)
+  invFun a j := if v j then a j else !(a j)
+  left_inv a := by funext j;cases h : v j <;> simp [h]
+  right_inv a := by funext j;cases h : v j <;> simp [h]
+
+def countTrue {n : ℕ} (a : Fin n → Bool) := score (fun _ => true) a
+def binMass (n : ℕ) := atom (countTrue (n:=n))
+def negEntropy (n : ℕ) := avg (fun x : Fin n → Bool => log (binMass n (countTrue x)))
+
+theorem flip_score {n : ℕ} (v x : Fin n → Bool) : countTrue (flip v x) = score v x := by
+  apply Fin.ext
+  change (univ.filter (fun j => true = flip v x j)).card = (univ.filter (fun j => v j=x j)).card
+  apply congrArg Finset.card
+  apply filter_congr
+  intro j _
+  change (true = (if v j then x j else !(x j))) ↔ v j=x j
+  cases v j <;> cases x j <;> decide
+
+theorem score_law {n : ℕ} (v : Fin n → Bool) (g : Fin (n+1) → ℝ) :
+    avg (fun x => g (score v x)) = avg (fun x => g (countTrue (n:=n) x)) := by
+  exact (avg_congr (fun x => congrArg g (flip_score v x).symm)).trans
+    (avg_equiv (flip v) (fun x => g (countTrue x)))
+
+theorem probe_entropy {n d : ℕ} (M : Fin d → Fin n → Bool) :
+    exp ((d:ℝ)*negEntropy n/2) ≤
+      avg (fun x => ∏ i,sqrt (binMass n (profile M x i))) := by
+  let L (x : Fin n → Bool) := ∑ i, log (binMass n (profile M x i))/2
+  have e (x : Fin n → Bool) (i : Fin d) : 0 < binMass n (profile M x i) := by
+    rw [profile,←flip_score];exact atom_at_pos _ _
+  have ex (x : Fin n → Bool) : exp (L x) = ∏ i,sqrt (binMass n (profile M x i)) := by
+    unfold L;rw [Real.exp_sum];apply prod_congr rfl
+    intro i _
+    rw [Real.sqrt_eq_rpow,Real.rpow_def_of_pos (e x i)]
+    congr 1;ring
+  have EL : avg L = d * negEntropy n / 2 := by
+    unfold L
+    rw [avg_sum]
+    have row (i : Fin d) : avg (fun x => log (binMass n (profile M x i))/2) = negEntropy n/2 := by
+      unfold profile
+      rw [score_law (M i) (fun k => log (binMass n k)/2)]
+      simp [negEntropy,avg,←sum_div,div_div,mul_comm]
+    simp [row,nsmul_eq_mul,mul_div_assoc]
+  rw [←EL,←avg_congr ex]
+  exact exp_avg_le L
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Real Finset Classical
+noncomputable section
+
+def chi {n : ℕ} (k : Fin (n+1)) := (-1:ℝ)^k.val
+def bitMark (b : Bool) : ℝ := if b then -1 else 1
+def rowMark {n} (a : Fin n → Bool) := ∏ j,CyclicLocal.sign (a j)
+def wordMark {n} (a : Fin n → Bool) := ∏ j,bitMark (a j)
+
+theorem marks {n} (a : Fin n → Bool) :
+    (rowMark a=1 ∨ rowMark a= -1) ∧ (wordMark a=1 ∨ wordMark a= -1) := by
+  have H (f : Bool → ℝ) (h : ∀ b,f b^2=1) : (∏ j,f (a j))^2 = 1 := by
+    rw [←prod_pow];simp only [h,prod_const_one]
+  exact ⟨sq_eq_one_iff.mp (H CyclicLocal.sign (fun b => by cases b <;> norm_num [CyclicLocal.sign])),
+    sq_eq_one_iff.mp (H bitMark (fun b => by cases b <;> norm_num [bitMark]))⟩
+
+theorem score_character {n} (a b : Fin n → Bool) : chi (score a b) = rowMark a * wordMark b := by
+  unfold chi score rowMark wordMark
+  change (-1:ℝ)^(univ.filter (fun j => a j=b j)).card = _
+  rw [card_filter,←prod_pow_eq_pow_sum,←prod_mul_distrib]
+  apply prod_congr rfl;intro j _
+  cases a j <;> cases b j <;> norm_num [CyclicLocal.sign,bitMark]
+
+theorem true_character {n} (b : Fin n → Bool) : chi (countTrue b) = wordMark b := by
+  unfold countTrue;rw [score_character];simp [rowMark,CyclicLocal.sign]
+
+theorem mark_mean {n : ℕ} (hn : 0<n) : avg (wordMark (n:=n))=0 := by
+  unfold wordMark
+  rw [avg_iid (fun _ : Fin n => bitMark)]
+  have e : avg bitMark=0 := by norm_num [avg,Fintype.sum_bool,bitMark]
+  simp [e,hn.ne']
+
+theorem half_mass {n : ℕ} (hn : 0<n) {s : ℝ} (hs : s=1 ∨ s= -1) :
+    (∑ y, if chi y=s then binMass n y else 0) = 1/2 := by
+  let f (y : Fin (n+1)) : ℝ := if chi y=s then 1 else 0
+  have H := push_avg (countTrue (n:=n)) f
+  have e (y : Fin (n+1)) : f y * atom countTrue y = if chi y=s then binMass n y else 0 := by
+    dsimp [f,binMass];split_ifs <;> simp
+  simp only [e] at H
+  rw [←H]
+  have eq (b : Fin n → Bool) : f (countTrue b) = 1/2 + (s/2)*wordMark b := by
+    unfold f;rw [true_character]
+    rcases hs with h | h <;> rcases (marks b).2 with m | m <;> rw [h,m] <;> norm_num
+  simp only [eq,avg_add,avg_const,avg_smul,mark_mean hn,mul_zero,add_zero]
+
+/-- Parity-corrected collision entropy bound for any family of binary landmarks.
+Their coordinates may repeat, and their distance measurements may be dependent. -/
+theorem hamming_entropy_bound {n d : ℕ} (hn : 0<n) (M : Fin d → Fin n → Bool) :
+    exp (d*negEntropy n) ≤ (2*(1/2:ℝ)^d)*collision (profile M) := by
+  let F := profile M
+  let ok (s : ℝ) (y : Fin d → Fin (n+1)) := ∀ i,chi (y i)=rowMark (M i)*s
+  let g (y : Fin d → Fin (n+1)) := ∏ i,sqrt (binMass n (y i))
+  let clipped (y : Fin d → Fin (n+1)) := if ok 1 y ∨ ok (-1) y then g y else 0
+  have hg (x : Fin n → Bool) : clipped (F x) = g (F x) := by
+    have h : ok (wordMark x) (F x) := fun i => score_character (M i) x
+    rcases (marks x).2 with e | e
+    · exact if_pos (Or.inl (e ▸ h))
+    · exact if_pos (Or.inr (e ▸ h))
+  let W (s : ℝ) (y : Fin d → Fin (n+1)) :=
+    ∏ i,if chi (y i)=rowMark (M i)*s then binMass n (y i) else 0
+  have Wnn (s y) : 0 ≤ W s y := by
+    apply prod_nonneg;intro i _;split_ifs <;> first | exact atom_nonneg _ _ | rfl
+  have gsq (y : Fin d → Fin (n+1)) : g y ^ 2 = ∏ i,binMass n (y i) := by
+    unfold g;rw [←prod_pow];apply prod_congr rfl;intro i _;exact Real.sq_sqrt (atom_nonneg _ _)
+  have we (s y) (h : ok s y) : W s y = g y^2 := by simp only [W,if_pos (h _),gsq]
+  have bound (y : Fin d → Fin (n+1)) : clipped y^2 ≤ W 1 y + W (-1) y := by
+    unfold clipped
+    split_ifs with h
+    · rcases h with h | h
+      · rw [←we _ _ h];linarith [Wnn (-1) y]
+      · rw [←we _ _ h];linarith [Wnn 1 y]
+    · nlinarith [Wnn 1 y,Wnn (-1) y]
+  have WM (s : ℝ) (hs : s=1 ∨ s= -1) : (∑ y,W s y) = (1/2:ℝ)^d := by
+    unfold W
+    rw [←Fintype.prod_sum (fun (i : Fin d) (y : Fin (n+1)) =>
+      if chi y=rowMark (M i)*s then binMass n y else 0)]
+    have e (i : Fin d) : rowMark (M i)*s=1 ∨ rowMark (M i)*s= -1 := by
+      rcases hs with h | h <;> rcases (marks (M i)).1 with u | u <;> rw [h,u] <;> norm_num
+    simp only [half_mass hn (e _),prod_const,card_univ,Fintype.card_fin]
+  have Z := sum_le_sum (s:=univ) (fun y _ => bound y)
+  rw [sum_add_distrib,WM _ (Or.inl rfl),WM _ (Or.inr rfl)] at Z
+  have cp : 0 ≤ collision F := by rw [collision_sum];exact sum_nonneg fun y _ => sq_nonneg _
+  have P := probe F clipped
+  simp_rw [hg] at P
+  have low := pow_le_pow_left₀ (exp_pos _).le (probe_entropy M) 2
+  change exp ((d:ℝ)*negEntropy n/2)^2 ≤ (avg (fun x => g (F x)))^2 at low
+  rw [←exp_nat_mul] at low
+  norm_num only [Nat.cast_ofNat] at low
+  rw [show 2*((d:ℝ)*negEntropy n/2) = d*negEntropy n by ring] at low
+  nlinarith [low.trans P,mul_le_mul_of_nonneg_right Z cp]
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Real Finset Classical
+noncomputable section
+
+def amplitude {n} (k : Fin (n+1)) : ℝ := |2*(k.val:ℝ)-n|
+
+theorem form_count {n : ℕ} (a : Fin n → Bool) : form (fun _ : Fin n => (1:ℝ)) a =
+    2*((countTrue a).val:ℝ)-n := by
+  have e (j : Fin n) : 1*CyclicLocal.sign (a j) = 2*(if true=a j then (1:ℝ) else 0)-1 := by
+    cases a j <;> norm_num [CyclicLocal.sign]
+  simp only [form,e,sum_sub_distrib,←mul_sum,Finset.sum_boole,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,mul_one]
+  rfl
+
+theorem avg_abs_le {α : Type*} [Fintype α] [Nonempty α] (f : α → ℝ) :
+    (avg (fun a => |f a|))^2 ≤ avg (fun a => f a ^ 2) := by
+  have H := sum_mul_sq_le_sq_mul_sq (s:=univ) (fun a : α => |f a|) (fun _ => (1:ℝ))
+  simp only [mul_one,sq_abs,one_pow,sum_const,card_univ,nsmul_eq_mul] at H
+  unfold avg
+  have hp : 0 < (Fintype.card α:ℝ) := by positivity
+  rw [div_pow,div_le_div_iff₀ (sq_pos_of_pos hp) hp]
+  nlinarith [mul_le_mul_of_nonneg_right H hp.le]
+
+theorem amplitude_mean (n : ℕ) : avg (fun a => amplitude (countTrue (n:=n) a)) ≤ √(n:ℝ) := by
+  have H := avg_abs_le (form (fun _ : Fin n => (1:ℝ)))
+  rw [form_two] at H
+  simp only [form_count,variance,one_pow,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,mul_one] at H
+  apply (Real.le_sqrt (by unfold avg;positivity) (Nat.cast_nonneg n)).mpr H
+
+def absIndex {n : ℕ} (k : Fin (n+1)) : Fin (n+1) :=
+  ⟨if 2*k.val ≤ n then n-2*k.val else 2*k.val-n, by have := k.isLt;split_ifs <;> omega⟩
+
+def taggedIndex (n : ℕ) : Fin (n+1) ↪ Bool × Fin (n+1) where
+  toFun k := (decide (2*k.val≤n),absIndex k)
+  inj' := by
+    intro k l eq
+    have hs := congrArg Prod.fst eq
+    have hi := congrArg (fun p : Bool × Fin (n+1) => p.2.val) eq
+    dsimp only [absIndex] at hs hi
+    apply Fin.ext
+    split_ifs at hi with h₁ h₂ h₃ <;> simp_all <;> omega
+
+theorem amplitude_eq {n} (k : Fin (n+1)) : amplitude k = ((absIndex k).val:ℝ) := by
+  unfold amplitude absIndex
+  split_ifs with h
+  · have H : 2*(k.val:ℝ) ≤ n := by exact_mod_cast h
+    rw [Nat.cast_sub h,abs_of_nonpos (sub_nonpos.mpr H)]
+    push_cast;ring
+  · have h' : n ≤ 2*k.val := by omega
+    have H : (n:ℝ) ≤ 2*k.val := by exact_mod_cast h'
+    rw [Nat.cast_sub h',abs_of_nonneg (sub_nonneg.mpr H)]
+    push_cast;ring
+
+theorem linear_partition {n : ℕ} {s : ℝ} (hs : 0<s) :
+    (∑ k : Fin (n+1), exp (-amplitude k/s)) ≤ 2*(1+s) := by
+  let f (j : Fin (n+1)) := exp (-(j.val:ℝ)/s)
+  let e := taggedIndex n
+  have Z : (∑ j : Fin (n+1), f j) ≤ 1+s := by
+    let q := exp (-(1:ℝ)/s)
+    have q0 : 0 < q := exp_pos _
+    have q1 : q < 1 := exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) hs)
+    have gf (j : Fin (n+1)) : f j = q^j.val := by
+      unfold f q;rw [←exp_nat_mul];congr 1;ring
+    simp_rw [gf]
+    rw [Fin.sum_univ_eq_sum_range]
+    have hi := geom_sum_mul_neg q (n+1)
+    have hq : (1+s)*q ≤ s := by
+      unfold q;rw [neg_div,exp_neg,←div_eq_mul_inv,div_le_iff₀ (exp_pos _)]
+      have hh := mul_le_mul_of_nonneg_left (add_one_le_exp (1/s)) hs.le
+      field_simp [hs.ne'] at hh
+      nlinarith
+    apply le_of_mul_le_mul_right (a:=1-q) _ (sub_pos.mpr q1)
+    nlinarith [pow_nonneg q0.le (n+1)]
+  have le := sum_le_sum_of_subset_of_nonneg (s:=univ.map e) (t:=univ)
+    (f:=fun p : Bool × Fin (n+1) => f p.2) (subset_univ _) (fun _ _ _ => (exp_pos _).le)
+  rw [sum_map,Fintype.sum_prod_type,Fintype.sum_bool] at le
+  have e' (k : Fin (n+1)) : exp (-amplitude k/s) = f (e k).2 := by rw [amplitude_eq];rfl
+  simp_rw [e']
+  linarith
+
+/-- Comparison of a binomial atom with a discrete Laplace distribution.
+The second moment fixes the square-root scale without a Stirling estimate. -/
+theorem entropy_lower {n : ℕ} (hn : 0<n) :
+    -(1 + log (2*(1+√(n:ℝ)))) ≤ negEntropy n := by
+  let s := √(n:ℝ)
+  have sp : 0<s := by dsimp [s];positivity
+  let L (k : Fin (n+1)) := -amplitude k/s-log (binMass n k)
+  have comp := exp_avg_le (fun x : Fin n → Bool => L (countTrue x))
+  rw [push_avg countTrue (fun k => exp (L k))] at comp
+  have term (k : Fin (n+1)) : exp (L k)*atom countTrue k ≤ exp (-amplitude k/s) := by
+    by_cases pos : 0 < binMass n k
+    · dsimp [L];rw [exp_sub,exp_log pos];change _ * binMass n k ≤ _
+      rw [div_mul_cancel₀ _ pos.ne']
+    · have ez : atom countTrue k=0 := le_antisymm (le_of_not_gt pos) (atom_nonneg _ _)
+      rw [ez,mul_zero];exact (exp_pos _).le
+  have H := comp.trans ((sum_le_sum fun k _ => term k).trans (linear_partition sp))
+  have logH := (Real.le_log_iff_exp_le (by positivity : 0<2*(1+s))).mpr H
+  have e (x : Fin n → Bool) : L (countTrue x) = (-s⁻¹)*amplitude (countTrue x)
+      + (-1)*log (binMass n (countTrue x)) := by unfold L;ring
+  simp only [e,avg_add,avg_smul] at logH
+  change -s⁻¹*avg (fun a : Fin n → Bool => amplitude (countTrue a))+(-1)*negEntropy n ≤ _ at logH
+  have A := mul_le_mul_of_nonneg_left (amplitude_mean n) (inv_nonneg.mpr sp.le)
+  change _ ≤ s⁻¹*s at A
+  rw [inv_mul_cancel₀ sp.ne'] at A
+  dsimp only [s] at *;linarith
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Real Filter Finset Classical OMA.S_mo_208020
+open scoped Topology
+noncomputable section
+
+/-- An explicit lower bound at all positive lengths and all window sizes. -/
+theorem finite_lower {n d : ℕ} (hn : 0<n) :
+    exp (-log 2 - d*(1+log (1+√(n:ℝ)))) ≤ joint n d := by
+  let A := 1+√(n:ℝ)
+  have ap : 0<A := by dsimp [A];positivity
+  have he := entropy_lower hn
+  have E : exp (-(d:ℝ)*(1+log (2*A))) ≤ exp (d*negEntropy n) := by
+    apply exp_le_exp.mpr
+    nlinarith [mul_le_mul_of_nonneg_left he (Nat.cast_nonneg d : (0:ℝ)≤d)]
+  have hpow : (1/2:ℝ)^d = exp (-(d:ℝ)*log 2) := by
+    rw [neg_mul,exp_neg,exp_nat_mul,exp_log (by norm_num : (0:ℝ)<2)]
+    simp
+  have e : exp (-(d:ℝ)*(1+log (2*A))) =
+      (2*(1/2:ℝ)^d)*exp (-log 2-d*(1+log A)) := by
+    rw [hpow,log_mul (by norm_num : (2:ℝ)≠0) ap.ne']
+    calc
+      _ = exp (log 2) * exp (-(d:ℝ)*log 2) * exp (-log 2-d*(1+log A)) := by
+        rw [←exp_add,←exp_add];congr 1;ring
+      _ = _ := by rw [exp_log (by norm_num : (0:ℝ)<2)]
+  have const (M : Fin d → Fin n → Bool) :
+      exp (-log 2-d*(1+log A)) ≤ collision (profile M) := by
+    have B := E.trans (hamming_entropy_bound hn M)
+    rw [e] at B
+    exact le_of_mul_le_mul_left B (by positivity)
+  rw [joint_law hn]
+  rw [← avg_const (α:=Fin n → Bool) (exp (-log 2-d*(1+log (1+√(n:ℝ)))))]
+  exact avg_mono fun v => const (rotations hn v)
+
+def rootD (n : ℕ) := ⌊(n:ℝ)/logb 2 n⌋₊+1
+
+theorem root_joint {n : ℕ} (hn : 2≤n) : prob n = joint n (rootD n) := by
+  have np : 1<(n:ℝ) := by exact_mod_cast hn
+  have wp : 0 ≤ (n:ℝ)/logb 2 n := by
+    rw [Real.logb];exact div_nonneg (Nat.cast_nonneg n) (div_nonneg (log_pos np).le (log_pos (by norm_num : (1:ℝ)<2)).le)
+  have H (v : Fin n → Bool) (w : Fin n → Fin 3) :
+      (∀ i : ℕ,(i:ℝ) ≤ n/logb 2 n → C v w i=0) ↔ ∀ i : Fin (rootD n), C v w i=0 := by
+    constructor
+    · intro all i
+      exact all i ((Nat.le_floor_iff wp).mp (Nat.le_of_lt_succ i.isLt))
+    · intro all i hi
+      exact all ⟨i,Nat.lt_succ_of_le ((Nat.le_floor_iff wp).mpr hi)⟩
+  simp only [prob,joint,H]
+
+def slack (n : ℕ) := (1+log 2)*log 2 / log n +
+    (1+2*log 2)/(n:ℝ) + log n/(2*n)
+
+theorem slack_lim : Tendsto slack atTop (𝓝 0) := by
+  have hN := tendsto_natCast_atTop_atTop (R:=ℝ)
+  have a := (tendsto_const_nhds (x:=(1+log 2)*log 2)).div_atTop (tendsto_log_atTop.comp hN)
+  have b := (tendsto_const_nhds (x:=1+2*log 2)).div_atTop hN
+  have c := (isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp hN).div_const 2
+  apply (show Tendsto _ _ (𝓝 (0:ℝ)) by simpa using (a.add b).add c).congr
+  intro n;unfold slack;ring
+
+theorem original_lower {n : ℕ} (hn : 2≤n) :
+    exp (-(n:ℝ)*(log 2/2+slack n)) ≤ prob n := by
+  rw [root_joint hn]
+  apply le_trans _ (finite_lower (by omega))
+  apply exp_le_exp.mpr
+  have np : 1<(n:ℝ) := by exact_mod_cast hn
+  have l2 := log_pos (by norm_num : (1:ℝ)<2)
+  have ln := log_pos np
+  have sp := Real.sqrt_pos.mpr (by linarith : (0:ℝ)<n)
+  have sq1 : 1 ≤ √(n:ℝ) := (Real.one_le_sqrt).mpr np.le
+  have ls := Real.log_le_log (by positivity : 0<1+√(n:ℝ)) (show 1+√(n:ℝ) ≤ 2*√(n:ℝ) by linarith)
+  rw [Real.log_mul (by norm_num : (2:ℝ)≠0) sp.ne',Real.log_sqrt (Nat.cast_nonneg n)] at ls
+  have wt : (n:ℝ)/logb 2 n = n*log 2/log n := by rw [Real.logb,div_div_eq_mul_div]
+  have bd : (rootD n:ℝ) ≤ n*log 2/log n + 1 := by
+    unfold rootD;rw [wt,Nat.cast_add,Nat.cast_one]
+    exact add_le_add_left (Nat.floor_le (by positivity)) _
+  have pos : 0 ≤ 1+log 2+log n/2 := by linarith
+  have c₁ := mul_le_mul_of_nonneg_left ls (Nat.cast_nonneg (rootD n) : (0:ℝ)≤rootD n)
+  have c₂ := mul_le_mul_of_nonneg_right bd pos
+  have exactCost : (n:ℝ)*(log 2/2+slack n) = log 2 + (n*log 2/log n+1)*(1+log 2+log n/2) := by
+    unfold slack;field_simp [ln.ne',(by linarith : (n:ℝ)≠0)];ring
+  nlinarith
+
+/-- Any exponential upper bound of the exact form in the registered root
+must have c ≥ 2. Existence for larger c remains open. -/
+theorem exponent_obstruction {c : ℝ} (hc : 0<c)
+    (h : ∀ᶠ n : ℕ in atTop, prob n ≤ (2:ℝ)^(-(n:ℝ)/c)) : 2≤c := by
+  by_contra! small
+  have l2 := log_pos (by norm_num : (1:ℝ)<2)
+  have gap : 0 < log 2/c-log 2/2 := by
+    rw [sub_pos,div_lt_div_iff_of_pos_left l2 (by norm_num) hc];exact small
+  obtain ⟨n,hn,hu,hs⟩ := (eventually_ge_atTop 2 |>.and (h.and (slack_lim.eventually_lt_const gap))).exists
+  have np : 0<(n:ℝ) := by exact_mod_cast (show 0<n by omega)
+  have le := (original_lower hn).trans hu
+  rw [Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2)] at le
+  have bad := exp_le_exp.mp le
+  have ne : -(n:ℝ)/c*log 2 = -(n*(log 2/c)) := by ring
+  nlinarith [mul_lt_mul_of_pos_left hs np]
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Real MeasureTheory Finset Classical
+noncomputable section
+
+def normal (b m x : ℝ) := exp (-b*(x-m)^2) / sqrt (π/b)
+
+theorem normal_cont (b m : ℝ) : Continuous (normal b m) := by unfold normal;fun_prop
+
+theorem normal_mass {b : ℝ} (hb : 0<b) (m : ℝ) :
+    Integrable (normal b m) ∧ (∫ x : ℝ,normal b m x) = 1 := by
+  have Z : 0 < √(π/b) := by positivity
+  constructor
+  · exact ((integrable_exp_neg_mul_sq hb).comp_sub_right m).div_const _
+  · unfold normal
+    rw [integral_div,integral_sub_right_eq_self (fun x : ℝ => exp (-b*x^2)) m,integral_gaussian,div_self Z.ne']
+
+theorem cell_square (k m : ℝ) :
+    (∫ x in k-1/2..k+1/2,(x-m)^2) = (k-m)^2+1/12 := by
+  rw [intervalIntegral.integral_comp_sub_right (fun x : ℝ => x^2),integral_pow]
+  ring
+
+theorem cell_ineq {b p : ℝ} (hb : 0<b) (hp : 0≤p) (k m : ℝ) :
+    p*(1-log (sqrt (π/b))-log p-b*((k-m)^2+1/12)) ≤ ∫ x in k-1/2..k+1/2,normal b m x := by
+  have hI : k-1/2 ≤ k+1/2 := by linarith
+  by_cases pp : p=0
+  · rw [pp,zero_mul];apply intervalIntegral.integral_nonneg hI
+    intro x _;unfold normal;positivity
+  have zp : 0 < √(π/b) := by positivity
+  have pos := lt_of_le_of_ne hp (Ne.symm pp)
+  let L (x : ℝ) := p*((1-log (sqrt (π/b))-log p)+(-b)*(x-m)^2)
+  have e (x : ℝ) : L x ≤ normal b m x := by
+    have np : 0<normal b m x := by unfold normal;positivity
+    have H := Real.log_le_sub_one_of_pos (div_pos np pos)
+    rw [Real.log_div np.ne' pp,normal,Real.log_div (exp_ne_zero _) zp.ne',Real.log_exp] at H
+    have Hp := mul_le_mul_of_nonneg_right H hp
+    simp only [sub_mul,div_mul_cancel₀ _ pp,one_mul] at Hp
+    dsimp [L,normal];nlinarith only [Hp]
+  have J := intervalIntegral.integral_mono_on (μ:=volume) hI
+    ((by dsimp [L];fun_prop : Continuous L).intervalIntegrable _ _)
+    ((normal_cont b m).intervalIntegrable _ _) (fun x _ => e x)
+  unfold L at J
+  rw [intervalIntegral.integral_const_mul,intervalIntegral.integral_add
+    (intervalIntegrable_const) ((by fun_prop : Continuous (fun x : ℝ => -b*(x-m)^2)).intervalIntegrable _ _),
+    intervalIntegral.integral_const,intervalIntegral.integral_const_mul,cell_square] at J
+  simp only [smul_eq_mul] at J
+  linarith only [J]
+
+/-- The Gaussian variance bound of Massey (1988) for finite integer laws.
+The 1/12 term is the variance of a unit cell. -/
+theorem integer_entropy {α : Type*} [Fintype α] [Nonempty α] {n : ℕ}
+    (F : α → Fin (n+1)) (m : ℝ) {b : ℝ} (hb : 0<b) :
+    -log (sqrt (π/b))-b*(avg (fun x => ((F x).val-m)^2)+1/12) ≤
+      avg (fun x => log (atom F (F x))) := by
+  let B := log (sqrt (π/b))
+  let h (k : Fin (n+1)) := 1-B-log (atom F k)-b*((k.val-m)^2+1/12)
+  have bound (k : Fin (n+1)) := cell_ineq hb (atom_nonneg F k) k.val m
+  let a (j : ℕ) := (j:ℝ)-1/2
+  have e (j : ℕ) : a (j+1) = (j:ℝ)+1/2 := by dsimp [a];push_cast;ring
+  have Z : (∑ k : Fin (n+1), ∫ x in (k.val:ℝ)-1/2..(k.val:ℝ)+1/2,normal b m x) ≤ 1 := by
+    rw [Fin.sum_univ_eq_sum_range (fun k : ℕ => ∫ x in (k:ℝ)-1/2..(k:ℝ)+1/2,normal b m x)]
+    simp_rw [←e]
+    change (∑ k ∈ range (n+1),∫ x in a k..a (k+1),normal b m x) ≤ 1
+    rw [intervalIntegral.sum_integral_adjacent_intervals (fun k _ => (normal_cont b m).intervalIntegrable _ _),
+      intervalIntegral.integral_of_le (by dsimp [a];push_cast;linarith : a 0 ≤ a (n+1))]
+    exact (setIntegral_le_integral (normal_mass hb m).1 (Filter.Eventually.of_forall
+      (fun x => by unfold normal;positivity))).trans_eq (normal_mass hb m).2
+  have H : avg (fun x => h (F x)) ≤ 1 := by
+    rw [push_avg];apply le_trans _ Z
+    exact sum_le_sum (fun k _ => by simpa only [h,B,mul_comm (atom F k)] using bound k)
+  have eq (x : α) : h (F x) = (1-B-b/12) + ((-1)*log (atom F (F x))+(-b)*((F x).val-m)^2) := by
+    dsimp [h];ring
+  simp only [eq,avg_add,avg_const,avg_smul] at H
+  dsimp only [B] at H;linarith
+
+theorem bin_variance (n : ℕ) : avg (fun x : Fin n → Bool => ((countTrue x).val-(n:ℝ)/2)^2) = n/4 := by
+  have H := form_two (fun _ : Fin n => (1:ℝ))
+  simp only [form_count,variance,one_pow,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,mul_one] at H
+  have E (x : Fin n → Bool) : (2*((countTrue x).val:ℝ)-n)^2 =
+      4*(((countTrue x).val:ℝ)-(n:ℝ)/2)^2 := by ring
+  simp only [E,avg_smul] at H;linarith
+
+theorem sharp_entropy (n : ℕ) :
+    -log (sqrt (2*π*((n:ℝ)/4+1/12))) - 1/2 ≤ negEntropy n := by
+  let V : ℝ := (n:ℝ)/4+1/12
+  have vp : 0<V := by dsimp [V];positivity
+  have H := integer_entropy (countTrue (n:=n)) ((n:ℝ)/2) (b:=1/(2*V)) (by positivity)
+  rw [bin_variance] at H
+  change -log (sqrt (π/(1/(2*V))))-1/(2*V)*V ≤ negEntropy n at H
+  rw [show π/(1/(2*V)) = 2*π*V by field_simp,
+      show 1/(2*V)*V = 1/2 by field_simp] at H
+  exact H
+
+end
+end CyclicCollision
+
+namespace CyclicCollision
+open CyclicLocal Real Finset Classical
+noncomputable section
+
+def subsetBits (n : ℕ) : (Fin n → Bool) ≃ Finset (Fin n) where
+  toFun f := univ.filter (fun j => f j=true)
+  invFun s j := decide (j∈s)
+  left_inv f := by funext j;cases h : f j <;> simp [h]
+  right_inv s := by ext j;simp
+
+theorem binomial_mass (n : ℕ) (k : Fin (n+1)) :
+    binMass n k = n.choose k.val / (2:ℝ)^n := by
+  let g (s : Finset (Fin n)) : ℝ := if s.card=k.val then 1 else 0
+  have H (x : Fin n → Bool) :
+      (if countTrue x=k then (1:ℝ) else 0) = g (subsetBits n x) := by
+    have e : (countTrue x).val = (subsetBits n x).card := by
+      change (univ.filter (fun j => true=x j)).card = (univ.filter (fun j => x j=true)).card
+      apply congrArg Finset.card
+      apply filter_congr;intro j _;exact eq_comm
+    simp only [Fin.ext_iff,e,g]
+  unfold binMass atom
+  rw [avg_congr H,avg_equiv (subsetBits n) g,avg]
+  simp only [g,Finset.sum_boole]
+  have sets : univ.filter (fun s : Finset (Fin n) => s.card=k.val) = powersetCard k.val univ := by
+    ext t;simp
+  rw [sets,card_powersetCard];simp
+
+theorem uniform_sharp {n d : ℕ} (hn : 0<n) (M : Fin d → Fin n → Bool) :
+    (1/2:ℝ)*(2/(sqrt (2*π*((n:ℝ)/4+1/12))*exp (1/2:ℝ)))^d ≤ collision (profile M) := by
+  let Z := sqrt (2*π*((n:ℝ)/4+1/12))
+  have zp : 0<Z := by dsimp [Z];positivity
+  have lo := sharp_entropy n
+  have hi := hamming_entropy_bound hn M
+  have h := (exp_le_exp.mpr (mul_le_mul_of_nonneg_left lo
+    (Nat.cast_nonneg d : (0:ℝ)≤d))).trans hi
+  change exp (d*(-log Z-1/2)) ≤ _ at h
+  rw [exp_nat_mul,exp_sub,exp_neg,exp_log zp] at h
+  apply le_of_mul_le_mul_left (a:=2*(1/2:ℝ)^d) _ (by positivity)
+  apply le_trans _ h
+  change 2*(1/2:ℝ)^d*(1/2*(2/(Z*exp (1/2:ℝ)))^d) ≤ _
+  simp only [div_pow,mul_pow,one_pow,inv_pow]
+  field_simp [zp.ne',(exp_pos (1/2:ℝ)).ne']
+  exact le_rfl
+
+theorem joint_sharp {n d : ℕ} (hn : 0<n) :
+    (1/2:ℝ)*(2/(sqrt (2*π*((n:ℝ)/4+1/12))*exp (1/2:ℝ)))^d ≤ joint n d := by
+  rw [joint_law hn]
+  apply le_trans (le_of_eq (avg_const (α:=Fin n → Bool) _).symm)
+  exact avg_mono (fun v => uniform_sharp hn (rotations hn v))
+
+end
+end CyclicCollision
 
 namespace CyclicTrace
 open Finset Matrix
