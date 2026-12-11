@@ -1,0 +1,6 @@
+dimension 1 at n=27: Q=192
+dimension 2 at n=22: Q=11221
+dimension 3 at n=12: Q=2806
+dimension 4 at n=6: Q=57
+71 exact diagonal counts agree
+12 anisotropic log sums agree to the stated numerical tolerance
