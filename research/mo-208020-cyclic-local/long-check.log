@@ -1,0 +1,9 @@
+n=1 full probability 1/2  cyclotomic patterns 1
+n=2 full probability 3/8  cyclotomic patterns 2
+n=3 full probability 11/64  cyclotomic patterns 2
+n=4 full probability 69/512  cyclotomic patterns 4
+n=5 full probability 183/4096  cyclotomic patterns 2
+n=6 full probability 147/4096  cyclotomic patterns 7
+n=7 full probability 1437/131072  cyclotomic patterns 2
+n=8 full probability 20229/2097152  cyclotomic patterns 10
+Verified 90,114 rational prefix ranks through n=12

@@ -14,6 +14,12 @@ exponential upper-bound question. It identifies correlations with collisions
 of Hamming profiles and applies the coin-weighing entropy method and the
 Massey variance bound with the unit-cell correction.
 
+For long prefixes the base-two exponential rate tends to one if d/n tends
+to one. At prime lengths the conditional chance of another zero tends
+to one throughout the final sixteenth. The proof uses the cyclotomic
+approach to circulant singularity of Mark W. Meckes and two finite-alphabet
+subspace estimates, conditioning separately on sparse and dense lazy words.
+
 Source: https://mathoverflow.net/questions/208020
 Credit: @koganei. Sudharsan Rajendiran formalized the original random
 variables. Para1lel established the exact Fourier formula, following
@@ -2030,5 +2036,935 @@ theorem transfer_identity : OMA.R_mo_208020_R1.H1 := by
     positivity
 
 end CyclicTrace
+
+namespace CyclicLong
+open Finset Classical
+open CyclicLocal CyclicCollision
+noncomputable section
+
+def digit (b : Bool) : ℚ := if b then 1 else 0
+def spin (b : Bool) : ℚ := if b then 1 else -1
+
+theorem fiber_card {ι β : Type*} [Fintype β] [Fintype ι] [DecidableEq ι] {P : (ι → β) → Prop} [DecidablePred P]
+    (s : Finset ι) (h : ∀ a b, P a → P b → (∀ j ∉ s,a j=b j) → a=b) :
+    (univ.filter P).card ≤ (Fintype.card β)^(Fintype.card ι - s.card) := by
+  classical
+  let X := {x : ι → β // x ∈ univ.filter P}
+  let f (x : X) : ((sᶜ : Finset ι) → β) := fun j => x.val j
+  have hf : Function.Injective f := by
+    intro x y e
+    apply Subtype.ext
+    exact h _ _ (mem_filter.mp x.property).2 (mem_filter.mp y.property).2
+      (fun j hj => congrFun e ⟨j,mem_compl.mpr hj⟩)
+  simpa only [X,Fintype.card_coe,Fintype.card_fun,card_compl] using Fintype.card_le_of_injective f hf
+
+theorem fiber_avg {ι : Type*} [Fintype ι] [DecidableEq ι] (P : (ι → Bool) → Prop) [DecidablePred P]
+    (s : Finset ι) (h : ∀ a b, P a → P b → (∀ j ∉ s,a j=b j) → a=b) :
+    avg (fun a => if P a then (1:ℝ) else 0) ≤ (1/2:ℝ)^s.card := by
+  classical
+  have H := fiber_card s h
+  have N : s.card ≤ Fintype.card ι := card_le_univ s
+  unfold avg
+  rw [sum_boole]
+  simp only [Fintype.card_fun,Fintype.card_bool,Nat.cast_pow,Nat.cast_ofNat]
+  apply (div_le_iff₀ (by positivity)).2
+  rw [show Fintype.card ι = (Fintype.card ι - s.card) + s.card by omega,pow_add]
+  have e : (1/2:ℝ)^s.card * (2^(Fintype.card ι - s.card) * 2^s.card) = 2^(Fintype.card ι - s.card) := by
+    rw [mul_left_comm,←mul_pow];norm_num
+  rw [e]
+  exact_mod_cast H
+
+theorem profile_linear {n d : ℕ} (M : Fin d → Fin n → Bool) {a b : Fin n → Bool}
+    (h : profile M a = profile M b) :
+    ∑ j, (digit (a j)-digit (b j)) • (fun i => spin (M i j)) = (0 : Fin d → ℚ) := by
+  ext i
+  have e := congrArg (fun f : Fin d → Fin (n+1) => ((f i).val : ℤ)) h
+  change ((score _ _).val:ℤ)=((score _ _).val:ℤ) at e
+  rw [score_val,score_val] at e
+  have eq : ∑ j,(if M i j=a j then (1:ℚ) else 0) = ∑ j,(if M i j=b j then (1:ℚ) else 0) := by
+    exact_mod_cast e
+  change (∑ j,(digit (a j)-digit (b j)) • (fun i => spin (M i j) : Fin d → ℚ)) i=0
+  rw [Finset.sum_apply]
+  convert! sub_eq_zero.mpr eq using 1
+  rw [←sum_sub_distrib]
+  apply sum_congr rfl;intro j _
+  cases h₀ : M i j <;> cases h₁ : a j <;> cases h₂ : b j <;> norm_num [digit,spin,h₀,h₁,h₂]
+
+theorem pivot_separates {n d : ℕ} {β : Type*} (A : Matrix (Fin d) (Fin n) ℚ)
+    (enc : β → ℚ) (inj : Function.Injective enc) :
+    ∃ s : Finset (Fin n), A.rank=s.card ∧ ∀ x y : Fin n → β,
+      (∑ j, (enc (x j)-enc (y j)) • A.col j) = 0 →
+      (∀ j ∉ s,x j=y j) → x=y := by
+  classical
+  obtain ⟨t,_,_,hspan,hi⟩ := exists_linearIndepOn_extension
+    (linearIndepOn_empty (R:=ℚ) (v:=A.col)) (Set.empty_subset Set.univ)
+  let s := t.toFinset
+  have er : Set.range (fun j : s => A.col j.val) = A.col '' t := by ext x;simp [s]
+  have ei : LinearIndependent ℚ (fun j : s => A.col j.val) := by
+    let e (j : s) : t := ⟨j,Set.mem_toFinset.mp j.property⟩
+    exact hi.comp e (fun _ _ h => Subtype.ext (congrArg (fun j : t => j.val) h))
+  have sp : Submodule.span ℚ (A.col '' t) = Submodule.span ℚ (Set.range A.col) := by
+    apply le_antisymm
+    · exact Submodule.span_mono (Set.image_subset_range _ _)
+    · exact Submodule.span_le.mpr (by simpa using hspan)
+  have rk : A.rank = s.card := by
+    rw [Matrix.rank_eq_finrank_span_cols,←sp,←er]
+    simpa only [Set.finrank,Fintype.card_coe] using (linearIndependent_iff_card_eq_finrank_span.mp ei).symm
+  refine ⟨s,rk,?_⟩
+  intro x y H outside
+  have e : (∑ j : s, (enc (x j)-enc (y j)) • A.col j) = 0 := by
+    rw [Finset.sum_coe_sort s (fun j => (enc (x j)-enc (y j)) • A.col j)]
+    rw [←H]
+    apply sum_subset (subset_univ s)
+    intro j _ hj;simp [outside j hj]
+  have zero := Fintype.linearIndependent_iff.mp ei (fun j => enc (x j)-enc (y j)) e
+  funext j
+  by_cases h : j ∈ s
+  · have z := zero ⟨j,h⟩
+    change enc (x j)-enc (y j)=0 at z
+    exact inj (sub_eq_zero.mp z)
+  · exact outside j h
+
+theorem slice_card {n d : ℕ} {β : Type*} [Fintype β] (A : Matrix (Fin d) (Fin n) ℚ)
+    (enc : β → ℚ) (inj : Function.Injective enc) (P : (Fin n → β) → Prop) [DecidablePred P]
+    (h : ∀ x y,P x → P y → (∑ j,(enc (x j)-enc (y j)) • A.col j)=0) :
+    (univ.filter P).card ≤ (Fintype.card β)^(n-A.rank) := by
+  obtain ⟨s,rk,H⟩ := pivot_separates A enc inj
+  rw [rk]
+  simpa only [Fintype.card_fin] using fiber_card s (fun x y hx hy => H x y (h x y hx hy))
+
+set_option maxHeartbeats 900000 in
+theorem profile_fiber {n d : ℕ} (M : Fin d → Fin n → Bool) (b : Fin n → Bool) :
+    avg (fun a => if profile M a=profile M b then (1:ℝ) else 0) ≤
+      (1/2:ℝ)^(Matrix.of (fun i j => spin (M i j))).rank := by
+  classical
+  let A := Matrix.of (fun i j => spin (M i j))
+  have inj : Function.Injective digit := by
+    intro a b h;cases a <;> cases b <;> norm_num [digit] at *
+  obtain ⟨s,rk,H⟩ := pivot_separates A digit inj
+  change _ ≤ (1/2:ℝ)^A.rank
+  rw [rk]
+  refine @fiber_avg _ _ (instDecidableEqFin n) (fun a => profile M a=profile M b) _ s ?_
+  intro x y hx hy
+  exact H x y (profile_linear M (hx.trans hy.symm))
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical Polynomial CyclicLocal
+noncomputable section
+
+def signPoly {n : ℕ} (v : Fin n → Bool) : ℚ[X] := ofFn n (fun i => spin (v i))
+def inactive {n : ℕ} (v : Fin n → Bool) := n.divisors.filter (fun k => cyclotomic k ℚ ∣ signPoly v)
+def degSum (s : Finset ℕ) := ∑ k ∈ s,Nat.totient k
+def factor (s : Finset ℕ) : ℚ[X] := ∏ k ∈ s,cyclotomic k ℚ
+
+theorem factor_dvd {s : Finset ℕ} {p : ℚ[X]} (h : ∀ k ∈ s,cyclotomic k ℚ ∣ p) :
+    factor s ∣ p :=
+  Finset.prod_dvd_of_coprime (fun _ _ _ _ hne => cyclotomic.isCoprime_rat hne) h
+
+theorem factor_degree (s : Finset ℕ) : (factor s).natDegree = degSum s := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [factor,degSum]
+  | @insert k s hk ih =>
+    have nz : factor s ≠ 0 := prod_ne_zero_iff.mpr (fun i _ => cyclotomic_ne_zero i ℚ)
+    simp only [factor,prod_insert hk,degSum,sum_insert hk] at ih ⊢
+    dsimp [factor] at nz
+    rw [natDegree_mul (cyclotomic_ne_zero k ℚ) nz,natDegree_cyclotomic,ih]
+
+theorem sum_le_n {n : ℕ} {s : Finset ℕ} (h : s ⊆ n.divisors) : degSum s ≤ n := by
+  rw [←Nat.sum_totient n]
+  exact sum_le_sum_of_subset_of_nonneg h (fun _ _ _ => Nat.zero_le _)
+
+theorem degree_partition {n : ℕ} {s : Finset ℕ} (h : s ⊆ n.divisors) :
+    degSum (n.divisors \ s) + degSum s = n := by
+  exact (sum_sdiff (f:=Nat.totient) h).trans (Nat.sum_totient n)
+
+theorem inactive_avg {n : ℕ} (s : Finset ℕ) (hs : s ⊆ n.divisors) :
+    avg (fun v : Fin n → Bool => if inactive v=s then (1:ℝ) else 0) ≤ (1/2:ℝ)^(degSum s) := by
+  let d := degSum s
+  let e : Fin d ↪ Fin n := Fin.castLEEmb (sum_le_n hs)
+  let t := univ.map e
+  have ct : t.card=d := by simp [t]
+  rw [←show t.card=degSum s from ct]
+  apply fiber_avg _ t
+  intro x y hx hy outside
+  let p := signPoly x-signPoly y
+  have dvdP : factor s ∣ p := by
+    apply factor_dvd
+    intro k hk
+    exact dvd_sub ((mem_filter.mp (hx ▸ hk : k ∈ inactive x)).2)
+      ((mem_filter.mp (hy ▸ hk : k ∈ inactive y)).2)
+  have zero : p=0 := by
+    by_contra hz
+    have le : d ≤ p.natDegree := by simpa [d,factor_degree] using natDegree_le_of_dvd dvdP hz
+    have nz := leadingCoeff_ne_zero.mpr hz
+    rw [←coeff_natDegree] at nz
+    apply nz
+    generalize hi : p.natDegree = m at le ⊢
+    dsimp only [p,signPoly]
+    rw [coeff_sub]
+    by_cases h : m < n
+    · simp only [ofFn_coeff_eq_val_of_lt _ h]
+      apply sub_eq_zero.mpr
+      apply congrArg spin
+      apply outside
+      intro hmem
+      rcases mem_map.mp hmem with ⟨i,_,hi⟩
+      have hi' : i.val = m := congrArg Fin.val hi
+      omega
+    · simp [ofFn_coeff_eq_zero_of_ge _ (Nat.le_of_not_gt h)]
+  have eq := injective_ofFn n (sub_eq_zero.mp zero : signPoly x=signPoly y)
+  funext j;have z := congrFun eq j
+  cases a : x j <;> cases b : y j <;> norm_num [a,b,spin] at *
+
+theorem aeval_word {n : ℕ} (a : Fin n → ℚ) (z : ℂ) :
+    aeval z (ofFn n a) = ∑ j, (a j : ℂ)*z^j.val := by
+  rw [ofFn_eq_sum_monomial,map_sum]
+  simp [aeval_monomial]
+
+theorem cyclo_at {k : ℕ} (hk : 0<k) {z : ℂ} (hz : IsPrimitiveRoot z k) (p : ℚ[X]) :
+    cyclotomic k ℚ ∣ p ↔ aeval z p=0 := by
+  rw [cyclotomic_eq_minpoly_rat hz hk,minpoly.dvd_iff]
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical Polynomial CyclicLocal CyclicCollision
+noncomputable section
+
+theorem pow_reduce {n : ℕ} {t : ℂ} (h : t^n=1) (a : ℕ) : t^(a%n)=t^a := by
+  conv_rhs => rw [←Nat.mod_add_div a n,pow_add,pow_mul,h,one_pow,mul_one]
+
+theorem shift_fourier {n : ℕ} [NeZero n] (v : Fin n → ℚ) (z : ℂ) (hz : z≠0)
+    (hn : z^n=1) (i : ℕ) :
+    (∑ j : Fin n, (v (j+(Fin.ofNat n i)) : ℂ)*(z⁻¹)^j.val) =
+      z^i * aeval z⁻¹ (ofFn n v) := by
+  rw [aeval_word]
+  let f (j : Fin n) := (v j : ℂ)*(z⁻¹)^j.val
+  have sp : (∑ j : Fin n,f (j+(Fin.ofNat n i))) = ∑ j,f j := Equiv.sum_comp (Equiv.addRight (Fin.ofNat n i)) f
+  change _ = z^i * ∑ j,f j
+  rw [←sp,mul_sum]
+  apply sum_congr rfl
+  intro j _
+  have ep : (z⁻¹)^(j+(Fin.ofNat n i)).val=(z⁻¹)^j.val * (z⁻¹)^i := by
+    change (z⁻¹)^((j.val+i%n)%n)=_
+    rw [Nat.add_mod_mod,pow_reduce (by rw [inv_pow,hn,inv_one]),pow_add]
+  unfold f
+  rw [ep,inv_pow,inv_pow]
+  field_simp
+
+def orbit {n} (hn : 0<n) (v : Fin n → ℚ) (d : ℕ) : Matrix (Fin d) (Fin n) ℚ :=
+  Matrix.of (fun i j => v ⟨(j.val+i.val)%n,Nat.mod_lt _ hn⟩)
+
+theorem orbit_independent {n d : ℕ} (hn : 0<n) (v : Fin n → ℚ) (s : Finset ℕ)
+    (hs : s ⊆ n.divisors) (hactive : ∀ k ∈ s,¬cyclotomic k ℚ ∣ ofFn n v) (hd : d ≤ degSum s) :
+    LinearIndependent ℚ (orbit hn v d).row := by
+  classical
+  let : NeZero n := ⟨hn.ne'⟩
+  rw [Fintype.linearIndependent_iff]
+  intro a h i
+  have vanish (j : Fin n) : ∑ l : Fin d,a l*v (j+(Fin.ofNat n l.val))=0 := by
+    have e := congrFun h j
+    simp only [Finset.sum_apply,Pi.smul_apply,Pi.zero_apply,smul_eq_mul] at e
+    convert! e using 2 with l
+    congr 2
+    apply Fin.ext
+    simp [Fin.val_add,Fin.ofNat]
+  have dv : factor s ∣ ofFn d a := by
+    apply factor_dvd
+    intro k hk
+    have hk₁ := hs hk
+    have kp := Nat.pos_of_mem_divisors hk₁
+    let z := Complex.exp (2*Real.pi*Complex.I/k)
+    have prim : IsPrimitiveRoot z k := Complex.isPrimitiveRoot_exp k kp.ne'
+    have nz : z ≠ 0 := Complex.exp_ne_zero _
+    have zn : z^n=1 := (prim.pow_eq_one_iff_dvd n).mpr (Nat.dvd_of_mem_divisors hk₁)
+    have active : aeval z⁻¹ (ofFn n v) ≠ 0 := by
+      intro e;exact hactive k hk ((cyclo_at kp prim.inv _).mpr e)
+    apply (cyclo_at kp prim _).mpr
+    rw [aeval_word]
+    apply (mul_left_inj' active).mp
+    rw [zero_mul]
+    rw [sum_mul]
+    calc
+      _ = ∑ l : Fin d, (a l : ℂ) * (∑ j : Fin n,(v (j+(Fin.ofNat n l.val)) : ℂ)*(z⁻¹)^j.val) := by
+        apply sum_congr rfl;intro l _;rw [shift_fourier v z nz zn];ring
+      _ = ∑ j : Fin n,(∑ l : Fin d,(a l:ℂ)*(v (j+(Fin.ofNat n l.val)) : ℂ))*(z⁻¹)^j.val := by
+        simp only [mul_sum,sum_mul,mul_assoc];rw [sum_comm]
+      _ = 0 := by
+        apply sum_eq_zero;intro j _
+        have e := congrArg (fun q : ℚ => (q:ℂ)) (vanish j)
+        push_cast at e
+        rw [e,zero_mul]
+  have zero : ofFn d a=0 := by
+    by_contra hz
+    have dl := natDegree_le_of_dvd dv hz
+    rw [factor_degree] at dl
+    have := ofFn_natDegree_lt (Nat.pos_of_ne_zero (ne_zero_of_ofFn_ne_zero hz)) a
+    omega
+  have eq := injective_ofFn d (zero.trans (ofFn_zero d).symm)
+  exact congrFun eq i
+
+theorem active_independent {n d : ℕ} (hn : 0<n) (v : Fin n → Bool)
+    (hd : d ≤ degSum (n.divisors \ inactive v)) :
+    LinearIndependent ℚ (Matrix.of (fun i : Fin d => fun j => spin (rotations hn v i j))).row := by
+  apply orbit_independent hn (fun j => spin (v j)) _ sdiff_subset _ hd
+  intro k hk dvd
+  exact (mem_sdiff.mp hk).2 (mem_filter.mpr ⟨(mem_sdiff.mp hk).1,dvd⟩)
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical CyclicLocal CyclicCollision
+noncomputable section
+
+def fixed {n} (hn : 0<n) (v : Fin n → Bool) (m : ℕ) :=
+  collision (profile (rotations hn v : Fin m → Fin n → Bool))
+
+theorem fixed_prefix {n} (hn : 0<n) (v : Fin n → Bool) {d m : ℕ}
+    (hd : d ≤ m) : fixed hn v m ≤ fixed hn v d := by
+  unfold fixed collision
+  apply avg_mono;intro x;apply avg_mono;intro y
+  split_ifs with h h' h' <;> try norm_num
+  exfalso
+  apply h'
+  funext i
+  exact congrFun h (Fin.castLE hd i)
+
+theorem fixed_bound {n} (hn : 0<n) (v : Fin n → Bool) {d m : ℕ}
+    (hd : d ≤ m) (hr : d ≤ degSum (n.divisors \ inactive v)) :
+    fixed hn v m ≤ (1/2:ℝ)^d := by
+  apply (fixed_prefix hn v hd).trans
+  have L := (active_independent hn v hr).rank_matrix
+  simp only [Fintype.card_fin] at L
+  unfold fixed collision
+  rw [←avg_const (α:=Fin n → Bool) ((1/2:ℝ)^d)]
+  apply avg_mono;intro x
+  have e := profile_fiber (rotations hn v : Fin d → Fin n → Bool) x
+  rw [L] at e
+  simpa only [eq_comm (a:=profile (rotations hn v) x)] using e
+
+def term {n : ℕ} (v : Fin n → Bool) (s : Finset ℕ) : ℝ :=
+  (1/2:ℝ)^(degSum (n.divisors \ s)) * if inactive v = s then 1 else 0
+
+theorem self_term {n} (v : Fin n → Bool) :
+    (∑ s ∈ n.divisors.powerset,term v s) = (1/2:ℝ)^(degSum (n.divisors \ inactive v)) := by
+  have h : inactive v ∈ n.divisors.powerset := mem_powerset.mpr (filter_subset _ _)
+  simp [term,mul_ite,h]
+
+theorem mean_terms {n : ℕ} :
+    avg (fun v : Fin n → Bool => ∑ s ∈ n.divisors.powerset,term v s) ≤
+      (2:ℝ)^n.divisors.card*(1/2:ℝ)^n := by
+  let p := n.divisors.powerset
+  have each (s : p) : avg (fun v : Fin n → Bool => term v s) ≤ (1/2:ℝ)^n := by
+    have hs := mem_powerset.mp s.property
+    unfold term
+    rw [avg_smul]
+    apply (mul_le_mul_of_nonneg_left (inactive_avg s hs) (show 0 ≤ (1/2:ℝ)^(degSum (n.divisors \ s.val)) by positivity)).trans_eq
+    rw [←pow_add,degree_partition hs]
+  change avg (fun v : Fin n → Bool => ∑ s ∈ p,term v s) ≤ _
+  have e (v : Fin n → Bool) : (∑ s ∈ p,term v s) = ∑ s : p,term v s.val :=
+    (sum_coe_sort p (fun s => term v s)).symm
+  simp_rw [e,avg_sum]
+  exact (sum_le_sum (fun s _ => each s)).trans_eq (by simp [p,card_powerset])
+
+theorem joint_upper {n : ℕ} (hn : 0<n) (m : ℕ) :
+    joint n m ≤ (1/2:ℝ)^m + (2:ℝ)^n.divisors.card*(1/2:ℝ)^n := by
+  rw [joint_law hn]
+  have H (v : Fin n → Bool) : fixed hn v m ≤ (1/2:ℝ)^m + ∑ s ∈ n.divisors.powerset,term v s := by
+    rw [self_term]
+    by_cases e : m ≤ degSum (n.divisors \ inactive v)
+    · exact (fixed_bound hn v le_rfl e).trans (le_add_of_nonneg_right (by positivity))
+    · exact (fixed_bound hn v (le_of_not_ge e) le_rfl).trans (le_add_of_nonneg_left (by positivity))
+  exact (avg_mono H).trans (by rw [avg_add,avg_const];gcongr;exact mean_terms)
+
+theorem full_upper {n : ℕ} (hn : 0<n) :
+    joint n n ≤ (2:ℝ)^n.divisors.card*(1/2:ℝ)^n := by
+  rw [joint_law hn]
+  apply le_trans _ mean_terms
+  apply avg_mono;intro v
+  rw [self_term]
+  exact fixed_bound hn v (sum_le_n sdiff_subset) le_rfl
+
+theorem fixed_diagonal_lower {n : ℕ} (hn : 0<n) (v : Fin n → Bool) (m : ℕ) :
+    (1/2:ℝ)^n ≤ fixed hn v m := by
+  unfold fixed
+  unfold collision
+  apply (le_of_eq (avg_const (α:=Fin n → Bool) _).symm).trans
+  apply avg_mono;intro a
+  have e : avg (fun b : Fin n → Bool => if a=b then (1:ℝ) else 0) = (1/2:ℝ)^n := by
+    simp [avg]
+  rw [←e]
+  apply avg_mono;intro b
+  by_cases h : a=b
+  · simp [h]
+  · simp [h];split_ifs <;> norm_num
+
+
+theorem diagonal_lower {n : ℕ} (hn : 0<n) (m : ℕ) :
+    (1/2:ℝ)^n ≤ joint n m := by
+  rw [joint_law hn]
+  apply (le_of_eq (avg_const (α:=Fin n → Bool) _).symm).trans
+  exact avg_mono (fun v => fixed_diagonal_lower hn v m)
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Real Filter Finset Classical CyclicLocal
+open scoped Topology
+noncomputable section
+
+theorem divisor_count (n : ℕ) : n.divisors.card ≤ 2*(n.sqrt+1) := by
+  let s := range (n.sqrt+1)
+  have sub : n.divisors ⊆ s ∪ s.image (n / ·) := by
+    intro d hd
+    have dvd := Nat.dvd_of_mem_divisors hd
+    have nn := Nat.ne_zero_of_mem_divisors hd
+    by_cases small : d ≤ n.sqrt
+    · exact mem_union_left _ (mem_range.mpr (by omega))
+    · apply mem_union_right;apply mem_image.mpr
+      refine ⟨n/d,mem_range.mpr ?_,Nat.div_div_self dvd nn⟩
+      by_contra! big
+      have e := Nat.mul_le_mul big (show n.sqrt+1 ≤ d by omega)
+      rw [Nat.div_mul_cancel dvd] at e
+      exact (Nat.lt_succ_sqrt n).not_ge e
+  exact (card_le_card sub).trans ((card_union_le _ _).trans
+    ((Nat.add_le_add_left card_image_le s.card).trans_eq (by simp [s,two_mul])))
+
+theorem divisor_density : Tendsto (fun n : ℕ => (n.divisors.card:ℝ)/n) atTop (𝓝 0) := by
+  have N := tendsto_natCast_atTop_atTop (R:=ℝ)
+  have t := (tendsto_const_nhds (x:=(1:ℝ))).div_atTop (Real.tendsto_sqrt_atTop.comp N)
+  have u := (tendsto_const_nhds (x:=(1:ℝ))).div_atTop N
+  have H : Tendsto (fun n : ℕ => 2*(1/√(n:ℝ)+1/n)) atTop (𝓝 0) := by
+    simpa using (t.add u).const_mul 2
+  apply squeeze_zero (fun n => by positivity) _ H
+  intro n
+  have h : (n.sqrt:ℝ) ≤ √(n:ℝ) := by
+    apply (Real.le_sqrt (by positivity) (by positivity)).mpr
+    exact_mod_cast Nat.sqrt_le' n
+  have e : (n.divisors.card:ℝ) ≤ 2*((n.sqrt:ℝ)+1) := by exact_mod_cast divisor_count n
+  rw [←Real.sqrt_div_self']
+  calc
+    _ ≤ (2*(√(n:ℝ)+1))/(n:ℝ) := div_le_div_of_nonneg_right (by linarith) (by positivity)
+    _ = _ := by ring
+
+theorem rate_bounds {n m : ℕ} (hn : 0<n) (hm : m≤n) :
+    (m:ℝ)/n - (1/n + (n.divisors.card:ℝ)/n) ≤ -Real.log (joint n m)/((n:ℝ)*Real.log 2) ∧
+    -Real.log (joint n m)/((n:ℝ)*Real.log 2) ≤ 1 := by
+  have np : (0:ℝ)<n := by exact_mod_cast hn
+  have lp := Real.log_pos (by norm_num : (1:ℝ)<2)
+  have jp := joint_pos n m
+  have A := Real.log_le_log (by positivity) (diagonal_lower hn m)
+  have weak : joint n m ≤ 2*((2:ℝ)^n.divisors.card*(1/2:ℝ)^m) := by
+    have h : (1/2:ℝ)^n ≤ (1/2:ℝ)^m := pow_le_pow_of_le_one (by norm_num) (by norm_num) hm
+    have t : 1 ≤ (2:ℝ)^n.divisors.card := one_le_pow₀ (by norm_num)
+    apply (joint_upper hn m).trans
+    nlinarith [mul_le_mul_of_nonneg_right t (show 0≤(1/2:ℝ)^m by positivity),
+      mul_le_mul_of_nonneg_left h (show 0≤(2:ℝ)^n.divisors.card by positivity)]
+  have B := Real.log_le_log jp weak
+  rw [Real.log_mul (by norm_num) (by positivity),Real.log_mul (by positivity) (by positivity),
+    Real.log_pow,Real.log_pow] at B
+  rw [Real.log_pow] at A
+  have loghalf : Real.log (1/2:ℝ) = -Real.log 2 := by rw [Real.log_div (by norm_num) (by norm_num)];simp
+  rw [loghalf] at A B
+  constructor
+  · apply (le_div_iff₀ (mul_pos np lp)).mpr
+    calc
+      _ = (((m:ℝ)-1-n.divisors.card)*Real.log 2) := by field_simp;ring
+      _ ≤ _ := by linarith
+  · apply (div_le_iff₀ (mul_pos np lp)).mpr;linarith
+
+/-- The base-two negative logarithmic probability per site tends to one when
+the fraction of observed cyclic correlations tends to one. -/
+theorem near_full_rate (m : ℕ → ℕ) (hm : ∀ᶠ n in atTop,m n≤n)
+    (hd : Tendsto (fun n : ℕ => (m n:ℝ)/n) atTop (𝓝 1)) :
+    Tendsto (fun n : ℕ => -Real.log (joint n (m n))/((n:ℝ)*Real.log 2)) atTop (𝓝 1) := by
+  have u := (tendsto_const_nhds (x:=(1:ℝ))).div_atTop (tendsto_natCast_atTop_atTop (R:=ℝ))
+  have lo := hd.sub (u.add divisor_density)
+  have both := (eventually_ge_atTop 1).and hm |>.mono (fun n h => rate_bounds h.1 h.2)
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' (by simpa using lo) tendsto_const_nhds
+    (both.mono (fun _ h => h.1)) (both.mono (fun _ h => h.2))
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical Polynomial CyclicLocal CyclicCollision
+noncomputable section
+
+def flat {n : ℕ} (v : Fin n → Bool) : Prop := ∃ b, v=fun _ => b
+
+theorem odd_active_one {n : ℕ} (hn : Odd n) (v : Fin n → Bool) :
+    ¬cyclotomic 1 ℚ ∣ signPoly v := by
+  intro dv
+  have h := (cyclo_at (k:=1) (by decide) (IsPrimitiveRoot.one (M:=ℂ)) (signPoly v)).mp dv
+  rw [signPoly,aeval_word] at h
+  simp only [one_pow,mul_one] at h
+  let s := univ.filter (fun j : Fin n => v j = true)
+  have atom (j : Fin n) : (spin (v j):ℂ) = 2*(if v j=true then 1 else 0)-1 := by
+    cases hh : v j <;> norm_num [spin]
+  simp_rw [atom] at h
+  rw [sum_sub_distrib,←mul_sum,sum_boole] at h
+  have e : (n:ℂ)=2*(s.card:ℂ) := by simpa [s] using (sub_eq_zero.mp h).symm
+  have en : n=2*s.card := by exact_mod_cast e
+  obtain ⟨k,hk⟩ := hn
+  omega
+
+theorem prime_factor_constant {p : ℕ} (hp : p.Prime) (v : Fin p → ℚ)
+    (h : cyclotomic p ℚ ∣ ofFn p v) : ∃ c, ∀ j,v j=c := by
+  let : Fact p.Prime := ⟨hp⟩
+  by_cases sn : ofFn p v=0
+  · refine ⟨0,?_⟩
+    exact congrFun (injective_ofFn p (sn.trans (ofFn_zero p).symm))
+  obtain ⟨q,hq⟩ := h
+  have qn : q≠0 := by intro e;apply sn;simp [hq,e]
+  have hdeg := ofFn_natDegree_lt hp.pos v
+  change (ofFn p v).natDegree < p at hdeg
+  rw [hq,natDegree_mul (cyclotomic_ne_zero p ℚ) qn,natDegree_cyclotomic,Nat.totient_prime hp] at hdeg
+  have dq := eq_C_of_natDegree_eq_zero (show q.natDegree=0 by have := hp.pos;omega)
+  have coef (j : Fin p) : v j=q.coeff 0 := by
+    have e := congrArg (fun f : ℚ[X] => f.coeff j.val) hq
+    conv_rhs at e => rw [dq,cyclotomic_prime,mul_comm,coeff_C_mul,finsetSum_coeff]
+    simpa [coeff_X_pow,j.isLt] using e
+  exact ⟨q.coeff 0,coef⟩
+
+theorem prime_factor_flat {p : ℕ} (hp : p.Prime) (v : Fin p → Bool)
+    (h : cyclotomic p ℚ ∣ signPoly v) : flat v := by
+  let i₀ : Fin p := ⟨0,hp.pos⟩
+  obtain ⟨c,coef⟩ := prime_factor_constant hp (fun j => spin (v j)) h
+  refine ⟨v i₀,?_⟩
+  funext j
+  have e := (coef j).trans (coef i₀).symm
+  cases h₁ : v j <;> cases h₂ : v i₀ <;> norm_num [spin,h₁,h₂] at *
+
+theorem nonflat_full {p : ℕ} (hp : p.Prime) (ho : Odd p) {v : Fin p → Bool} (h : ¬flat v) :
+    fixed hp.pos v p = (1/2:ℝ)^p := by
+  have hi : inactive v=∅ := by
+    apply eq_empty_iff_forall_notMem.mpr
+    intro k hk
+    obtain ⟨d,dv⟩ := mem_filter.mp hk
+    rw [hp.divisors] at d
+    rcases mem_insert.mp d with rfl | hit
+    · exact odd_active_one ho v dv
+    · have := mem_singleton.mp hit
+      subst k
+      exact h (prime_factor_flat hp v dv)
+  apply le_antisymm _ (fixed_diagonal_lower hp.pos v p)
+  apply fixed_bound hp.pos v le_rfl
+  simp [hi,degSum,Nat.sum_totient]
+
+def rowMass (n : ℕ) : ℝ := (2*n).choose n / (4:ℝ)^n
+
+theorem score_collision {n : ℕ} (v : Fin n → Bool) : collision (score v) = rowMass n := by
+  rw [collision_sum]
+  have e (y : Fin (n+1)) : atom (score v) y = n.choose y.val/(2:ℝ)^n := by
+    rw [←binomial_mass]
+    exact score_law v (fun k => if k=y then 1 else 0)
+  simp only [e,div_pow,←sum_div]
+  have id : (∑ i : Fin (n+1),(n.choose i.val:ℝ)^2) = ((2*n).choose n:ℝ) := by
+    exact_mod_cast (Fin.sum_univ_eq_sum_range (fun i => n.choose i ^ 2) (n+1)).trans (Nat.sum_range_choose_sq n)
+  rw [id]
+  unfold rowMass
+  rw [←pow_mul,pow_mul']
+  norm_num
+
+theorem flat_fixed {n m : ℕ} (hm : 0 < m) (hn : 0<n) {v : Fin n → Bool} (h : flat v) :
+    fixed hn v m = rowMass n := by
+  obtain ⟨b,rfl⟩ := h
+  rw [←score_collision (fun _ : Fin n => b)]
+  unfold fixed collision
+  apply avg_congr;intro x;apply avg_congr;intro y
+  congr 1
+  apply propext
+  constructor
+  · intro e;exact congrFun e ⟨0,hm⟩
+  · intro e;funext j;exact e
+
+theorem flat_full {n : ℕ} (hn : 0<n) {v : Fin n → Bool} (h : flat v) :
+    fixed hn v n = rowMass n := flat_fixed hn hn h
+
+theorem flat_probability {n : ℕ} (hn : 0<n) :
+    avg (fun v : Fin n → Bool => if flat v then (1:ℝ) else 0)=2*(1/2:ℝ)^n := by
+  let t : Finset (Fin n → Bool) := {fun _ => true, fun _ => false}
+  have dist : (fun _ : Fin n => true) ≠ (fun _ => false) := by
+    intro h;exact Bool.noConfusion (congrFun h ⟨0,hn⟩)
+  have eq : (univ.filter (fun v : Fin n → Bool => flat v))=t := by
+    ext v
+    simp only [t,mem_filter,mem_univ,true_and,mem_insert,mem_singleton]
+    constructor
+    · rintro ⟨b,rfl⟩;cases b <;> simp
+    · rintro (rfl|rfl) <;> exact ⟨_,rfl⟩
+  unfold avg
+  rw [sum_boole,eq]
+  simp [t,dist,div_eq_mul_inv]
+
+/-- At odd prime length the only singular sign words are the two constants. -/
+theorem odd_prime_full {p : ℕ} (hp : p.Prime) (ho : Odd p) :
+    joint p p = (1-2*(1/2:ℝ)^p)*(1/2:ℝ)^p + 2*(1/2:ℝ)^p*rowMass p := by
+  rw [joint_law hp.pos]
+  have e (v : Fin p → Bool) : fixed hp.pos v p = (1/2:ℝ)^p +
+      (rowMass p-(1/2:ℝ)^p)*(if flat v then 1 else 0) := by
+    by_cases h : flat v
+    · rw [flat_full hp.pos h,if_pos h];ring
+    · rw [nonflat_full hp ho h,if_neg h];ring
+  change avg (fun v => fixed hp.pos v p)=_
+  simp_rw [e,avg_add,avg_const,avg_smul,flat_probability hp.pos]
+  ring
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical Polynomial CyclicLocal CyclicCollision OMA.S_mo_208020
+noncomputable section
+
+def amp (b : Fin 3) : ℚ := (wval b : ℚ)
+def good {n : ℕ} (m : ℕ) (v : Fin n → Bool) (w : Fin n → Fin 3) := ∀ i : Fin m, OMA.S_mo_208020.C v w i=0
+def sizeW {n : ℕ} (w : Fin n → Fin 3) := (univ.filter (fun j => w j ≠ 0)).card
+
+theorem amp_inj : Function.Injective amp := by
+  intro a b h
+  fin_cases a <;> fin_cases b <;> norm_num [amp,wval,Fin.reduceFinMk] at *
+
+theorem spin_inj : Function.Injective spin := by
+  intro a b h;cases a <;> cases b <;> norm_num [spin] at *
+
+theorem fin_corr {n : ℕ} [NeZero n] (v : Fin n → Bool) (w : Fin n → Fin 3) (i : ℕ) :
+    (OMA.S_mo_208020.C v w i : ℚ) = ∑ j : Fin n, amp (w j)*spin (v (j+Fin.ofNat n i)) := by
+  rw [OMA.S_mo_208020.C,←Fin.sum_univ_eq_sum_range]
+  push_cast
+  apply sum_congr rfl;intro j _
+  simp only [entW,dif_pos j.isLt,entV,dif_pos (Nat.mod_lt _ (NeZero.pos n))]
+  unfold amp
+  congr 1
+  have eq : (⟨(i+j.val)%n,Nat.mod_lt _ (NeZero.pos n)⟩ : Fin n)=j+Fin.ofNat n i :=
+    Fin.ext (by simp [Fin.val_add,Fin.ofNat,Nat.add_comm])
+  rw [eq]
+  cases v (j+Fin.ofNat n i) <;> norm_num [vval,spin]
+
+theorem orbit_apply {n d : ℕ} [NeZero n] (v : Fin n → ℚ) (i : Fin d) (j : Fin n) :
+    orbit (NeZero.pos n) v d i j = v (j+Fin.ofNat n i.val) := by
+  change v ⟨(j.val+i.val)%n,_⟩=v _
+  apply congrArg v
+  apply Fin.ext
+  simp [Fin.ofNat,Fin.val_add]
+
+theorem prime_rows {p m : ℕ} (hp : p.Prime) (hm : m<p) (v : Fin p → ℚ)
+    (nv : ¬∃ c,∀ j,v j=c) : LinearIndependent ℚ (orbit hp.pos v m).row := by
+  apply orbit_independent hp.pos v {p}
+  · simpa using Nat.mem_divisors_self p hp.ne_zero
+  · intro k hk;obtain rfl := mem_singleton.mp hk
+    exact fun h => nv (prime_factor_constant hp v h)
+  · simp [degSum,Nat.totient_prime hp];omega
+
+theorem sign_rows {p m : ℕ} (hp : p.Prime) (hm : m<p) (v : Fin p → Bool)
+    (nv : ¬flat v) : LinearIndependent ℚ (orbit hp.pos (fun j => spin (v j)) m).row := by
+  apply prime_rows hp hm
+  rintro ⟨c,hc⟩
+  apply nv
+  let j₀ : Fin p := ⟨0,hp.pos⟩
+  exact ⟨v j₀, funext (fun j => spin_inj ((hc j).trans (hc j₀).symm))⟩
+
+theorem slice_bound {n m : ℕ} {β : Type*} [Fintype β]
+    (A : Matrix (Fin m) (Fin n) ℚ) (hi : LinearIndependent ℚ A.row)
+    (enc : β → ℚ) (inj : Function.Injective enc) (P : (Fin n → β) → Prop) [DecidablePred P]
+    (h : ∀ x,P x → ∀ i,∑ j,enc (x j)*A i j=0) :
+    (univ.filter P).card ≤ (Fintype.card β)^(n-m) := by
+  have r := slice_card A enc inj P (by
+    intro x y hx hy;ext i
+    simp only [Finset.sum_apply,Pi.smul_apply,Pi.zero_apply,smul_eq_mul,Matrix.col,Matrix.transpose_apply]
+    simp_rw [sub_mul]
+    rw [sum_sub_distrib,h x hx i,h y hy i,sub_self])
+  simpa [hi.rank_matrix] using r
+
+theorem lazy_count {p m : ℕ} (hp : p.Prime) (hm : m<p) (v : Fin p → Bool) (nv : ¬flat v) :
+    (univ.filter (fun w => good m v w)).card ≤ 3^(p-m) := by
+  let : NeZero p := ⟨hp.ne_zero⟩
+  have H := slice_bound _ (sign_rows hp hm v nv) amp amp_inj (good m v) (by
+    intro w hw i
+    have h := congrArg (fun x : ℤ => (x:ℚ)) (hw i)
+    simpa only [fin_corr,orbit_apply,Int.cast_zero] using h)
+  simpa only [Fintype.card_fin] using H
+
+theorem sign_count {p m : ℕ} (hp : p.Prime) (hm : m<p) (w : Fin p → Fin 3)
+    (nw : ¬∃ b,∀ j,w j=b) :
+    (univ.filter (fun v => good m v w)).card ≤ 2^(p-m) := by
+  let : NeZero p := ⟨hp.ne_zero⟩
+  let u (j : Fin p) := amp (w (-j))
+  let A := orbit hp.pos u m
+  have hi : LinearIndependent ℚ A.row := by
+    apply prime_rows hp hm
+    rintro ⟨c,h⟩;apply nw
+    refine ⟨w 0,fun j => amp_inj ?_⟩
+    simpa [u] using (h (-j)).trans (h 0).symm
+  let B := Matrix.of (fun (i : Fin m) (j : Fin p) => A i (-j))
+  have bi : LinearIndependent ℚ B.row := by
+    rw [Fintype.linearIndependent_iff] at hi ⊢
+    intro a h
+    apply hi a
+    ext j
+    have e := congrFun h (-j)
+    simpa only [B,Finset.sum_apply,Pi.smul_apply,Pi.zero_apply,Matrix.row,Matrix.of_apply,neg_neg] using e
+  have bound := slice_bound B bi spin spin_inj (fun v => good m v w) (by
+    intro v hv i
+    have h := congrArg (fun x : ℤ => (x:ℚ)) (hv i)
+    rw [fin_corr,Int.cast_zero] at h
+    let f (j : Fin p) := spin (v j)*B i j
+    change (∑ j,f j)=0
+    rw [←Equiv.sum_comp (Equiv.addRight (Fin.ofNat p i.val)) f,←h]
+    apply sum_congr rfl;intro j _
+    change spin (v (j+Fin.ofNat p i.val))*orbit hp.pos u m i (-(j+Fin.ofNat p i.val)) = _
+    rw [orbit_apply]
+    simp [u,mul_comm])
+  simpa only [Fintype.card_bool] using bound
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical CyclicLocal CyclicCollision OMA.S_mo_208020
+noncomputable section
+
+theorem weight_nonneg {n} (w : Fin n → Fin 3) : 0≤weightW w := by
+  unfold weightW;apply prod_nonneg;intro j _;split_ifs <;> norm_num
+
+theorem size_prod {n} (w : Fin n → Fin 3) (a : ℝ) :
+    a^(sizeW w) = ∏ j,if w j=0 then 1 else a := by
+  unfold sizeW
+  rw [card_filter,←prod_pow_eq_pow_sum]
+  apply prod_congr rfl;intro j _;by_cases h : w j=0 <;> simp [h]
+
+theorem weight_size {n} (w : Fin n → Fin 3) :
+    weightW w = (1/2:ℝ)^n*(1/2:ℝ)^(sizeW w) := by
+  unfold weightW
+  rw [size_prod,←show (∏ _ : Fin n,(1/2:ℝ))=(1/2:ℝ)^n by simp,←prod_mul_distrib]
+  apply prod_congr rfl;intro j _;split_ifs <;> norm_num
+
+theorem tilted_weight (n : ℕ) :
+    (∑ w : Fin n → Fin 3,weightW w*(1/2:ℝ)^sizeW w) = (3/4:ℝ)^n := by
+  simp_rw [weightW,size_prod,←prod_mul_distrib]
+  rw [←Fintype.prod_sum (fun (_ : Fin n) (b : Fin 3) =>
+    (if b=0 then (1/2:ℝ) else 1/4)*(if b=0 then 1 else 1/2))]
+  have E : (∑ b : Fin 3, (if b=0 then (1/2:ℝ) else 1/4)*(if b=0 then 1 else 1/2)) = 3/4 := by
+    rw [Fin.sum_univ_three];norm_num [show (2 : Fin 3)≠0 by decide]
+  simp only [E,prod_const,card_univ,Fintype.card_fin]
+
+def sparse {p} (t : ℕ) (w : Fin p → Fin 3) := w≠(fun _ => 0) ∧ sizeW w < 4*t
+
+theorem sparse_nonconstant {p t : ℕ} (ht : 4*t≤p) {w : Fin p → Fin 3} (h : sparse t w) :
+    ¬∃ b,∀ j,w j=b := by
+  rintro ⟨b,hb⟩
+  by_cases z : b=0
+  · exact h.1 (funext (fun j => (hb j).trans z))
+  · have all : sizeW w=p := by simp [sizeW,hb,z]
+    have := h.2
+    omega
+
+theorem sparse_weight (p t : ℕ) :
+    (∑ w : Fin p → Fin 3, if sparse t w then weightW w else 0) ≤
+    (2:ℝ)^(4*t) * (3/4:ℝ)^p := by
+  rw [←tilted_weight,mul_sum]
+  apply sum_le_sum;intro w _
+  split_ifs with h
+  · have e : (1:ℝ)≤2^(4*t)*(1/2:ℝ)^sizeW w := by
+      calc
+        1 = 2^(4*t)*(1/2:ℝ)^(4*t) := by rw [←mul_pow];norm_num
+        _ ≤ _ := mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num) h.2.le) (by positivity)
+    nlinarith [mul_le_mul_of_nonneg_left e (weight_nonneg w)]
+  · exact mul_nonneg (by positivity) (mul_nonneg (weight_nonneg w) (by positivity))
+
+def sparsePart {p} (m t : ℕ) (v : Fin p → Bool) (w : Fin p → Fin 3) : ℝ :=
+  if sparse t w ∧ good m v w then weightW w else 0
+
+theorem sparse_total {p m t : ℕ} (hp : p.Prime) (hm : m<p) (ht : 4*t≤p) :
+    (∑ v : Fin p → Bool,∑ w : Fin p → Fin 3,sparsePart m t v w) ≤
+      (2:ℝ)^(p-m)*((2:ℝ)^(4*t)*(3/4:ℝ)^p) := by
+  rw [sum_comm]
+  have multi (w : Fin p → Fin 3) : (∑ v,sparsePart m t v w) ≤
+      2^(p-m)*(if sparse t w then weightW w else 0) := by
+    by_cases h : sparse t w
+    · simp only [sparsePart,h,true_and,if_true,←sum_filter,sum_const,nsmul_eq_mul]
+      apply mul_le_mul_of_nonneg_right _ (weight_nonneg w)
+      exact_mod_cast sign_count hp hm w (sparse_nonconstant ht h)
+    · simp [sparsePart,h]
+  apply (sum_le_sum (fun w _ => multi w)).trans
+  rw [←mul_sum]
+  exact mul_le_mul_of_nonneg_left (sparse_weight p t) (by positivity)
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Finset Classical CyclicLocal CyclicCollision OMA.S_mo_208020
+noncomputable section
+
+theorem fixed_sum {n : ℕ} (hn : 0<n) (v : Fin n → Bool) (m : ℕ) :
+    fixed hn v m = ∑ w,if good m v w then weightW w else 0 := by
+  unfold fixed;rw [←fixed_law hn v];apply sum_congr rfl;intro w _
+  split <;> split
+  · rfl
+  · rename_i h h';exact False.elim (h' h)
+  · rename_i h h';exact False.elim (h h')
+  · rfl
+
+theorem nonflat_split {p m : ℕ} (hp : p.Prime) (hm : m<p) (t : ℕ) (v : Fin p → Bool) (nv : ¬flat v) :
+    fixed hp.pos v m ≤ (1/2:ℝ)^p + ∑ w,sparsePart m t v w +
+      (3:ℝ)^(p-m)*((1/2:ℝ)^p*(1/2:ℝ)^(4*t)) := by
+  let D := (1/2:ℝ)^p*(1/2:ℝ)^(4*t)
+  have dp : 0≤D := by dsimp [D];positivity
+  have pt (w : Fin p → Fin 3) :
+      (if good m v w then weightW w else 0) ≤
+      (if w=(fun _ => 0) then (1/2:ℝ)^p else 0) + sparsePart m t v w + if good m v w then D else 0 := by
+    by_cases hg : good m v w
+    · by_cases z : w=(fun _ => 0)
+      · subst w;simp [sparsePart,sparse,hg,weightW,dp]
+      · by_cases h : sizeW w < 4*t
+        · have hs : sparse t w := ⟨z,h⟩
+          simp [hs,hg,z,sparsePart,dp]
+        · have hs : ¬sparse t w := fun h' => h h'.2
+          simp only [hg,if_true,z,if_false,sparsePart,hs,false_and,zero_add]
+          rw [weight_size]
+          exact mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num) (le_of_not_gt h)) (by positivity)
+    · simp [hg,sparsePart];split_ifs <;> positivity
+  rw [fixed_sum]
+  apply (sum_le_sum (fun w _ => pt w)).trans
+  simp only [sum_add_distrib,Finset.sum_ite_eq',mem_univ,if_true,←sum_filter,sum_const,nsmul_eq_mul]
+  gcongr
+  exact_mod_cast lazy_count hp hm v nv
+
+theorem sum_flat {p : ℕ} (hp : 0<p) (c : ℝ) :
+    (∑ v : Fin p → Bool, if flat v then c else 0) = 2*c := by
+  have h := flat_probability hp
+  unfold avg at h
+  simp only [Fintype.card_fun,Fintype.card_fin,Fintype.card_bool,Nat.cast_pow,Nat.cast_ofNat] at h
+  have e := (div_eq_iff (by positivity : (2:ℝ)^p≠0)).mp h
+  rw [mul_assoc,←mul_pow] at e
+  norm_num at e
+  calc
+    _ = ∑ v : Fin p → Bool,(if flat v then (1:ℝ) else 0)*c := by simp [ite_mul]
+    _ = 2*c := by rw [←sum_mul,sum_boole,e]
+
+theorem normalized_sum {p : ℕ} (hp : 0<p) (m : ℕ) :
+    joint p m/(1/2:ℝ)^p = ∑ v,fixed hp v m := by
+  rw [joint_law hp]
+  simp [avg,fixed]
+
+theorem normalized_prefix {p m : ℕ} (hp : 0<p) {d : ℕ} (hd : d ≤ m) :
+    joint p m/(1/2:ℝ)^p ≤ joint p d/(1/2:ℝ)^p := by
+  rw [normalized_sum hp,normalized_sum hp]
+  exact sum_le_sum (fun v _ => fixed_prefix hp v hd)
+
+theorem prime_tail_bound {p m : ℕ} (hp : p.Prime) (hp₀ : 16 ≤ p) (hm : p-p/16 ≤ m) :
+    joint p m/(1/2:ℝ)^p ≤ 1+2*rowMass p+2*(1/2:ℝ)^(p/16) := by
+  let t := p/16
+  let d := p-t
+  have tp : 0<t := by dsimp [t];omega
+  have dt : p-d=t := by dsimp [d,t];omega
+  have dm : d<p := by dsimp [d,t];omega
+  have dp : 0<d := by dsimp [d,t];omega
+  have t4 : 4*t≤p := by dsimp [t];omega
+  apply (normalized_prefix hp.pos hm).trans
+  rw [normalized_sum hp.pos]
+  let D := (3:ℝ)^t*((1/2:ℝ)^p*(1/2:ℝ)^(4*t))
+  have pt (v : Fin p → Bool) :
+      fixed hp.pos v d ≤ (if flat v then rowMass p else 0)+(1/2:ℝ)^p+∑ w,sparsePart d t v w+D := by
+    by_cases h : flat v
+    · rw [flat_fixed dp hp.pos h,if_pos h]
+      have ns : 0 ≤ ∑ w,sparsePart d t v w := sum_nonneg (fun w _ => by
+        unfold sparsePart;split_ifs <;> first | exact weight_nonneg _ | rfl)
+      dsimp [D];linarith [show (0:ℝ)≤(1/2:ℝ)^p by positivity,
+        show 0 ≤ (3:ℝ)^t*((1/2:ℝ)^p*(1/2:ℝ)^(4*t)) by positivity]
+    · simpa [h,dt,D] using nonflat_split hp dm t v h
+  apply (sum_le_sum (fun v _ => pt v)).trans
+  simp only [sum_add_distrib,sum_flat hp.pos,sum_const,card_univ,Fintype.card_fun,Fintype.card_bool,
+    Fintype.card_fin,nsmul_eq_mul,Nat.cast_pow,Nat.cast_ofNat]
+  have one : (2:ℝ)^p*(1/2:ℝ)^p=1 := by rw [←mul_pow];norm_num
+  have dense : (2:ℝ)^p*D ≤ (1/2:ℝ)^t := by
+    dsimp [D]
+    calc
+      _ = (3*(1/2:ℝ)^4)^t := by rw [mul_pow,←pow_mul];linear_combination (3:ℝ)^t*(1/2:ℝ)^(4*t)*one
+      _ ≤ _ := pow_le_pow_left₀ (by positivity) (by norm_num) _
+  have sparse₀ := sparse_total hp dm t4
+  rw [dt] at sparse₀
+  have sparse₁ : (2:ℝ)^t*(2^(4*t)*(3/4:ℝ)^p) ≤ (1/2:ℝ)^t := by
+    have h : (3/4:ℝ)^p ≤ (3/4:ℝ)^(16*t) :=
+      pow_le_pow_of_le_one (by norm_num) (by norm_num) (by dsimp [t];omega)
+    calc
+      _ ≤ 2^t*(2^(4*t)*(3/4:ℝ)^(16*t)) := by gcongr
+      _ = (2*(2^4*(3/4:ℝ)^16))^t := by simp only [mul_pow,←pow_mul]
+      _ ≤ _ := pow_le_pow_left₀ (by positivity) (by norm_num) _
+  change _ ≤ 1+2*rowMass p+2*(1/2:ℝ)^t
+  rw [one]
+  linarith
+
+end
+end CyclicLong
+
+namespace CyclicLong
+open Filter Real Finset Classical CyclicLocal CyclicCollision
+open scoped Topology
+noncomputable section
+
+theorem first_row {n : ℕ} (hn : 0<n) : joint n 1=rowMass n := by
+  rw [joint_law hn,←avg_const (α:=Fin n → Bool) (rowMass n)]
+  apply avg_congr;intro v
+  rw [←score_collision (rotations hn v (0 : Fin 1))]
+  unfold collision
+  apply avg_congr;intro a;apply avg_congr;intro b
+  congr 1;apply propext
+  constructor
+  · intro h;exact congrFun h 0
+  · intro h;funext i;fin_cases i;exact h
+
+theorem row_vanish : Tendsto rowMass atTop (𝓝 0) := by
+  have N := tendsto_natCast_atTop_atTop (R:=ℝ)
+  have T : Tendsto (fun n : ℕ => √(π*(n:ℝ))) atTop atTop :=
+    tendsto_sqrt_atTop.comp (N.const_mul_atTop pi_pos)
+  have h := z_zero.div_atTop T
+  apply h.congr'
+  filter_upwards [eventually_ge_atTop 1] with n hn
+  change (conditional n 0 * √(π*(n:ℝ))) / √(π*(n:ℝ)) = rowMass n
+  have s : (0:ℝ)<n := by exact_mod_cast hn
+  rw [mul_div_cancel_right₀ _ (by positivity),conditional,zero_length,div_one]
+  exact first_row hn
+
+/-- Throughout the final sixteenth of the rotations at prime length, almost
+every zero prefix comes from the single lazy word that is identically zero. -/
+theorem prime_tail_mass (p m : ℕ → ℕ) (hp : Tendsto p atTop atTop)
+    (prime : ∀ᶠ n in atTop,(p n).Prime) (length : ∀ᶠ n in atTop,p n-p n/16 ≤ m n) :
+    Tendsto (fun n => joint (p n) (m n)/(1/2:ℝ)^(p n)) atTop (𝓝 1) := by
+  have H : Tendsto (fun n : ℕ => p n/16) atTop atTop := by
+    apply tendsto_atTop.mpr;intro b
+    filter_upwards [hp.eventually_ge_atTop (16*b)] with n hn
+    omega
+  have pow0 := (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0:ℝ)≤1/2) (by norm_num)).comp H
+  have high := ((row_vanish.comp hp).const_mul 2).const_add 1 |>.add (pow0.const_mul 2)
+  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (by simpa using high)
+  · filter_upwards [prime] with n hn
+    exact (one_le_div (by positivity)).mpr (diagonal_lower hn.pos _)
+  · filter_upwards [prime,length,hp.eventually_ge_atTop 16] with n hn hm big
+    simpa using prime_tail_bound hn big hm
+
+/-- The conditional probability of the next zero tends to one uniformly in
+the final sixteenth along prime lengths. -/
+theorem prime_tail_conditional (p i : ℕ → ℕ) (hp : Tendsto p atTop atTop)
+    (prime : ∀ᶠ n in atTop,(p n).Prime) (length : ∀ᶠ n in atTop,p n-p n/16 ≤ i n) :
+    Tendsto (fun n => conditional (p n) (i n)) atTop (𝓝 1) := by
+  have H := (prime_tail_mass p (fun n => i n+1) hp prime (length.mono (fun _ h => by omega))).div
+    (prime_tail_mass p i hp prime length) (by norm_num : (1:ℝ)≠0)
+  apply (show Tendsto _ _ (𝓝 (1:ℝ)) by simpa only [div_one] using H).congr
+  intro n
+  change (joint (p n) (i n+1)/(1/2:ℝ)^(p n))/(joint (p n) (i n)/(1/2:ℝ)^(p n)) = _
+  unfold conditional
+  field_simp
+
+end
+end CyclicLong
 
 theorem OMA.solution : OMA.R_mo_208020_R1.H1 := CyclicTrace.transfer_identity

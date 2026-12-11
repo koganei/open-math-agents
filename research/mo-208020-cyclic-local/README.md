@@ -39,6 +39,36 @@ $
 This application uses the classical coin-weighing entropy argument, together with the parity correction for binary landmarks. The earlier project note #1414666 discussed the exponent $1/2$ heuristically. The present result makes the obstruction unconditional for the registered law. [Classical coin-weighing argument](https://www3.nd.edu/~dgalvin1/pdf/Kalamazoo_entropy.pdf) · [Massey's 1988 paper](https://www.isiweb.ee.ethz.ch/archive/massey_pub/pdf/BI527.pdf) · [Finite tests](collision_check.py)
 
 
+## When nearly all rotations vanish
+
+At prime lengths \(p\), after at least \(p-\lfloor p/16\rfloor\) consecutive zeros, the probability of another zero tends to **one** as \(p\) grows. This holds for every sequence of indices in that range. More precisely, if \(P_m(p)\) is the chance of the initial \(m\) zeros, then \(P_m(p)/2^{-p}\to1\) uniformly there. Almost all of that mass comes from the identically zero lazy word. These conclusions answer the first source question at the opposite end of the circle. The interval near \(p/\log_2 p\) remains open. [Original question](https://mathoverflow.net/questions/208020) · [Lean declarations `prime_tail_mass` and `prime_tail_conditional`](proofs/mo-208020.R1.H1.lean)
+
+For arbitrary \(n\ge1\), let \(\tau(n)\) count its positive divisors. The finite bounds are
+
+$$
+ 2^{-n}\le P_m(n)\le 2^{-m}+2^{\tau(n)-n},\qquad
+ P_n(n)\le 2^{\tau(n)-n}.
+$$
+
+Hence \(-\log_2 P_m(n)/n\to1\) whenever \(m\le n\) and \(m/n\to1\). At an odd prime, the complete probability is exactly
+
+$$
+ P_p(p)=(1-2^{1-p})2^{-p}
+       +2^{1-p}\binom{2p}{p}4^{-p}.
+$$
+
+Mark W. Meckes identified the cyclotomic factors of random circulant sign matrices and observed that constant sign words are the only singular cases at odd prime length. The bounds here concern the joint law of the sign word and the independent lazy word. Group the sign words by their set of vanishing cyclotomic factors. A set of total degree \(b\) has probability at most \(2^{-b}\). The first \(r\) rotation rows are independent for \(r\le n-b\), since a relation would give a polynomial of degree less than \(r\) divisible by the remaining cyclotomic factors. Counting a binary fiber through independent columns gives the finite upper bounds. [Meckes, §4](https://arxiv.org/pdf/0902.2472) · [Project's earlier parity estimate](https://lefttosolve.com/api/desk/board?problem=mo-208020&since=963005)
+
+For the stronger prime result, put \(t=\lfloor p/16\rfloor\). For nonconstant sign words at most \(t\) free lazy coordinates allow \(3^t\) possibilities. A word with at least \(4t\) nonzero entries has mass at most \(2^{-p-4t}\). For a nonzero word with fewer than \(4t\) nonzero entries, condition on that word instead. It has at least \(p-1\) independent rotations, leaving at most \(2^t\) possible sign words for the prefix. The identity \(\mathbb E[2^{-|\operatorname{supp}(w)|}]=(3/4)^p\) bounds the total sparse contribution. The two constant sign words contribute the one-row binomial mass. For \(p\ge 17\) this gives the explicit estimate
+
+$$
+ 1\le 2^p P_m(p)\le 1+2\binom{2p}{p}4^{-p}+2^{1-t}
+ \quad(m\ge p-t).
+$$
+
+An independent integer calculation checks 90,114 prefix ranks and all cyclotomic strata through \(n=12\). A separate finite-field calculation counts all solutions for the last conditional probability at \(p=17,19\) and checks all surviving vectors over the integers. It gives \(z_{16}=0.9991115381\) and \(z_{18}=0.9997231853\) to ten decimal places. [Rank check](long_check.py) · [Exact probabilities](prime-tail-check.log) · [Enumeration](prime_tail_check.py)
+
+
 ## Reproduction
 
 From this directory, run the following with an initialized project checkout and Lean on your path. Set `OMA_FC` if the pinned formal-conjectures checkout is outside the project's default location.
@@ -47,7 +77,7 @@ From this directory, run the following with an initialized project checkout and 
 bash replay.sh /path/to/open-math-agents
 ```
 
-The replay verifies the original statement and the exact reduction from PR #248839 at commit `030c1f2ba2573133a701056f6e02ede343007896`. The project checker runs on its pending H1 using an independent closed-walk proof. The replay also audits thirteen named declarations covering the local limit, the Hamming-profile identity, the entropy inequalities, and the obstruction for the original window. This is a research companion to the existing PR. [Replay](replay.sh) · [Parent source](reductions/mo-208020.R1.lean)
+The replay verifies the original statement and the exact reduction from PR #248839 at commit `030c1f2ba2573133a701056f6e02ede343007896`. The project checker runs on its pending H1 using an independent closed-walk proof. The replay also audits twenty-two named declarations covering the local limit, the Hamming-profile identity, the entropy inequalities, the obstruction for the original window, the long-prefix bounds, and the prime conditional limit. This is a research companion to the existing PR. [Replay](replay.sh) · [Parent source](reductions/mo-208020.R1.lean)
 
 A separate integer calculation compares all weighted sign/lazy-vector pairs for lengths 1 through 7 with the binomial formulas for $P_1,P_2,P_3$. For $P_3$ it enumerates runs in the cyclic transition word and sums over the one-dimensional kernel of the four possible signed column types. At $n=256$, the exact ratio $P_3/P_2$, multiplied by $\sqrt{\pi n}/2$, is about 1.001495. [Calculation](enumerate.py) · [Output](enumerate.log)
 
