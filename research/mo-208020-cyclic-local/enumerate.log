@@ -1,0 +1,12 @@
+Direct exhaustive weighted agreement at every n=1,...,7 for P1,P2,P3.
+n=  8    z0 sqrt(pi n)=0.9845064    z1 sqrt(pi n)/2=1.0334790    z2 sqrt(pi n)/2=1.1295852
+n= 12    z0 sqrt(pi n)=0.9896404    z1 sqrt(pi n)/2=1.0158309    z2 sqrt(pi n)/2=1.0556262
+n= 16    z0 sqrt(pi n)=0.9922192    z1 sqrt(pi n)/2=1.0103855    z2 sqrt(pi n)/2=1.0342894
+n= 24    z0 sqrt(pi n)=0.9948056    z1 sqrt(pi n)/2=1.0062321    z2 sqrt(pi n)/2=1.0197427
+n= 32    z0 sqrt(pi n)=0.9961015    z1 sqrt(pi n)/2=1.0044581    z2 sqrt(pi n)/2=1.0139055
+n= 48    z0 sqrt(pi n)=0.9973993    z1 sqrt(pi n)/2=1.0028402    z2 sqrt(pi n)/2=1.0087360
+n= 64    z0 sqrt(pi n)=0.9980488    z1 sqrt(pi n)/2=1.0020835    z2 sqrt(pi n)/2=1.0063666
+n= 96    z0 sqrt(pi n)=0.9986988    z1 sqrt(pi n)/2=1.0013590    z2 sqrt(pi n)/2=1.0041266
+n=128    z0 sqrt(pi n)=0.9990239    z1 sqrt(pi n)/2=1.0010083    z2 sqrt(pi n)/2=1.0030523
+n=192    z0 sqrt(pi n)=0.9993492    z1 sqrt(pi n)/2=1.0006650    z2 sqrt(pi n)/2=1.0020070
+n=256    z0 sqrt(pi n)=0.9995118    z1 sqrt(pi n)/2=1.0004961    z2 sqrt(pi n)/2=1.0014950
