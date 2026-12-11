@@ -1,0 +1,3 @@
+4,000 rational cone decompositions covered all ten cells.
+320 laws passed the clipping, tail repair, ray realization, perturbation and final bound.
+Repaired laws visited: A++ A+- A-+ A-- B C++ C+- C-+ C-- O

@@ -1,0 +1,13 @@
+cell rays     terms  min P min(100P-H) tests
+O      6      2877      3         268     8
+B      8      6062      3         236    10
+A--    6     48672      3          16     8
+C--   12    478984      9         772    14
+A-+    7     75804      3          16     9
+C-+   15   1182324      7         444    17
+A+-    6     48672      3          16     8
+C+-   12    478984      4         272    14
+A++    6     48672      3          16     8
+C++   12    478984      4         272    14
+Totals 2850035 110
+240 laws through jump size 101. 960 exact first-exit solves and aggregation checks.
