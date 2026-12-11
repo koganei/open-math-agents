@@ -1,0 +1,5 @@
+Exhaustive 0..8 rectangles: 48,619 boundaries, 1,377 endpoint/area comparisons
+Two-row formula checked for every area at heights 0..100
+k=3, a=8, area=12: (0, 6, 6), minimum=28
+k=4, a=7, area=15: (0, 5, 5, 5), minimum=56
+k=4, a=1000000000000000000, area=2500000000000000005: (0, 833333333333333335, 833333333333333335, 833333333333333335), minimum=96450617283950618557098765432098770895061728395061736
