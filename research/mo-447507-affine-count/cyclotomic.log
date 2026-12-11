@@ -1,0 +1,6 @@
+Quartic invariants I, J, discriminant, j: 25 -506 -7168 -15625/28
+2504 exact correlations matched the affine point counts, for every nonzero u.
+704 of those counts also matched direct enumeration of all affine tuples.
+All odd-prime quartic counts and singular fibers matched.
+120 means, 120 Kloosterman second moments and 120 point-count moment identities matched.
+All dimensions 1–8 checked at 15 primes through 47.
