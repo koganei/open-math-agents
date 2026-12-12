@@ -1,0 +1,16 @@
+statement.lean: OK
+literal.txt: OK
+2051 2051 1401712
+13427 13427 59449275
+Checking OMAStatements/S_oeis_a358175
+Checking Basic
+Checking Parity
+Checking Runs
+Checking Masks
+Checking Verifier
+Checking Chunks
+Checking WalkCert
+'ExactWalk.next_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AliquotWalk.even_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AliquotWalk.all_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+The next fixed point after 2051 is 13427. Every positive even number occurs.
