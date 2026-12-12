@@ -1,0 +1,17 @@
+statements/mo-464686.lean: OK
+reductions/mo-464686.R1.lean: OK
+proofs/mo-464686.R1.H4.lean: OK
+check times: lint=0.73 prepare=0.11 stage=0.44 build=0.97 lean=2.07 audit=0.05 total=4.38
+reductions/mo-464686.R1.lean kernel accepted; axioms within propext, Classical.choice, Quot.sound
+check times: lint=0.83 prepare=0.11 stage=0.47 build=0.95 lean=8.42 audit=0.05 total=10.84
+proofs/mo-464686.R1.H4.lean kernel accepted; axioms within propext, Classical.choice, Quot.sound
+'OrderedSwaps.Network.extract_optional' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Network.typed_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Words.compile_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Words.arbitrary_word' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Words.correct_writer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Words.written_size' depends on axioms: [propext, Quot.sound]
+'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+137 reachable and 427 unreachable fixed-order source instances, 14 malformed or illegal words, 1073712 independently serialized output bits.
+All 137 selected compulsory schedules used the exact swap multiset and produced the fixed target.
+Lean matched the source classification for 137 yes, 427 no and 14 malformed or illegal inputs, and all 1073712 target bits.
