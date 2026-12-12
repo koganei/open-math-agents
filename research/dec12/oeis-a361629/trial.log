@@ -1,0 +1,51 @@
+rule prime
+driver2 3 1 2 -> 4
+square 2 at 3
+driver2 4 2 4 -> 6
+candidate 3 at 4 c 2
+driver2 6 6 3 -> 8
+square 3 at 7
+driver2 9 9 12 -> 10
+candidate 5 at 9 c 2
+driver2 11 10 5 -> 14
+candidate 7 at 11 c 2
+driver2 13 14 7 -> 16
+square 7 at 20
+driver2 22 49 56 -> 18
+candidate 17 at 68 c 13
+candidate 31 at 130 c 3
+square 31 at 174
+candidate 127 at 785 c 113
+square 127 at 974
+driver2 976 16129 16256 -> 32
+candidate 257 at 2029 c 3
+candidate 8191 at 95545 c 3
+candidate 65537 at 1285525 c 3
+candidate 131071 at 3169786 c 3
+candidate 524287 at 18538551 c 3
+length 20000000 largest_prime 547399 maximum 282407746414 checksum 13180151977156547175
+rule product
+driver2 3 1 2 -> 4
+square 2 at 3
+driver2 4 2 4 -> 6
+candidate 3 at 4 c 2
+driver2 6 6 3 -> 8
+square 3 at 7
+driver2 9 9 12 -> 10
+candidate 5 at 9 c 2
+driver2 11 10 5 -> 14
+candidate 7 at 11 c 2
+driver2 13 14 7 -> 16
+square 7 at 20
+driver2 22 49 56 -> 18
+candidate 17 at 68 c 13
+candidate 31 at 102 c 3
+candidate 127 at 682 c 113
+square 127 at 871
+driver2 873 16129 16256 -> 32
+candidate 257 at 2047 c 251
+candidate 8191 at 85232 c 3
+candidate 65537 at 1296225 c 3
+candidate 131071 at 2891463 c 3
+candidate 524287 at 17064818 c 3
+length 20000000 largest_prime 598261 maximum 318335744916 checksum 17257703989093498640

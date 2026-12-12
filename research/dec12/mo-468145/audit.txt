@@ -1,0 +1,18 @@
+n=2, q=2, ordered initial pairs=256, total=3712
+baseline=3712, commuting excess=0, cyclic excess=0, remaining noncommuting excess=0
+cyclic pairs=168, cyclic pairs with cyclic transpose=168, remaining noncommuting pairs with excess=0
+dimension -> number of fibers
+3 -> 168
+4 -> 84
+8 -> 4
+n=3, q=2, ordered initial pairs=262144, total=6078976
+baseline=5014528, commuting excess=64512, cyclic excess=451584, remaining noncommuting excess=548352
+cyclic pairs=56448, cyclic pairs with cyclic transpose=32256, remaining noncommuting pairs with excess=38304
+dimension -> number of fibers
+3 -> 133056
+4 -> 92736
+5 -> 26880
+6 -> 6528
+8 -> 2352
+10 -> 588
+18 -> 4

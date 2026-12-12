@@ -1,0 +1,3 @@
+0a7486d3ef145a1b8013ffb77b25a5a2055334b9c7946a0d31c6d65b087193a8  SquareCorollaries.lean
+'OMA.R_mo_487157_R3.symmetric_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.R_mo_487157_R3.orientation_barrier' depends on axioms: [propext, Classical.choice, Quot.sound]

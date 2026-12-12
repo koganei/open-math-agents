@@ -1,0 +1,8 @@
+n=2 q=2, all 256 initial pairs. Total 3712. Fibers at dimensions 3,4,8 = 168,84,4
+n=2 q=3, all 6561 initial pairs. Total 286497. Fibers at dimensions 3,4,8 = 5616,936,9
+n=2 q=4, all 65536 initial pairs. Total 6209536. Fibers at dimensions 3,4,8 = 60480,5040,16
+n=2 q=5, all 390625 initial pairs. Total 67890625. Fibers at dimensions 3,4,8 = 372000,18600,25
+n=4 q=2, 240 cyclic companion pairs with varying shift, shear, order. All dimensions 5.
+n=4 q=3, 6480 cyclic companion pairs with varying shift, shear, order. All dimensions 5.
+n=4 q=4, 65280 cyclic companion pairs with varying shift, shear, order. All dimensions 5.
+n=4 q=5, 390000 cyclic companion pairs with varying shift, shear, order. All dimensions 5.
