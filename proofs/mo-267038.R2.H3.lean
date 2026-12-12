@@ -1704,6 +1704,237 @@ theorem reduce_colored (x : List Bool) :
   rw [word,canonical _ _ cub]
 end PathExtension
 
+namespace PathExtension
+open Finset OMA.S_mo_267038
+
+theorem separate_blocks {n N m} {M : Board n} (f : Node M ≃ Fin N) (d : Labels N m)
+    {s t : M} (ne : s≠t) (c k : Fin 3) (i j : Fin 4) :
+    vertices d (markTile f s c) i≠vertices d (markTile f t k) j := by
+  have diff (a b : Fin 3) : f (.inr (s,a))≠f (.inr (t,b)) :=
+    fun h => ne (congrArg Prod.fst (Sum.inr.inj (f.injective h)))
+  fin_cases i <;> fin_cases j <;> intro h
+  all_goals first
+    | exact diff _ _ (d.li h)
+    | exact diff _ _ (d.ri h)
+    | exact d.apart _ _ h
+    | exact d.apart _ _ h.symm
+
+/-- The graph is cubic and bridgeless, and the given paths form a vertex-disjoint partial partition. -/
+def promised (word : List Bool) :=
+  ∃ (n : ℕ) (G : SimpleGraph (Fin n)) (ps : List (Fin 4 → Fin n)),encode G ps=word ∧
+    (∀ v,(G.neighborSet v).ncard=3) ∧ (∀ e∈G.edgeSet,¬G.IsBridge e) ∧
+    (∀ p∈ps,IsPath G p) ∧ ps.Pairwise (fun p q => ∀ i j,p i≠q j)
+
+theorem table_promised {n} (t : Edge n → Symbol) (reg : cubic (sourceBoard t)) : promised (compileTable t) := by
+  let xs := marks t
+  let f := coordinates xs (marks_nodup t)
+  let N := n+xs.length*3
+  let d := halves N
+  let E := indexed f (connected (sourceBoard t) xs.toFinset)
+  let labels := fun s : ↥xs.toFinset => vertices d (markTile f s (givenColor t s.val))
+  let ps := (listedMarks xs (marks_nodup t)).map labels
+  have cub : cubic E := graft_cubic _ _ (marks_subset t) reg f
+  refine ⟨_,graph d E,ps,?_,graph_degree _ _ cub (labels_cover _),no_bridges _ _ cub,?_,?_⟩
+  · rw [compileTable,compiled_word,List.map_map]; rfl
+  · intro p hp
+    obtain ⟨s,_,rfl⟩ := List.mem_map.mp hp
+    exact path_valid _ (mark_good _ _ _ s _)
+  · apply List.pairwise_map.mpr
+    exact (listed_nodup xs (marks_nodup t)).imp (fun h i j => separate_blocks f d h _ _ i j)
+
+theorem reduce_promised (x : List Bool) : promised (reduceWord x) := by
+  unfold reduceWord
+  split
+  · exact table_promised _ conflict_cubic
+  · split
+    · exact table_promised _ conflict_cubic
+    · split
+      · next h => exact table_promised _ ((cubic_check _).mp (Bool.and_eq_true_iff.mp h).2)
+      · exact table_promised _ conflict_cubic
+end PathExtension
+
+namespace PathExtension
+open Finset SimpleGraph OMA.S_mo_267038
+noncomputable section
+
+def proper {n} (G : Board n) (c : Edge n → Fin 3) :=
+  ∀ e∈G,∀ f∈G,e≠f → e.1=f.1 ∨ e.2=f.2 → c e≠c f
+
+theorem injective_three {α : Type} [DecidableEq α] (s : Finset α) (c : α → Fin 3) (size : s.card=3)
+    (inj : ∀ e∈s,∀ f∈s,c e=c f → e=f) (k : Fin 3) : ∃! e,e∈s ∧ c e=k := by
+  let color : s → Fin 3 := fun e => c e.val
+  have h : Function.Injective color := fun a b eq => Subtype.ext (inj _ a.prop _ b.prop eq)
+  have bij := (Fintype.bijective_iff_injective_and_card color).mpr ⟨h,by simpa using size⟩
+  obtain ⟨a,ha⟩ := bij.surjective k
+  exact ⟨a.val,⟨a.prop,ha⟩,fun b hb => inj b hb.1 a.val a.prop (hb.2.trans ha.symm)⟩
+
+theorem proper_iff {n} (G : Board n) (c : Edge n → Fin 3) (hg : cubic G) : proper G c ↔ latin G c := by
+  constructor
+  · intro h
+    have inject (f : Edge n → Fin n) (side : f=Prod.fst ∨ f=Prod.snd) (i : Fin n) :
+        ∀ e∈G.filter (fun e => f e=i),∀ z∈G.filter (fun e => f e=i),c e=c z → e=z := by
+      intro e he z hz eq
+      obtain ⟨he,le⟩ := mem_filter.mp he
+      obtain ⟨hz,lz⟩ := mem_filter.mp hz
+      by_contra ne
+      exact h e he z hz ne (by rcases side with rfl|rfl; exact Or.inl (le.trans lz.symm); exact Or.inr (le.trans lz.symm)) eq
+    exact ⟨fun i => injective_three _ c (hg.1 i) (inject _ (Or.inl rfl) i),
+      fun j => injective_three _ c (hg.2 j) (inject _ (Or.inr rfl) j)⟩
+  · intro h e he z hz ne share eq
+    rcases share with left|right
+    · exact ne ((h.1 e.1 (c e)).unique ⟨mem_filter.mpr ⟨he,rfl⟩,rfl⟩ ⟨mem_filter.mpr ⟨hz,left.symm⟩,eq.symm⟩)
+    · exact ne ((h.2 e.2 (c e)).unique ⟨mem_filter.mpr ⟨he,rfl⟩,rfl⟩ ⟨mem_filter.mpr ⟨hz,right.symm⟩,eq.symm⟩)
+
+def edgeIndex {n m} (d : Labels n m) (G : Board n) : ↥G ≃ (graph d G).edgeSet :=
+  Equiv.ofBijective (fun e => ⟨wire d e.val,(wire_mem_edges d _).mpr e.prop⟩) ⟨
+    fun _ _ eq => Subtype.ext (wire_inj d (congrArg Subtype.val eq)),
+    fun e => by obtain ⟨a,ha,h⟩ := edge_wire d e.val e.prop; exact ⟨⟨a,ha⟩,Subtype.ext h⟩⟩
+
+theorem incident_ends {n m} (d : Labels n m) (G : Board n) (a b : G) :
+    (graph d G).lineGraph.Adj (edgeIndex d G a) (edgeIndex d G b) ↔
+    a≠b ∧ (a.val.1=b.val.1 ∨ a.val.2=b.val.2) := by
+  rw [SimpleGraph.lineGraph_adj_iff_exists]
+  change ((edgeIndex d G a≠edgeIndex d G b) ∧ ∃ v,v∈wire d a.val ∧ v∈wire d b.val) ↔ _
+  simp only [ne_eq,Equiv.apply_eq_iff_eq]
+  apply and_congr_right fun _ => ?_
+  simp only [wire,Sym2.mem_iff]
+  constructor
+  · rintro ⟨v,(rfl|rfl),h|h⟩
+    · exact Or.inl (d.li h)
+    · exact (d.apart _ _ h).elim
+    · exact (d.apart _ _ h.symm).elim
+    · exact Or.inr (d.ri h)
+  · rintro (h|h)
+    · exact ⟨_,Or.inl rfl,Or.inl (congrArg d.L h)⟩
+    · exact ⟨_,Or.inr rfl,Or.inr (congrArg d.R h)⟩
+
+/-- Standard graph edge coloring, expressed as Mathlib's vertex coloring of its line graph. -/
+def lineAt {n m} (d : Labels n m) (t : Edge n → Symbol) :=
+  ∃ c : (graph d (sourceBoard t)).lineGraph.Coloring (Fin 3),
+    ∀ (e : ↥(sourceBoard t)) k,t e.val=some (some k) → c (edgeIndex _ _ e)=k
+
+theorem fiala_at {n m} (d : Labels n m) (t : Edge n → Symbol) (hg : cubic (sourceBoard t)) :
+    lineAt d t ↔ compatible t := by
+  let G := sourceBoard t
+  let f := edgeIndex d G
+  constructor
+  · rintro ⟨C,hC⟩
+    let c (e : Edge n) := if h : e∈G then C (f ⟨e,h⟩) else 0
+    refine ⟨c,(proper_iff G c hg).mp ?_,?_⟩
+    · intro e he z hz ne share
+      have adj := (incident_ends d G ⟨e,he⟩ ⟨z,hz⟩).mpr ⟨fun eq => ne (congrArg Subtype.val eq),share⟩
+      simpa [c,he,hz,f] using C.valid adj
+    · intro e k hk
+      have he : e∈G := by simp [G,sourceBoard,hk]
+      simpa [c,he,f] using hC ⟨e,he⟩ k hk
+  · rintro ⟨c,law,colors⟩
+    have legal := (proper_iff G c hg).mpr law
+    let C : (graph d G).lineGraph.Coloring (Fin 3) := Coloring.mk (fun v => c (f.symm v).val) (by
+      intro v w adj
+      obtain ⟨a,rfl⟩ := f.surjective v
+      obtain ⟨b,rfl⟩ := f.surjective w
+      obtain ⟨ne,share⟩ := (incident_ends _ _ _ _).mp adj
+      simpa using legal a.val a.prop b.val b.prop (fun eq => ne (Subtype.ext eq)) share)
+    refine ⟨C,?_⟩
+    intro e k hk
+    change c (f.symm (f e)).val=k
+    simpa using colors e.val k hk
+
+theorem standard_precolor {n} (t : Edge n → Symbol) (reg : cubic (sourceBoard t)) :
+    lineAt (halves n) t ↔ Recognition (reduceWord (sourceWord t)) := by
+  rw [reduce_table t reg,table_correct t reg,fiala_at (halves n) t reg]
+end
+end PathExtension
+
+namespace PathExtension
+open SimpleGraph Finset OMA.S_mo_267038
+noncomputable section
+
+def originalPrecolor {m} (G : SimpleGraph (Fin m)) (pre : Sym2 (Fin m) → Option (Fin 3)) :=
+  ∃ C : G.lineGraph.Coloring (Fin 3),∀ (e : G.edgeSet) k,pre e.val=some k → C e=k
+
+theorem original_at {n m} (d : Labels n m) (t : Edge n → Symbol)
+    (G : SimpleGraph (Fin m)) (pre : Sym2 (Fin m) → Option (Fin 3))
+    (eq : graph d (sourceBoard t)=G) (values : ∀ e∈sourceBoard t,t e=some (pre (wire d e))) :
+    originalPrecolor G pre ↔ lineAt d t := by
+  subst G
+  apply exists_congr fun C => ?_
+  constructor
+  · intro h e k hk
+    exact h (edgeIndex _ _ e) k (Option.some.inj ((values _ e.prop).symm.trans hk))
+  · intro h e k hk
+    obtain ⟨a,rfl⟩ := (edgeIndex d (sourceBoard t)).surjective e
+    exact h a k ((values _ a.prop).trans (congrArg some hk))
+
+theorem cubic_from_degrees {n m} (d : Labels n m) (E : Board n)
+    (h : ∀ v,((graph d E).neighborSet v).ncard=3) : cubic E := by
+  classical
+  constructor
+  · intro i
+    let S := (univ : Finset (Fin n)).filter (fun j => (i,j)∈E)
+    have eq : (graph d E).neighborSet (d.L i)=d.R '' (S:Set (Fin n)) := by
+      ext v
+      simpa [S,eq_comm] using (from_left d (G := E) i v)
+    have count := h (d.L i)
+    rw [eq,Set.ncard_image_of_injective _ d.ri,Set.ncard_coe_finset] at count
+    exact (side_card E false i).trans count
+  · intro j
+    let S := (univ : Finset (Fin n)).filter (fun i => (i,j)∈E)
+    have eq : (graph d E).neighborSet (d.R j)=d.L '' (S:Set (Fin n)) := by
+      ext v
+      simpa [S,eq_comm] using (from_right d (G := E) j v)
+    have count := h (d.R j)
+    rw [eq,Set.ncard_image_of_injective _ d.li,Set.ncard_coe_finset] at count
+    exact (side_card E true j).trans count
+
+/-- Every finite labeled cubic bipartite graph, with arbitrary partial edge colors, occurs in
+our source language. The graph reconstructed using these labels is literally the input graph. -/
+theorem represent_precolor {m} (G : SimpleGraph (Fin m)) [DecidableRel G.Adj]
+    (L R : Finset (Fin m)) (bip : G.IsBipartiteWith L R) (reg : ∀ v,G.degree v=3)
+    (pre : Sym2 (Fin m) → Option (Fin 3)) :
+    ∃ (n : ℕ) (d : Labels n m) (t : Edge n → Symbol),
+      graph d (sourceBoard t)=G ∧ cubic (sourceBoard t) ∧
+      (originalPrecolor G pre ↔ Recognition (reduceWord (sourceWord t))) := by
+  classical
+  have bal := isBipartiteWith_sum_degrees_eq bip
+  simp only [reg,sum_const,nsmul_eq_mul] at bal
+  change L.card*3=R.card*3 at bal
+  have eq : R.card=L.card := by omega
+  let l : Fin L.card ≃ ↥L := (Fintype.equivFinOfCardEq (by simp)).symm
+  let r : Fin L.card ≃ ↥R := (Fintype.equivFinOfCardEq (by simpa using eq)).symm
+  let d : Labels L.card m := ⟨fun i => (l i).val,fun j => (r j).val,
+    fun _ _ h => l.injective (Subtype.ext h),fun _ _ h => r.injective (Subtype.ext h),
+    fun i j h => Set.disjoint_left.mp bip.disjoint (l i).prop (h ▸ (r j).prop)⟩
+  let t (e : Edge L.card) : Symbol := if G.Adj (d.L e.1) (d.R e.2) then some (pre (wire d e)) else none
+  have edges (e : Edge L.card) : e∈sourceBoard t ↔ G.Adj (d.L e.1) (d.R e.2) := by
+    by_cases h : G.Adj (d.L e.1) (d.R e.2) <;> simp [sourceBoard,t,h]
+  have cross {u v} (lu : u∈L) (rv : v∈R) (uv : G.Adj u v) :
+      ∃ i j,(i,j)∈sourceBoard t ∧ u=d.L i ∧ v=d.R j := by
+    obtain ⟨i,hi⟩ := l.surjective ⟨u,lu⟩
+    obtain ⟨j,hj⟩ := r.surjective ⟨v,rv⟩
+    have ei : d.L i=u := congrArg Subtype.val hi
+    have ej : d.R j=v := congrArg Subtype.val hj
+    exact ⟨i,j,(edges _).mpr (ei ▸ ej ▸ uv),ei.symm,ej.symm⟩
+  have same : graph d (sourceBoard t)=G := by
+    ext u v
+    constructor
+    · rintro ⟨i,j,mem,⟨rfl,rfl⟩|⟨rfl,rfl⟩⟩
+      · exact (edges _).mp mem
+      · exact ((edges _).mp mem).symm
+    · intro h
+      rcases bip.mem_of_adj h with ⟨lu,rv⟩|⟨ru,lv⟩
+      · obtain ⟨i,j,e,p⟩ := cross lu rv h
+        exact ⟨i,j,e,Or.inl p⟩
+      · obtain ⟨i,j,e,p⟩ := cross lv ru h.symm
+        exact ⟨i,j,e,Or.inr p⟩
+  have cub := cubic_from_degrees d (sourceBoard t) (fun v => by
+    rw [same,←Nat.card_coe_set_eq,Nat.card_eq_fintype_card,card_neighborSet_eq_degree,reg])
+  have values (e) (h : e∈sourceBoard t) : t e=some (pre (wire d e)) := if_pos ((edges e).mp h)
+  refine ⟨_,d,t,same,cub,?_⟩
+  exact (original_at d t G pre same values).trans ((fiala_at d t cub).trans (by rw [reduce_table t cub,table_correct t cub]))
+end
+end PathExtension
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source
