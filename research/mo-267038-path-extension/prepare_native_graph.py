@@ -12,10 +12,23 @@ def graph_stage(src, out):
     project_import = 'import OMAReductions.R_mo_267038_R2'
     assert before_wrap.startswith(project_import+'\n')
     (out/'GraphFacts.lean').write_text(before_wrap.replace(project_import,'import OMAStatements.S_mo_267038',1))
-    for module in ['ListCNF','CNFSize']:
+    for module in ['ListCNF','CNFSize','NamedTriples']:
         (out/(module+'.lean')).write_text('import GraphFacts\n')
-    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','NativeGraphAudit','NativeCases']:
+    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','NativeGraphAudit','NativeCases']:
         (out/(module+'.lean')).write_bytes((src/(module+'.lean')).read_bytes())
+
+    h4 = (src/'proofs/mo-267038.R2.H4.lean').read_text()
+    name = 'PathTranscript.Records'
+    chunks = h4.split('\nnamespace '+name+'\n')[1:]
+    modules = ['RecordMachine','RecordCall','RecordPhases','RecordRuns','RecordPoly']
+    assert len(chunks) >= len(modules)
+    previous = 'Machine'
+    for module,chunk in zip(modules,chunks):
+        body, end, _ = chunk.partition('\nend '+name)
+        assert end
+        (out/(module+'.lean')).write_text('import '+previous+'\nnamespace PathExtension.Records\n'+
+            body.replace('PathTranscript.', 'PathExtension.')+'\nend PathExtension.Records\n')
+        previous = module
 
 
 if __name__ == '__main__':

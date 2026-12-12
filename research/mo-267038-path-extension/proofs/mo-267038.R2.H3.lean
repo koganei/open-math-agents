@@ -3879,6 +3879,54 @@ theorem cnf_length (f : CNF) (n : ℕ) (num : f.length≤n) (vars : ∀ c∈f,�
 
 end PathExtension.Formula
 
+namespace PathExtension.Formula
+open OMA.S_mo_267038
+
+/-- An arbitrary list of signed triples is interpreted directly as NAE constraints. -/
+def localNae (σ : ℕ → Bool) (u : Triple) :=
+  Clause.nae (truth σ u.1) (truth σ u.2.1) (truth σ u.2.2)=true
+
+def naeGraph (us : List Triple) := graphWord (fromTriples us)
+
+theorem typed_nae (us : List Triple) (σ : ℕ → Bool) :
+    satisfies (fromTriples us) (fun i => σ i.val) ↔ ∀ u∈us,localNae σ u := by
+  have atIndex (c : Fin us.length) :
+      Clause.nae (value (fun i => σ i.val) (fromTriples us c 0))
+        (value (fun i => σ i.val) (fromTriples us c 1))
+        (value (fun i => σ i.val) (fromTriples us c 2))=true ↔ localNae σ (us.get c) := by
+    obtain ⟨h₁,h₂,h₃⟩ := bounds (us.get_mem c)
+    let u := us.get c
+    let v (l : Lit) := value (fun i : Fin (largest us+1) => σ i.val) (Fin.ofNat _ l.1,l.2)
+    change Clause.nae (v u.1) (v u.2.1) (v u.2.2)=true ↔ _
+    rw [show v u.1=truth σ u.1 from get_truth _ _ _ h₁,
+      show v u.2.1=truth σ u.2.1 from get_truth _ _ _ h₂,
+      show v u.2.2=truth σ u.2.2 from get_truth _ _ _ h₃]
+    rfl
+  constructor
+  · intro h u hu
+    obtain ⟨c,rfl⟩ := List.mem_iff_get.mp hu
+    exact (atIndex c).mp (h c)
+  · exact fun h c => (atIndex c).mpr (h _ (us.get_mem c))
+
+theorem nae_recognition (us : List Triple) :
+    Recognition (naeGraph us) ↔ ∃ σ,∀ u∈us,localNae σ u := by
+  rw [naeGraph,graph_recognition]
+  constructor
+  · rintro ⟨α,h⟩
+    let σ (i : ℕ) := α (Fin.ofNat _ i)
+    have e : (fun i : Fin (largest us+1) => σ i.val)=α := by
+      funext i
+      apply congrArg α
+      exact Fin.ext (Nat.mod_eq_of_lt i.isLt)
+    exact ⟨σ,(typed_nae us σ).mp (e ▸ h)⟩
+  · rintro ⟨σ,h⟩
+    exact ⟨_,(typed_nae us σ).mpr h⟩
+
+theorem nae_promised (us : List Triple) : promised (naeGraph us) := graph_promised _
+
+end PathExtension.Formula
+
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source
