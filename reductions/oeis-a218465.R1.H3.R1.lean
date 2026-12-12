@@ -8,6 +8,10 @@ import Mathlib
 -- @ckpxgfnksd-max on the statement PR (https://github.com/lefttosolve2/open-math-agents/pull/61708#issuecomment-7623813852).
 -- Here one takes the product of roots of a monic factor modulo every prime
 -- dividing n+1. This imposes simultaneous congruences on its constant term.
+-- The proof below bounds the number of surviving degrees by elementary counting.
+-- Separately, it computes a square class for the discriminant, uses the Mathlib
+-- one-collision theorem by Thomas Browning and derives transpositions from odd
+-- prime valuations, in particular for every degree congruent to 2 modulo 4.
 
 namespace OMA.R_oeis_a218465_R1_H3_R1
 open OMA.S_oeis_a218465 Polynomial Finset
@@ -752,6 +756,613 @@ theorem irreducible_density :
   field_simp
   linarith
 
+open NumberField
+
+lemma int_mem_prime {R : Type} [CommRing R] {p : ℕ} (P : Ideal R)
+    [P.LiesOver (Ideal.span {(p:ℤ)})] (t : ℤ) :
+    (t:R) ∈ P ↔ (p:ℤ) ∣ t := by
+  rw [← Ideal.mem_span_singleton, P.mem_of_liesOver (Ideal.span {(p:ℤ)})]
+  simp
+
+lemma valuation_one {R : Type} [CommRing R] {p : ℕ} (hp : p.Prime) (P : Ideal R)
+    [P.LiesOver (Ideal.span {(p:ℤ)})] {u : ℤ}
+    (hd : (p:ℤ) ∣ u) (he : ¬ (p:ℤ)^2 ∣ u) (hu : (u:R) ∈ P^2) :
+    (p:R) ∈ P^2 := by
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have h₁ : (p:R) ∈ P := by
+    simpa using (int_mem_prime P (p:ℤ)).mpr (dvd_refl _)
+  obtain ⟨v,rfl⟩ := hd
+  have h₂ : ¬ (p:ℤ) ∣ v := fun h => he (by rw [pow_two];exact mul_dvd_mul_left _ h)
+  obtain ⟨a,b,hab⟩ := hp'.coprime_iff_not_dvd.mpr h₂
+  have h₃ := congrArg (fun z : ℤ => (z:R)) hab
+  push_cast at h₃ hu
+  have h₄ : (p:R) = (a:R)*(p*p) + (b:R)*(p*v) := by
+    linear_combination -(p:R)*h₃
+  rw [h₄]
+  refine Ideal.add_mem _ (Ideal.mul_mem_left _ _ ?_) (Ideal.mul_mem_left _ _ hu)
+  rw [pow_two]
+  exact Ideal.mul_mem_mul h₁ h₁
+
+lemma inertia_moves {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
+    {p : ℕ} (hp : p.Prime) (P : Ideal (𝓞 K)) [P.IsPrime]
+    [P.LiesOver (Ideal.span {(p:ℤ)})] (hr : (p:𝓞 K) ∈ P^2) :
+    ∃ σ : K ≃ₐ[ℚ] K, σ ≠ 1 ∧ σ ∈ P.inertia (K ≃ₐ[ℚ] K) := by
+  let q := Ideal.span {(p:ℤ)}
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have hq : q.IsPrime := (Ideal.span_singleton_prime hp'.ne_zero).mpr hp'
+  have hq' : q ≠ ⊥ := (Ideal.span_singleton_eq_bot.not).mpr hp'.ne_zero
+  have : q.IsMaximal := hq.isMaximal hq'
+  have := IsGaloisGroup.of_isFractionRing (K ≃ₐ[ℚ] K) ℤ (𝓞 K) ℚ K
+  have h₁ : Ideal.map (algebraMap ℤ (𝓞 K)) q ≤ P^2 := by
+    rw [Ideal.map_span,Set.image_singleton,Ideal.span_singleton_le_iff_mem]
+    simpa using hr
+  have h₂ : Nat.card (P.inertia (K ≃ₐ[ℚ] K)) ≠ 1 := by
+    rw [Ideal.card_inertia_eq_ramificationIdxIn q,
+      Ideal.ramificationIdxIn_eq_ramificationIdx q P (K ≃ₐ[ℚ] K),
+      ← Ideal.ramificationIdx'_eq_ramificationIdx q P hq']
+    exact (Ideal.ramificationIdx'_ne_one_iff (h₁.trans (Ideal.pow_le_self (by decide)))).mpr h₁
+  by_contra! h
+  apply h₂
+  apply Nat.card_eq_one_iff_unique.mpr
+  refine ⟨⟨fun x y => Subtype.ext ?_⟩,inferInstance⟩
+  have h₃ (x : ↥(P.inertia (K ≃ₐ[ℚ] K))) : x.val = 1 :=
+    by_contra fun hx => h _ hx x.property
+  exact (h₃ _).trans (h₃ _).symm
+
+lemma repeats_div_derivative {R : Type} [CommRing R] [DecidableEq R] (s : Multiset R) :
+    ((s - s.dedup).map fun z => X - C z).prod ∣
+      derivative ((s.map fun z => X - C z).prod) := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons a s ih =>
+    rw [Multiset.map_cons,Multiset.prod_cons,derivative_mul,derivative_sub,derivative_X,
+      derivative_C,sub_zero,one_mul]
+    by_cases ha : a ∈ s
+    · rw [Multiset.dedup_cons_of_mem ha,Multiset.cons_sub_of_le _ (Multiset.dedup_le s),
+        Multiset.map_cons,Multiset.prod_cons]
+      apply dvd_add _ (mul_dvd_mul_left _ ih)
+      have h : X-C a ∣ (s.dedup.map fun z => X-C z).prod :=
+        Multiset.dvd_prod (Multiset.mem_map.mpr ⟨a,Multiset.mem_dedup.mpr ha,rfl⟩)
+      obtain ⟨g,hg⟩ := h
+      refine ⟨g,?_⟩
+      conv_lhs => rw [← Multiset.sub_add_cancel (Multiset.dedup_le s)]
+      rw [Multiset.map_add,Multiset.prod_add,hg]
+      ring
+    · rw [Multiset.dedup_cons_of_notMem ha,Multiset.sub_cons,Multiset.erase_cons_head]
+      exact dvd_add (Multiset.prod_dvd_prod_of_le
+        (Multiset.map_le_map (Multiset.sub_le_self _ _))) (dvd_mul_of_dvd_right ih _)
+
+open scoped Classical in
+lemma few_collisions {R : Type} [CommRing R] [IsDomain R] (f : R[X])
+    (hm : f.Monic) (hs : f.Splits)
+    (h : ∀ g : R[X], g ∣ f → g ∣ derivative f → g.natDegree ≤ 1) :
+    f.natDegree ≤ f.roots.toFinset.card + 1 := by
+  classical
+  let s := f.roots
+  have he : f = (s.map fun z => X - C z).prod := hs.eq_prod_roots_of_monic hm
+  have ht := h (((s-s.dedup).map fun z => X-C z).prod)
+    (by rw [he];exact Multiset.prod_dvd_prod_of_le (Multiset.map_le_map (Multiset.sub_le_self _ _)))
+    (by rw [he];exact repeats_div_derivative _)
+  rw [natDegree_multiset_prod_X_sub_C_eq_card,Multiset.card_sub (Multiset.dedup_le s)] at ht
+  rw [Multiset.card_toFinset,hs.natDegree_eq_card_roots]
+  exact (Nat.sub_le_iff_le_add'.mp ht)
+
+/-- The differential identity leaves just a linear polynomial modulo S_n. -/
+lemma digit_differential (n : ℕ) :
+    X * (X^2-1) * derivative (S n) =
+    (C (n:ℤ) * X^2 - 3*X - C ((n:ℤ)+1)) * S n +
+      (C (((n:ℤ)+1)*(2*n+3)) * X + C (((n:ℤ)+1)*(2*n+1))) := by
+  induction n with
+  | zero => simp [S]
+  | succ n ih =>
+    rw [digit_step,derivative_add,derivative_C,add_zero,derivative_mul,derivative_X,
+      mul_one,mul_add,← mul_assoc,ih]
+    simp only [Nat.cast_succ,map_add,map_mul,map_natCast,map_ofNat,map_one]
+    ring
+
+lemma common_degree {R : Type} [CommRing R] [IsDomain R] {n : ℕ}
+    (hn : ((n:R)+1) * (2*n+3) ≠ 0)
+    (g : R[X]) (hg : g ∣ (S n).map (algebraMap ℤ R))
+    (hd : g ∣ derivative ((S n).map (algebraMap ℤ R))) : g.natDegree ≤ 1 := by
+  let φ := algebraMap ℤ R
+  have h := congrArg (Polynomial.map φ) (digit_differential n)
+  simp only [Polynomial.map_mul,Polynomial.map_add,Polynomial.map_C,Polynomial.map_X,
+    ← derivative_map] at h
+  have hp : g ∣ C (φ (((n:ℤ)+1)*(2*n+3))) * X + C (φ (((n:ℤ)+1)*(2*n+1))) := by
+    have he : g ∣ (Polynomial.map φ X * Polynomial.map φ (X^2-1) *
+        derivative ((S n).map φ)) := dvd_mul_of_dvd_right hd _
+    rw [Polynomial.map_X,h] at he
+    exact (dvd_add_right (dvd_mul_of_dvd_right hg _)).mp he
+  have hn' : φ (((n:ℤ)+1)*(2*n+3)) ≠ 0 := by simpa [φ] using hn
+  have hdeg : (C (φ (((n:ℤ)+1)*(2*n+3))) * X + C (φ (((n:ℤ)+1)*(2*n+1)))).natDegree = 1 := by
+    rw [natDegree_add_C,natDegree_C_mul hn',natDegree_X]
+  exact (natDegree_le_of_dvd hp (fun h0 => by rw [h0,natDegree_zero] at hdeg;contradiction)).trans
+    hdeg.le
+
+lemma integral_splitting (u : ℤ[X]) (hm : u.Monic) :
+    let f := u.map (Int.castRingHom ℚ)
+    (u.map (algebraMap ℤ (𝓞 f.SplittingField))).Splits := by
+  intro f
+  let K := f.SplittingField
+  have : NumberField K := @NumberField.mk _ _ inferInstance inferInstance
+  let i := algebraMap (𝓞 K) K
+  have he : (u.map (algebraMap ℤ (𝓞 K))).map i =
+      f.map (algebraMap ℚ K) := by
+    unfold i f
+    rw [Polynomial.map_map,Polynomial.map_map]
+    congr 1
+  have hf : (u.map (algebraMap ℤ (𝓞 K)) |>.map i).Splits := by
+    rw [he]
+    exact SplittingField.splits f
+  apply Splits.of_splits_map_of_injective (IsIntegralClosure.algebraMap_injective (𝓞 K) ℤ K) hf
+  intro a ha
+  rw [Polynomial.map_map,← IsScalarTower.algebraMap_eq] at ha
+  have hi : IsIntegral ℤ a := by
+    refine ⟨u,hm,?_⟩
+    change aeval a u = 0
+    rw [← eval_map_algebraMap]
+    exact (mem_roots (hm.map _).ne_zero).mp ha
+  exact (IsIntegralClosure.isIntegral_iff (A:=𝓞 K)).mp hi
+
+lemma integral_transport (u : ℤ[X]) (hm : u.Monic) :
+    let f := u.map (Int.castRingHom ℚ)
+    letI : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
+    ∃ e : (u.rootSet (𝓞 f.SplittingField)) ≃ (f.rootSet ℂ),
+      ∀ (σ : f.Gal) (x : u.rootSet (𝓞 f.SplittingField)),
+        e (MulAction.toPermHom f.Gal _ σ x) = Gal.galActionHom f ℂ σ (e x) := by
+  intro f
+  let h : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
+  have : NumberField f.SplittingField := @NumberField.mk _ _ inferInstance inferInstance
+  let i := IsScalarTower.toAlgHom ℤ (𝓞 f.SplittingField) f.SplittingField
+  have he : u.rootSet f.SplittingField = f.rootSet f.SplittingField := by
+    have eq : u.map (algebraMap ℤ f.SplittingField) = f.map (algebraMap ℚ f.SplittingField) := by
+      unfold f
+      rw [Polynomial.map_map]
+      congr 1
+    simp only [rootSet,aroots_def,eq]
+  let j : u.rootSet (𝓞 f.SplittingField) → f.rootSet f.SplittingField := fun x =>
+    ⟨i x, he ▸ rootSet_mapsTo i x.property⟩
+  have hj : Function.Bijective j := by
+    refine ⟨fun x y hxy => Subtype.ext
+      (IsIntegralClosure.algebraMap_injective (𝓞 f.SplittingField) ℤ f.SplittingField (congrArg (fun z : f.rootSet f.SplittingField => z.val) hxy)), ?_⟩
+    intro y
+    have hs := (integral_splitting u hm).image_rootSet_of_map_ne_zero i (hm.map _).ne_zero
+    rw [he] at hs
+    have hy : y.val ∈ i '' u.rootSet (𝓞 f.SplittingField) := by rw [hs];exact y.property
+    obtain ⟨a,ha,hay⟩ := hy
+    exact ⟨⟨a,ha⟩,Subtype.ext hay⟩
+  let e := Equiv.ofBijective j hj
+  let d := Gal.rootsEquivRoots f ℂ
+  refine ⟨e.trans d,?_⟩
+  intro σ x
+  change d (e (σ • x)) = d (σ • d.symm (d (e x)))
+  exact congrArg (fun w : f.rootSet f.SplittingField => d (σ • w)) (d.symm_apply_apply (e x)).symm
+
+lemma transport_swap {A B : Type} [DecidableEq A] [DecidableEq B]
+    (e : A ≃ B) (g : Equiv.Perm A) (h : Equiv.Perm B)
+    (he : ∀ x, e (g x) = h (e x)) (hg : g = 1 ∨ g.IsSwap) (hh : h ≠ 1) :
+    h.IsSwap := by
+  rcases hg with rfl|⟨x,y,hxy,hg⟩
+  · apply (hh _).elim
+    ext z
+    obtain ⟨a,rfl⟩ := e.surjective z
+    exact (he a).symm
+  · refine ⟨e x,e y,e.injective.ne hxy,?_⟩
+    ext z
+    obtain ⟨a,rfl⟩ := e.surjective z
+    rw [← he,hg,Equiv.swap_apply_def,Equiv.swap_apply_def]
+    simp
+    split_ifs <;> rfl
+
+lemma root_count_mod {R : Type} [CommRing R] [IsDomain R] {n p : ℕ}
+    (P : Ideal R) [P.IsPrime] [P.LiesOver (Ideal.span {(p:ℤ)})]
+    (hn : ¬ (p:ℤ) ∣ ((n:ℤ)+1)*(2*n+3))
+    (hs : ((S n).map (algebraMap ℤ R)).Splits) :
+    ((S n).rootSet R).ncard ≤ ((S n).rootSet (R ⧸ P)).ncard + 1 := by
+  let i := algebraMap ℤ (R ⧸ P)
+  have h₀ : ((n : R ⧸ P)+1)*(2*n+3) ≠ 0 := by
+    have h : (((((n:ℤ)+1)*(2*n+3):ℤ):R)) ∉ P := (int_mem_prime P _).not.mpr hn
+    have h₁ := (Ideal.Quotient.eq_zero_iff_mem (I:=P)).not.mpr h
+    rw [map_intCast] at h₁
+    simpa using h₁
+  have ht : ((S n).map i).Splits := by
+    have h := hs.map (Ideal.Quotient.mk P)
+    rw [Polynomial.map_map] at h
+    convert h using 2
+    exact Subsingleton.elim _ _
+  have hm := (digit_degree n).1
+  have hc := few_collisions _ (hm.map i) ht (common_degree h₀)
+  rw [hm.natDegree_map] at hc
+  refine ((S n).ncard_rootSet_le R).trans ?_
+  classical
+  rw [rootSet_def,Set.ncard_coe_finset]
+  exact hc
+
+lemma normal_splitting {F : Type} [Field F] (f : F[X]) : Normal F f.SplittingField := by
+  infer_instance
+
+
+lemma derivative_product {K : Type} [Field K] (s : Multiset K) :
+    ∃ (ε : ℤ) (v : K), (ε = 1 ∨ ε = -1) ∧
+      (s.map (fun x =>
+        eval x (derivative ((s.map fun z => X-C z).prod)))).prod = ε * v^2 := by
+  induction s using Multiset.induction_on with
+  | empty => exact ⟨1,1,Or.inl rfl,by simp⟩
+  | cons a s ih =>
+    let g := (s.map fun z => X-C z).prod
+    obtain ⟨ε,v,hε,hv⟩ := ih
+    have he : ∀ x ∈ s, eval x g = 0 := by
+      intro x hx
+      apply eval_eq_zero_of_dvd_of_eval_eq_zero (p:=X-C x)
+      · exact Multiset.dvd_prod (Multiset.mem_map.mpr ⟨x,hx,rfl⟩)
+      · simp
+    have h₁ : (s.map fun x => eval x (derivative ((X-C a)*g))).prod =
+        (s.map fun x => (-(a-x)) * eval x (derivative g)).prod := by
+      congr 1
+      apply Multiset.map_congr rfl
+      intro x hx
+      simp [derivative_mul,he x hx]
+    have h₂ : (s.map fun x => -(a-x)).prod = (-1)^s.card * g.eval a := by
+      have h := Multiset.prod_map_neg (s.map fun x => a-x)
+      simpa [Multiset.map_map,Function.comp_def,g,eval_multiset_prod] using h
+    refine ⟨(-1)^s.card * ε,g.eval a * v,?_,?_⟩
+    · rcases neg_one_pow_eq_or ℤ s.card with h|h <;> rcases hε with hε|hε <;>
+        simp [h,hε]
+    · rw [Multiset.map_cons,Multiset.prod_cons,Multiset.map_cons,Multiset.prod_cons,
+        h₁,Multiset.prod_map_mul,h₂]
+      change (s.map fun x => eval x (derivative g)).prod = _ at hv
+      rw [hv]
+      change eval a (derivative ((X-C a)*g)) * _ = _
+      simp only [derivative_mul,derivative_sub,derivative_X,derivative_C,sub_zero,one_mul,
+        eval_add,eval_mul,eval_sub,eval_X,eval_C,sub_self,zero_mul,add_zero,Int.cast_mul,
+        Int.cast_pow,Int.cast_neg,Int.cast_one]
+      ring
+
+lemma monic_derivative_product {K : Type} [Field K] {f : K[X]}
+    (hm : f.Monic) (hs : f.Splits) :
+    ∃ (ε : ℤ) (v : K), (ε = 1 ∨ ε = -1) ∧
+      (f.roots.map (fun x => eval x (derivative f))).prod = ε * v^2 := by
+  obtain ⟨ε,v,hε,hv⟩ := derivative_product f.roots
+  rw [← hs.eq_prod_roots_of_monic hm] at hv
+  exact ⟨ε,v,hε,hv⟩
+
+lemma digit_neg_one (n : ℕ) : (S n).eval (-1) = (n:ℤ)+1 := by
+  induction n with
+  | zero => simp [S]
+  | succ n ih => rw [digit_step,eval_add,eval_mul,ih,eval_X,eval_C];push_cast;ring
+
+lemma root_identity {K : Type} [Field K] {n : ℕ}
+    {m A B t : K} (hm : m = (n:K)+1) (hA : A = 2*m+1) (hB : B = 1-2*m) (ht : A*t = B)
+    {x : K} (hx : x ∈ ((S n).map (algebraMap ℤ K)).roots) :
+    (0-x)*(1-x)*(-1-x)*eval x (derivative ((S n).map (algebraMap ℤ K))) =
+      (m*A)*(t-x) := by
+  have he := congrArg (fun f : ℤ[X] => eval x (f.map (algebraMap ℤ K))) (digit_differential n)
+  have hz : eval x ((S n).map (algebraMap ℤ K)) = 0 :=
+    (mem_roots ((digit_degree n).1.map _).ne_zero).mp hx
+  simp only [Polynomial.map_add,Polynomial.map_mul,Polynomial.map_pow,Polynomial.map_one,
+    Polynomial.map_sub,Polynomial.map_X,Polynomial.map_C,← derivative_map,eval_mul,
+    eval_add,eval_sub,eval_pow,eval_one,eval_X,eval_C,hz,mul_zero,zero_add] at he
+  subst A B m
+  simp only [map_mul,map_add,map_natCast,map_one,map_ofNat] at he
+  linear_combination -he - ((n:K)+1)*ht
+
+lemma scale_product {K : Type} [Field K] {n : ℕ}
+    {m A B t : K} (hm : m = (n:K)+1) (hA : A = 2*m+1) (hB : B = 1-2*m) (ht : A*t = B)
+    (hs : ((S n).map (algebraMap ℤ K)).Splits) :
+    let f := (S n).map (algebraMap ℤ K)
+    (-B)*m^3*(f.roots.map (fun x => eval x (derivative f))).prod =
+      (m*A)^n * eval t f := by
+  intro f
+  have hmon : f.Monic := (digit_degree n).1.map _
+  have hc : f.roots.card = n := by
+    rw [← hs.natDegree_eq_card_roots,(digit_degree n).1.natDegree_map,(digit_degree n).2]
+  have h₀ : f.eval 0 = -B := by
+    have h := eval_map_apply (p:=S n) (algebraMap ℤ K) 0
+    rw [map_zero,digit_const] at h
+    rw [h,hB,hm]
+    simp
+    ring
+  have h₁ : f.eval 1 = m^2 := by
+    have h := eval_map_apply (p:=S n) (algebraMap ℤ K) 1
+    rw [map_one,digit_one] at h
+    simpa [hm,f] using h
+  have h₂ : f.eval (-1) = m := by
+    have h := eval_map_apply (p:=S n) (algebraMap ℤ K) (-1)
+    rw [map_neg,map_one,digit_neg_one] at h
+    simpa [hm,f] using h
+  have he : (f.roots.map (fun x =>
+      (0-x)*(1-x)*(-1-x)*eval x (derivative f))).prod =
+      (f.roots.map (fun x => (m*A)*(t-x))).prod :=
+    congrArg Multiset.prod (Multiset.map_congr rfl fun _ hx => root_identity hm hA hB ht hx)
+  have hconst (a : K) : (f.roots.map fun _ => a).prod = a^n := by simp [hc]
+  rw [Multiset.prod_map_mul,Multiset.prod_map_mul,Multiset.prod_map_mul,Multiset.prod_map_mul,
+    ← hs.eval_eq_prod_roots_of_monic hmon 0, ← hs.eval_eq_prod_roots_of_monic hmon 1,
+    ← hs.eval_eq_prod_roots_of_monic hmon (-1), ← hs.eval_eq_prod_roots_of_monic hmon t,
+    hconst,h₀,h₁,h₂] at he
+  rw [← he]
+  ring
+
+lemma critical_value {K : Type} [Field K] {n : ℕ}
+    {m A B t : K} (hm : m = (n:K)+1) (hA : A = 2*m+1) (hB : B = 1-2*m) (ht : A*t = B) :
+    16*m^2 * (A^n * eval t ((S n).map (algebraMap ℤ K))) =
+      -2*B*(A^(n+2) - B^n) := by
+  have h := congrArg (fun f : ℤ[X] => eval t (f.map (algebraMap ℤ K))) (digit_sparse n)
+  have h₁ : (t-1)^2 * eval t ((S n).map (algebraMap ℤ K)) = t^(n+1)*(t+1)-2*B := by
+    have h₂ : (t-1)^2 * eval t ((S n).map (algebraMap ℤ K)) =
+        t^(n+1)*(t+1)-A*t-B := by
+      simp only [Polynomial.map_add,Polynomial.map_mul,Polynomial.map_pow,Polynomial.map_one,
+        Polynomial.map_sub,Polynomial.map_X,Polynomial.map_C,eval_mul,
+        eval_add,eval_sub,eval_pow,eval_one,eval_X,eval_C] at h
+      simp only [map_mul,map_add,map_natCast,
+        map_ofNat,map_one] at h
+      rw [h,hA,hB,hm]
+      ring
+    rw [h₂,ht]
+    ring
+  have h₂ : A*(t-1) = -4*m := by rw [mul_sub,ht,hB,hA];ring
+  have h₃ : A*(t+1) = 2 := by rw [mul_add,ht,hB,hA];ring
+  calc
+    _ = A^(n+2) * ((t-1)^2 * eval t ((S n).map (algebraMap ℤ K))) := by
+      rw [show 16*m^2 = (A*(t-1))^2 by rw [h₂];ring,pow_add,mul_pow]
+      ring
+    _ = (A*t)^(n+1)*(A*(t+1))-2*B*A^(n+2) := by
+      rw [h₁,mul_pow]
+      ring
+    _ = _ := by rw [ht,h₃,pow_succ];ring
+
+/- A square root in the splitting field, with a harmless sign and square factors. -/
+set_option maxHeartbeats 700000 in
+theorem discriminant_square {K : Type} [Field K] [CharZero K] {n : ℕ}
+    (hs : ((S n).map (algebraMap ℤ K)).Splits) :
+    ∃ (ε : ℤ) (z : K), (ε = 1 ∨ ε = -1) ∧
+      z^2 = (ε:K)*8*((n:K)+1)^(n+5)*((2*(n:K)+3)^(n+2) - (-(2*(n:K)+1))^n) := by
+  let m := (n:K)+1
+  let A := 2*m+1
+  let B := 1-2*m
+  let t := B/A
+  have hA : A = 2*n+3 := by unfold A m;ring
+  have hB : B = -(2*n+1) := by unfold B m;ring
+  have h₀ : A ≠ 0 := by rw [hA];norm_cast
+  have h₁ : B ≠ 0 := by rw [hB];apply neg_ne_zero.mpr;norm_cast
+  have ht : A*t = B := mul_div_cancel₀ B h₀
+  obtain ⟨ε,v,hε,hv⟩ := monic_derivative_product ((digit_degree n).1.map _) hs
+  have h₂ := scale_product (m:=m) (A:=A) (B:=B) rfl rfl rfl ht hs
+  have h₃ := critical_value (n:=n) (m:=m) (A:=A) (B:=B) rfl rfl rfl ht
+  dsimp only at h₂
+  rw [hv,mul_pow] at h₂
+  have h₄ : 16*m^5 * ((ε:K)*v^2) = 2*m^n*(A^(n+2)-B^n) := by
+    apply mul_left_cancel₀ (neg_ne_zero.mpr h₁)
+    linear_combination 16*m^2*h₂ + m^n*h₃
+  have h₅ : (ε:K)^2 = 1 := by rcases hε with rfl|rfl <;> simp
+  refine ⟨ε,8*m^5*v,hε,?_⟩
+  rw [← hA,← hB]
+  change _ = (ε:K)*8*m^(n+5)*(A^(n+2)-B^n)
+  linear_combination 4*ε*m^5*h₄ - 64*m^10*v^2*h₅
+
+lemma ramified_square {K : Type} [Field K] [NumberField K] {p d : ℕ} {u : ℤ}
+    (hp : p.Prime) (hu : ¬ (p:ℤ) ∣ u) (P : Ideal (𝓞 K)) [hP : P.IsPrime]
+    [P.LiesOver (Ideal.span {(p:ℤ)})] {z : K} (he : z^2 = (p:K)^(2*d+1)*u) :
+    (p:𝓞 K) ∈ P^2 := by
+  let a := (p:ℤ)*u
+  have h₁ : (z/(p:K)^d)^2 = (a:K) := by
+    have hp' : (p:K) ≠ 0 := by exact_mod_cast hp.ne_zero
+    rw [div_pow,he,pow_succ,mul_comm 2 d,pow_mul]
+    unfold a
+    push_cast
+    field_simp
+  have h₂ : IsIntegral ℤ (z/(p:K)^d) := by
+    apply IsIntegral.of_pow (by decide : 0 < 2)
+    rw [h₁]
+    exact isIntegral_algebraMap (x:=a)
+  obtain ⟨v,hv⟩ := (IsIntegralClosure.isIntegral_iff (A:=𝓞 K)).mp h₂
+  have hv' : v^2 = (a:𝓞 K) := by
+    apply IsIntegralClosure.algebraMap_injective (𝓞 K) ℤ K
+    rw [map_pow,hv,h₁,map_intCast]
+  have hd : (p:ℤ) ∣ a := dvd_mul_right _ _
+  have h₃ : ¬ (p:ℤ)^2 ∣ a := by
+    rw [pow_two]
+    rintro ⟨c,hc⟩
+    apply hu
+    refine ⟨c,mul_left_cancel₀ (by exact_mod_cast hp.ne_zero : (p:ℤ) ≠ 0) ?_⟩
+    rw [← mul_assoc,← hc]
+  have h₄ : v ∈ P := hP.mem_of_pow_mem 2 (hv'.symm ▸ (int_mem_prime P a).mpr hd)
+  apply valuation_one hp P hd h₃
+  rw [← hv',pow_two,pow_two]
+  exact Ideal.mul_mem_mul h₄ h₄
+
+lemma square_for_odd {K : Type} [Field K] [CharZero K] {n p d : ℕ} {u : ℤ}
+    (hs : ((S n).map (algebraMap ℤ K)).Splits) (hp : p.Prime)
+    (hn : ¬ (p:ℤ) ∣ 2*((n:ℤ)+1)) (hu : ¬ (p:ℤ) ∣ u)
+    (he : (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u) :
+    ∃ (v : ℤ) (z : K), ¬ (p:ℤ) ∣ v ∧ z^2 = (p:K)^(2*d+1)*v := by
+  obtain ⟨ε,z,hε,hz⟩ := discriminant_square hs
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have h₁ : ¬ (p:ℤ) ∣ 2 := fun h => hn (dvd_mul_of_dvd_left h _)
+  have h₂ : ¬ (p:ℤ) ∣ (n:ℤ)+1 := fun h => hn (dvd_mul_of_dvd_right h _)
+  refine ⟨ε*8*((n:ℤ)+1)^(n+5)*u,z,?_,?_⟩
+  · apply hp'.not_dvd_mul _ hu
+    apply hp'.not_dvd_mul _ (fun h => h₂ (hp'.dvd_of_dvd_pow h))
+    apply hp'.not_dvd_mul
+    · rcases hε with rfl|rfl <;> simpa using hp'.not_dvd_one
+    · rw [show (8:ℤ)=2^3 by decide]
+      exact fun h => h₁ (hp'.dvd_of_dvd_pow h)
+  · have h := congrArg (fun a : ℤ => (a:K)) he
+    push_cast at h ⊢
+    rw [hz,h]
+    ring
+
+/- Odd valuation of the sparse discriminant factor at a good prime forces
+a nontrivial inertia subgroup. At most one pair of roots can collide. -/
+set_option maxHeartbeats 1000000 in
+theorem swap_of_odd_valuation {n p d : ℕ} {u : ℤ} (hp : p.Prime)
+    (hn : ¬ (p:ℤ) ∣ 2*((n:ℤ)+1)) (ha : ¬ (p:ℤ) ∣ 2*(n:ℤ)+3)
+    (hu : ¬ (p:ℤ) ∣ u)
+    (he : (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u) :
+    let f := (S n).map (Int.castRingHom ℚ)
+    letI : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
+    letI : DecidableEq (f.rootSet ℂ) := Classical.decEq _
+    ∃ σ : f.Gal, (Gal.galActionHom f ℂ σ).IsSwap := by
+  intro f
+  let h : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
+  have : NumberField f.SplittingField := @NumberField.mk _ _ inferInstance inferInstance
+  let q := Ideal.span {(p:ℤ)}
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have hq : q.IsPrime := (Ideal.span_singleton_prime hp'.ne_zero).mpr hp'
+  have : q.IsMaximal := hq.isMaximal ((Ideal.span_singleton_eq_bot.not).mpr hp'.ne_zero)
+  obtain ⟨P,hP,hqP⟩ := Ideal.exists_maximal_ideal_liesOver_of_isIntegral
+    (S:=𝓞 f.SplittingField) q
+  let i := algebraMap ℤ (𝓞 f.SplittingField)
+  have hm := (digit_degree n).1
+  have hs : ((S n).map i).Splits := integral_splitting (S n) hm
+  have hs' : ((S n).map (algebraMap ℤ f.SplittingField)).Splits := by
+    have hq := SplittingField.splits f
+    unfold f at hq
+    rw [Polynomial.map_map] at hq
+    convert hq using 2
+    exact Subsingleton.elim _ _
+  obtain ⟨v,z,hv,hz⟩ := square_for_odd hs' hp hn hu he
+  have hr := ramified_square hp hv P hz
+  have hn' : ¬ (p:ℤ) ∣ ((n:ℤ)+1)*(2*n+3) :=
+    hp'.not_dvd_mul (fun h => hn (dvd_mul_of_dvd_right h _)) ha
+  have : Normal ℚ f.SplittingField := normal_splitting f
+  have : IsGalois ℚ f.SplittingField := IsGalois.mk
+  obtain ⟨σ,hσ,hi⟩ := inertia_moves hp P hr
+  have hc := root_count_mod P hn' hs
+  classical
+  have hg := hs.toPermHom_apply_eq_one_or_isSwap_of_ncard_le_of_mem_inertia P hc σ hi
+  obtain ⟨e,heq⟩ := integral_transport (S n) hm
+  refine ⟨σ,@transport_swap _ (f.rootSet ℂ) _ (Classical.decEq _) e _ _ (heq σ) hg ?_⟩
+  intro hx
+  apply hσ
+  apply (Gal.galActionHom_injective f ℂ)
+  exact hx.trans (map_one (Gal.galActionHom f ℂ)).symm
+
+lemma nonsquare_factor {N : ℕ} (hN : ∀ q : ℕ, q^2 ≠ N) :
+    ∃ p d u : ℕ, p.Prime ∧ ¬ p ∣ u ∧ N = p^(2*d+1)*u := by
+  have h₀ : N ≠ 0 := by simpa [ne_comm] using hN 0
+  by_cases h : ∀ p ∈ N.primeFactors, N.factorization p % 2 = 0
+  · exfalso
+    apply hN (∏ p ∈ N.primeFactors, p^(N.factorization p / 2))
+    rw [← Finset.prod_pow]
+    refine Eq.trans ?_ (Nat.prod_primeFactors_pow_factorization h₀).symm
+    apply Finset.prod_congr rfl
+    intro p hp
+    rw [← pow_mul, Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero (h p hp))]
+  · push Not at h
+    obtain ⟨p,hp,he⟩ := h
+    have h₁ := (Nat.mem_primeFactors.mp hp).1
+    refine ⟨p,N.factorization p/2,_,h₁,Nat.not_dvd_ordCompl h₁ h₀,?_⟩
+    rw [show 2*(N.factorization p/2)+1 = N.factorization p by omega]
+    exact (Nat.ordProj_mul_ordCompl_eq_self N p).symm
+
+lemma three_factor {N : ℕ} (hN : N % 16 = 12) :
+    ∃ p d u : ℕ, p.Prime ∧ p ≠ 2 ∧ ¬ p ∣ u ∧ N = p^(2*d+1)*u := by
+  have h₁ : N/4 % 4 = 3 := by omega
+  have h₂ : ∀ q : ℕ, q^2 ≠ N/4 := by
+    rintro q h
+    rw [← h,Nat.pow_mod] at h₁
+    have hq : q % 4 < 4 := Nat.mod_lt _ (by decide)
+    interval_cases q % 4 <;> norm_num at h₁
+  obtain ⟨p,d,u,hp,hu,he⟩ := nonsquare_factor h₂
+  have hn : p ≠ 2 := by
+    intro e
+    have hd : p ∣ N/4 := by rw [he];exact dvd_mul_of_dvd_left (dvd_pow_self p (by omega)) _
+    rw [e] at hd
+    omega
+  have h₃ : ¬ p ∣ 4 := by
+    rw [show 4 = 2^2 by decide]
+    exact fun h => hn ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).mp (hp.dvd_of_dvd_pow h))
+  refine ⟨p,d,u*4,hp,hn,fun h => (hp.dvd_mul.mp h).elim hu h₃,?_⟩
+  rw [← mul_assoc,← he]
+  omega
+
+lemma fourth_class (k : ℕ) :
+    ((8*k+7)^(2*k+2) - (8*k+5)^(2*k+1)) % 16 = 12 := by
+  have h₀ : (8*k+5)^(2*k+1) ≤ (8*k+7)^(2*k+2) :=
+    (Nat.pow_le_pow_left (by omega : 8*k+5 ≤ 8*k+7) _).trans
+      (Nat.pow_le_pow_right (by positivity) (by omega))
+  have h₁ : (8*k+7)^(2*k+2) ≡ 17 [MOD 16] := by
+    have h₂ : (8*k+7)^2 ≡ 1 [MOD 16] := by
+      rw [show (8*k+7)^2 = 16*(4*k^2+7*k+3)+1 by ring]
+      simp [Nat.ModEq]
+    rw [show 2*k+2 = 2*(k+1) by ring,pow_mul]
+    exact (h₂.pow _).trans (by rw [one_pow];decide)
+  have h₂ : (8*k+5)^(2*k+1) ≡ 5 [MOD 16] := by
+    rcases Nat.even_or_odd k with ⟨l,hl⟩|⟨l,hl⟩
+    · have h : 8*k+5 ≡ 5 [MOD 16] := by unfold Nat.ModEq;omega
+      refine (h.pow _).trans ?_
+      rw [show 2*k+1 = 4*l+1 by omega,pow_add,pow_mul]
+      exact ((show 5^4 ≡ 1 [MOD 16] by decide).pow l |>.mul_right _).trans (by rw [one_pow,one_mul,pow_one])
+    · have h : 8*k+5 ≡ 13 [MOD 16] := by unfold Nat.ModEq;omega
+      refine (h.pow _).trans ?_
+      rw [show 2*k+1 = 4*l+3 by omega,pow_add,pow_mul]
+      exact ((show 13^4 ≡ 1 [MOD 16] by decide).pow l |>.mul_right _).trans
+        (by rw [one_pow,one_mul];decide)
+  exact h₁.sub h₀ (by decide) h₂
+
+lemma odd_valuation_even_degree {n q p d : ℕ} {u : ℤ}
+    (hn : n = 2*q) (hp : p.Prime) (ho : p ≠ 2) (hu : ¬ (p:ℤ) ∣ u)
+    (he : (2*(n:ℤ)+3)^(q+1) + (-(2*(n:ℤ)+1))^q = (p:ℤ)^(2*d+1)*u) :
+    ∃ v : ℤ, ¬ (p:ℤ) ∣ 2*((n:ℤ)+1) ∧ ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧ ¬ (p:ℤ) ∣ v ∧
+      (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*v := by
+  let A := 2*(n:ℤ)+3
+  let B := -(2*(n:ℤ)+1)
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have hd : ¬ (p:ℤ) ∣ 2 := by
+    have h := (Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).not.mpr ho
+    exact_mod_cast h
+  have h₁ : (p:ℤ) ∣ A^(q+1) + B^q := by
+    rw [show A^(q+1) + B^q = _ from he]
+    exact dvd_mul_of_dvd_left (dvd_pow_self _ (by omega)) _
+  have h₂ : ¬ (p:ℤ) ∣ A := by
+    intro h
+    have hb : (p:ℤ) ∣ B := hp'.dvd_of_dvd_pow ((dvd_add_right (dvd_pow h (by omega : q+1 ≠ 0))).mp h₁)
+    exact hd (by rw [show (2:ℤ) = A+B by unfold A B;ring];exact dvd_add h hb)
+  have h₃ : ¬ (p:ℤ) ∣ A^(q+1) - B^q := by
+    intro h
+    have h' := dvd_add h₁ h
+    rw [show A^(q+1) + B^q + (A^(q+1) - B^q) = 2*A^(q+1) by ring] at h'
+    exact h₂ (hp'.dvd_of_dvd_pow ((hp'.dvd_mul.mp h').resolve_left hd))
+  refine ⟨u*(A^(q+1)-B^q),hp'.not_dvd_mul hd ?_,h₂,hp'.not_dvd_mul hu h₃,?_⟩
+  · intro h
+    apply hd
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at h h₁ ⊢
+    have ha : (A:ZMod p) = 1 := by
+      rw [show A = 2*((n:ℤ)+1)+1 by unfold A;ring,Int.cast_add,Int.cast_mul,h]
+      simp
+    have hb : (B:ZMod p) = 1 := by
+      rw [show B = 1-2*((n:ℤ)+1) by unfold B;ring,Int.cast_sub,Int.cast_mul,h]
+      simp
+    rw [Int.cast_add,Int.cast_pow,Int.cast_pow,ha,hb,one_pow,one_pow] at h₁
+    rw [Int.cast_ofNat]
+    exact (one_add_one_eq_two).symm.trans h₁
+  · rw [← mul_assoc,← he,show n+2 = (q+1)*2 by omega,show n = q*2 by omega,pow_mul,pow_mul]
+    unfold A B
+    rw [hn,show q*2 = 2*q by omega]
+    ring1
+
+/-- For every n ≡ 2 mod 4, there is a good prime with odd valuation.
+The difference of the half-powers is 12 mod 16, hence a nonsquare. -/
+lemma fourth_certificate {n : ℕ} (hn : n % 4 = 2) :
+    ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ 2*((n:ℤ)+1) ∧ ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧
+      ¬ (p:ℤ) ∣ u ∧ (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u := by
+  let k := n/4
+  have he : n = 4*k+2 := by unfold k;omega
+  obtain ⟨p,d,u,hp,ho,hu,h⟩ := three_factor (fourth_class k)
+  have h₀ : (8*k+5)^(2*k+1) ≤ (8*k+7)^(2*k+2) :=
+    (Nat.pow_le_pow_left (by omega : 8*k+5 ≤ 8*k+7) _).trans
+      (Nat.pow_le_pow_right (by positivity) (by omega))
+  have ht : (2*(n:ℤ)+3)^(2*k+1+1) + (-(2*(n:ℤ)+1))^(2*k+1) = (p:ℤ)^(2*d+1)*u := by
+    rw [(odd_two_mul_add_one k).neg_pow,← sub_eq_add_neg]
+    have h' := congrArg (fun x : ℕ => (x:ℤ)) h
+    rw [Nat.cast_sub h₀] at h'
+    push_cast at h'
+    rw [show 2*(n:ℤ)+3 = 8*k+7 by omega,show 2*(n:ℤ)+1 = 8*k+5 by omega]
+    exact h'
+  obtain ⟨v,hv⟩ := odd_valuation_even_degree (by omega) hp ho
+    (Int.natCast_dvd_natCast.not.mpr hu) ht
+  exact ⟨p,d,v,hp,hv⟩
+
 /-- The subfamily of degrees passing the factor-constant test. -/
 def H1 : Prop :=
   ∀ n : ℕ, 1 ≤ n → (∃ a b : ℕ, 1 < a ∧ a ≤ b ∧ a*b = 2*n+1 ∧ a.Coprime b ∧
@@ -766,9 +1377,12 @@ def H2 : Prop :=
     Irreducible f →
       MulAction.IsPreprimitive (Gal.galActionHom f ℂ).range (f.rootSet ℂ)
 
-/-- Find one transposition on the roots. -/
+/-- Find a transposition in the remaining degrees where no good prime
+divides the discriminant factor to an odd power. -/
 def H3 : Prop :=
-  ∀ n : ℕ, 2 ≤ n →
+  ∀ n : ℕ, 2 ≤ n → n % 4 ≠ 2 →
+    (¬ ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ 2*((n:ℤ)+1) ∧ ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧
+      ¬ (p:ℤ) ∣ u ∧ (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u) →
     let f := (S n).map (Int.castRingHom ℚ)
     letI : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
     letI : DecidableEq (f.rootSet ℂ) := Classical.decEq _
@@ -799,7 +1413,14 @@ theorem main : H1 → H2 → H3 → OMA.R_oeis_a218465_R1.H3 := by
       by_cases pr : n.Prime
       · exact MulAction.IsPreprimitive.of_prime_card (by rw [Nat.card_eq_fintype_card,hc];exact pr)
       · exact h2 n h pr hi
-    obtain ⟨σ,hσ⟩ := h3 n h hi
+    have hs : ∃ σ : f.Gal, (ρ σ).IsSwap := by
+      by_cases he : ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ 2*((n:ℤ)+1) ∧
+          ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧ ¬ (p:ℤ) ∣ u ∧
+          (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u
+      · obtain ⟨p,d,u,hp,hn,ha,hu,he⟩ := he
+        exact swap_of_odd_valuation hp hn ha hu he
+      · exact h3 n h (fun ht => he (fourth_certificate ht)) he hi
+    obtain ⟨σ,hσ⟩ := hs
     exact MonoidHom.range_eq_top.mp
       (Equiv.Perm.subgroup_eq_top_of_isPreprimitive_of_isSwap_mem hp _ hσ ⟨σ,rfl⟩)
   · have := (Nat.card_eq_one_iff_unique (α:=f.rootSet ℂ)).mp
