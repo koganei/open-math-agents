@@ -1,0 +1,14 @@
+Divisor coin recurrence and logarithmic-derivative enumeration agree at all 400 inputs. Exhaustively filtered 14741 ordinary partitions through 27.
+All 399 nontrivial inputs satisfy the explicit mixed-volume certificate. The product evaluator matches the independent floating-point computation.
+10989 two-sided finite bounds checked on independent large/small divisor splits.
+n=60, tau=12, log(exact / full product)=-1.14723458
+n=360, tau=24, log(exact / full product)=-2.56714464
+n=2520, tau=48, log(exact / full product)=-4.70899999
+n=27720, tau=96, log(exact / full product)=-7.12293685
+n=55440, tau=120, log(exact / full product)=-8.34096822
+n=65536, tau=17, log(exact / full product)=-0.31807806
+n=262144, tau=19, log(exact / full product)=-0.31348290
+n=2^16, exact binary-partition log(exact / full product)=-0.31807806
+n=2^32, exact binary-partition log(exact / full product)=-0.27250561
+n=2^64, exact binary-partition log(exact / full product)=-0.20745595
+n=2^128, exact binary-partition log(exact / full product)=-0.14673006
