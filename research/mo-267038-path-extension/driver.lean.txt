@@ -8,7 +8,7 @@ def main (args : List String) : IO Unit := do
   for row in contents.splitOn "\n" do
     unless row.isEmpty do
       let [expected,x,w] := row.splitOn "," | throw (IO.userError "invalid vector")
-      let actual := PathExtension.verifier (parseWord x) (parseWord w)
+      let actual := PathTranscript.verifier (parseWord x) (parseWord w)
       if actual != (expected == "1") then
         throw (IO.userError s!"verifier disagreement at row {total+1}")
       total := total+1

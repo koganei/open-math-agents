@@ -1,0 +1,4 @@
+'PathExtension.finite_composition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.finish_from_machines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.one_hot_second' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.membership_from_verifier' depends on axioms: [propext, Classical.choice, Quot.sound]

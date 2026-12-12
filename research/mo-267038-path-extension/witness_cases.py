@@ -105,6 +105,11 @@ def main():
             p = chosen[0]
             opposite = tuple(reversed(p))
             test(blank,full,free)
+            assert len(full)==n+1+3*n*n
+            if free:
+                repeated=encode(n,edges,[*chosen,chosen[0]])
+                test(blank,repeated,True)
+                assert len(repeated)==len(full)+4*n
             test(full,full,free)
             test(encode(n,edges,[opposite,p]),encode(n,edges,[opposite,*chosen,p]),free)
             test(encode(n,edges,[p]),encode(n,edges,chosen[1:]),False)

@@ -3,7 +3,7 @@ import Mathlib
 
 /-! Each path part chooses a distinct ordered edge of the input. This bounds the full path
 transcript and gives the complete NP witness argument independently of the verifier implementation. -/
-namespace PathExtension
+namespace PathTranscript
 open OMA.S_mo_267038
 noncomputable section
 
@@ -124,10 +124,10 @@ theorem code_length {n} (G : SimpleGraph (Fin n)) (xs : List (Fin 4 → Fin n)) 
 
 
 end
-end PathExtension
+end PathTranscript
 
 
-namespace PathExtension
+namespace PathTranscript
 open Finset OMA.S_mo_267038
 noncomputable section
 
@@ -143,10 +143,12 @@ theorem transcript_sound {n} {G : SimpleGraph (Fin n)} {xs ys : List (Fin 4 → 
   obtain ⟨a,hm,rfl⟩ := mem_image.mp mem
   exact ⟨a,h.2.1 _ (List.mem_toFinset.mp hm),rfl⟩
 
-theorem transcript_exists {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fin n)}
-    (h : Extends G xs) : ∃ ys,ys.length≤n*n ∧ transcript G xs ys := by
+theorem chosen_transcript {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fin n)}
+    (parts : Finset (Finset (Sym2 (Fin n)))) (req : ∀ a∈xs,IsPath G a ∧ pathEdges a∈parts)
+    (path : ∀ P∈parts,∃ a,IsPath G a ∧ P=pathEdges a)
+    (cover : ∀ e∈G.edgeSet,∃! P,P∈parts ∧ e∈P) :
+    ∃ ys,ys.length=parts.card ∧ transcript G xs ys := by
   classical
-  obtain ⟨parts,req,path,cover⟩ := h
   let rep (P : parts) := (path P.val P.prop).choose
   have spec (P : parts) : IsPath G (rep P) ∧ P.val=pathEdges (rep P) := (path P.val P.prop).choose_spec
   let ys := (univ : Finset parts).toList.map rep
@@ -160,6 +162,21 @@ theorem transcript_exists {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fi
     · intro Pm
       let t : parts := ⟨P,Pm⟩
       exact mem_image.mpr ⟨rep t,List.mem_toFinset.mpr (List.mem_map.mpr ⟨t,by simp,rfl⟩),(spec t).2.symm⟩
+  refine ⟨ys,by simp [ys],?_⟩
+  unfold transcript
+  rw [images]
+  refine ⟨req,?_,cover⟩
+  intro a hm
+  obtain ⟨T,_,rfl⟩ := List.mem_map.mp hm
+  exact (spec T).1
+
+theorem transcript_exists {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fin n)}
+    (h : Extends G xs) : ∃ ys,ys.length≤n*n ∧ transcript G xs ys := by
+  classical
+  obtain ⟨parts,req,path,cover⟩ := h
+  obtain ⟨ys,len,cert⟩ := chosen_transcript parts req path cover
+  let rep (P : parts) := (path P.val P.prop).choose
+  have spec (P : parts) : IsPath G (rep P) ∧ P.val=pathEdges (rep P) := (path P.val P.prop).choose_spec
   let key (P : parts) := (rep P 0,rep P 1)
   have keyed : Function.Injective key := by
     intro P Q eq
@@ -168,13 +185,7 @@ theorem transcript_exists {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fi
     have wires : s(rep P 0,rep P 1)=s(rep Q 0,rep Q 1) := congrArg (fun x : Fin n×Fin n => s(x.1,x.2)) eq
     exact Subtype.ext ((cover _ eP).unique ⟨P.prop,contain P⟩ ⟨Q.prop,wires ▸ contain Q⟩)
   have bound := Fintype.card_le_of_injective _ keyed
-  refine ⟨ys,by simpa [ys] using bound,?_⟩
-  unfold transcript
-  rw [images]
-  refine ⟨req,?_,cover⟩
-  intro a hm
-  obtain ⟨T,_,rfl⟩ := List.mem_map.mp hm
-  exact (spec T).1
+  exact ⟨ys,len.trans_le (by simpa using bound),cert⟩
 
 def witness (x w : List Bool) := ∃ (n : ℕ) (G : SimpleGraph (Fin n)) (xs ys : List (Fin 4 → Fin n)),
   encode G xs=x ∧ encode G ys=w ∧ (∀ v,(G.neighborSet v).ncard=3) ∧ (∀ e∈G.edgeSet,¬G.IsBridge e) ∧ transcript G xs ys
@@ -196,10 +207,10 @@ theorem short_witness (x : List Bool) :
   · rintro ⟨w,_,n,G,xs,ys,rfl,_,deg,bridge,cert⟩
     exact ⟨n,G,xs,rfl,deg,bridge,transcript_sound cert⟩
 end
-end PathExtension
+end PathTranscript
 
 
-namespace PathExtension
+namespace PathTranscript
 open OMA.S_mo_267038
 
 def readHeader : List Bool → Option (ℕ × List Bool)
@@ -260,9 +271,9 @@ theorem matrix_rows {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (tail : L
   have dec (u v : Fin n) : @decide (G.Adj u v) (Classical.propDecidable _) = decide (G.Adj u v) := by simp
   simp_rw [dec]
   simpa using blocks_flat (List.finRange n) (fun u => (List.finRange n).map fun v => decide (G.Adj u v)) n (by simp) tail
-end PathExtension
+end PathTranscript
 
-namespace PathExtension
+namespace PathTranscript
 open OMA.S_mo_267038
 
 def rowsOf {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] :=
@@ -360,9 +371,9 @@ theorem packet_complete {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (xs :
   rw [drop,read_body]
   change (if emit (⟨rowsOf G,xs⟩ : Packet n) == encode G xs then _ else _) = _
   simp [emit_eq,graph_rows]
-end PathExtension
+end PathTranscript
 
-namespace PathExtension
+namespace PathTranscript
 open Finset SimpleGraph
 
 /-- A backward breadth-first search. Each iteration filters the vertices against the preceding finite set. -/
@@ -426,9 +437,9 @@ theorem bridge_correct {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] :
   · intro h u v uv
     apply (ball_reachable _ _ _).mpr
     exact Classical.byContradiction (h s(u,v) uv)
-end PathExtension
+end PathTranscript
 
-namespace PathExtension
+namespace PathTranscript
 open Finset SimpleGraph OMA.S_mo_267038
 
 def cubicTest {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] : Bool :=
@@ -506,12 +517,491 @@ theorem verifier_exact (x w : List Bool) : verifier x w=true ↔ witness x w :=
 theorem recognition_verifier (x : List Bool) :
     Recognition x ↔ ∃ w, w.length≤(x.length+1)*(4*x.length+1) ∧ verifier x w=true := by
   simp only [verifier_exact,short_witness]
-end PathExtension
+end PathTranscript
+
+namespace PathTranscript.PairMachine
+open Turing TM2 StateTransition OMA.S_mo_267038
+
+abbrev Cmd := TM2.Stmt (fun _ : Bool => Bool) Bool Bool
+
+def resetGo (label : Bool) : Cmd := .load (fun _ => false) (.goto (fun _ => label))
+
+def program : Bool → Cmd
+  | false => .pop false (fun _ x => x.getD false)
+      (.branch id (.push true (fun _ => true) (resetGo false)) (resetGo true))
+  | true => .pop true (fun _ x => x.isSome)
+      (.branch id (.pop false (fun _ _ => false) (resetGo true)) (.load (fun _ => false) .halt))
+
+abbrev machine : FinTM2 where
+  K := Bool
+  k₀ := false
+  k₁ := false
+  Γ _ := Bool
+  Λ := Bool
+  main := false
+  σ := Bool
+  initialState := false
+  m := program
+
+def cfg (label : Option Bool) (input counter : List Bool) : machine.Cfg :=
+  ⟨label,false,fun k => if (k : Bool) then counter else input⟩
+
+theorem ext_cfg {a b : machine.Cfg} (label : a.l=b.l) (state : a.var=b.var)
+    (tapes : ∀ k,a.stk k=b.stk k) : a=b := by
+  cases a; cases b; congr
+  exact funext tapes
+
+theorem init_cfg (s : List Bool) : initList machine s=cfg (some false) s [] := by
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+theorem halt_cfg (s : List Bool) : haltList machine s=cfg none s [] := by
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+theorem count_one (bs cs : List Bool) :
+    machine.step (cfg (some false) (true::bs) cs)=some (cfg (some false) bs (true::cs)) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+theorem separator (bs cs : List Bool) :
+    machine.step (cfg (some false) (false::bs) cs)=some (cfg (some true) bs cs) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+theorem skip_one (b : Bool) (bs cs : List Bool) :
+    machine.step (cfg (some true) (b::bs) (true::cs))=some (cfg (some true) bs cs) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+theorem finish (bs : List Bool) : machine.step (cfg (some true) bs [])=some (cfg none bs []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  intro k
+  cases k <;> rfl
+
+def oneStep {α : Type} {f : α → Option α} {a b : α} (h : f a=some b) :
+    EvalsToInTime f a (some b) 1 := ⟨⟨1,h⟩,Nat.le_refl _⟩
+
+def prepend {α : Type} {f : α → Option α} {a b z : α} {m : ℕ} (h : f a=some b)
+    (run : EvalsToInTime f b (some z) m) : EvalsToInTime f a (some z) (m+1) :=
+  EvalsToInTime.trans _ 1 m _ _ _ (oneStep h) run
+
+theorem replicate_move (n : ℕ) (cs : List Bool) :
+    List.replicate n true++true::cs=true::(List.replicate n true++cs) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact congrArg (true :: ·) ih
+
+def readCount (n : ℕ) (bs cs : List Bool) : EvalsToInTime machine.step
+    (cfg (some false) (List.replicate n true++false::bs) cs)
+    (some (cfg (some true) bs (List.replicate n true++cs))) (n+1) := by
+  induction n generalizing cs with
+  | zero => exact oneStep (separator bs cs)
+  | succ n ih =>
+    have run := prepend (count_one (List.replicate n true++false::bs) cs) (ih (true::cs))
+    simpa [List.replicate_succ,replicate_move] using run
+
+def readSkip (xs w : List Bool) : EvalsToInTime machine.step
+    (cfg (some true) (xs++w) (List.replicate xs.length true)) (some (cfg none w [])) (xs.length+1) := by
+  induction xs with
+  | nil => exact oneStep (finish w)
+  | cons b xs ih =>
+    simpa [List.replicate_succ] using prepend (skip_one b (xs++w) (List.replicate xs.length true)) ih
+
+def pairRun (x w : List Bool) : TM2OutputsInTime machine (encodePair (x,w)) (some w) (2*x.length+2) := by
+  have first := readCount x.length (x++w) []
+  simp only [List.append_nil] at first
+  have steps := EvalsToInTime.trans machine.step _ _ _ _ _ first (readSkip x w)
+  change EvalsToInTime _ (initList machine _) (some (haltList machine w)) _
+  rw [init_cfg,halt_cfg]
+  simp only [encodePair,List.append_assoc,List.cons_append,List.nil_append]
+  simpa [Nat.two_mul,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm] using steps
+
+noncomputable def sndMachine : TM2ComputableInPolyTime encodePair id Prod.snd where
+  tm := machine
+  inputAlphabet := Equiv.refl Bool
+  outputAlphabet := Equiv.refl Bool
+  time := Polynomial.X+1
+  outputsFun := by
+    rintro ⟨x,w⟩
+    have run := pairRun x w
+    change TM2OutputsInTime machine ((encodePair (x,w)).map id) (some (w.map id)) _
+    rw [List.map_id,List.map_id]
+    exact {run with steps_le_m := run.steps_le_m.trans (by simp [encodePair]; omega)}
+
+theorem finite_snd : PolyTime encodePair id Prod.snd :=
+  ⟨sndMachine,fun _ => inferInstanceAs (Finite Bool)⟩
+end PathTranscript.PairMachine
+
+namespace PathTranscript.FirstMachine
+open Turing TM2 StateTransition OMA.S_mo_267038
+
+abbrev Cmd := TM2.Stmt (fun _ : Fin 3 => Bool) (Fin 4) (Option Bool)
+def jump (i : Fin 4) : Cmd := .load (fun _ => none) (.goto (fun _ => i))
+def fetch (i : Fin 3) (q : Cmd) : Cmd := .pop i (fun _ b => b) q
+def branch? (a b : Cmd) : Cmd := .branch Option.isSome a b
+def prog (i : Fin 4) : Cmd := ![
+  fetch 0 (.branch (fun b => b.getD false) (.push 1 (fun _ => true) (jump 0)) (jump 1)),
+  fetch 1 (branch? (fetch 0 (.push 2 (fun b => b.getD false) (jump 1))) (jump 2)),
+  fetch 0 (branch? (jump 2) (jump 3)),
+  fetch 2 (branch? (.push 0 (fun b => b.getD false) (jump 3)) (.load (fun _ => none) .halt))] i
+
+abbrev machine : FinTM2 where
+  K := Fin 3
+  k₀ := 0
+  k₁ := 0
+  Γ _ := Bool
+  Λ := Fin 4
+  main := 0
+  σ := Option Bool
+  initialState := none
+  m := prog
+
+def cf (i : Option (Fin 4)) (data marks buffer : List Bool) : machine.Cfg := ⟨i,none,![data,marks,buffer]⟩
+
+theorem ext_cfg {a b : machine.Cfg} (l : a.l=b.l) (v : a.var=b.var) (s : ∀ k,a.stk k=b.stk k) : a=b := by
+  cases a; cases b; congr
+  exact funext s
+
+theorem header_bit (xs c r : List Bool) :
+    machine.step (cf (some 0) (true::xs) c r)=some (cf (some 0) xs (true::c) r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem header_end (xs c r : List Bool) :
+    machine.step (cf (some 0) (false::xs) c r)=some (cf (some 1) xs c r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem copy_bit (b : Bool) (xs c r : List Bool) :
+    machine.step (cf (some 1) (b::xs) (true::c) r)=some (cf (some 1) xs c (b::r)) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem copy_end (xs r : List Bool) :
+    machine.step (cf (some 1) xs [] r)=some (cf (some 2) xs [] r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem erase_bit (b : Bool) (xs r : List Bool) :
+    machine.step (cf (some 2) (b::xs) [] r)=some (cf (some 2) xs [] r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem erase_end (r : List Bool) :
+    machine.step (cf (some 2) [] [] r)=some (cf (some 3) [] [] r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem restore_bit (b : Bool) (r bs : List Bool) :
+    machine.step (cf (some 3) bs [] (b::r))=some (cf (some 3) (b::bs) [] r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+theorem restore_end (bs : List Bool) :
+    machine.step (cf (some 3) bs [] [])=some (cf none bs [] []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+def headRun (n : ℕ) (xs cs : List Bool) : EvalsToInTime machine.step
+    (cf (some 0) (List.replicate n true++false::xs) cs [])
+    (some (cf (some 1) xs (List.replicate n true++cs) [])) (n+1) := by
+  induction n generalizing cs with
+  | zero => exact PairMachine.oneStep (header_end _ _ _)
+  | succ n ih =>
+    simpa [List.replicate_succ,PairMachine.replicate_move] using
+      PairMachine.prepend (header_bit _ cs []) (ih (true::cs))
+
+def copyRun (xs w buf : List Bool) : EvalsToInTime machine.step
+    (cf (some 1) (xs++w) (List.replicate xs.length true) buf)
+    (some (cf (some 2) w [] (xs.reverse++buf))) (xs.length+1) := by
+  induction xs generalizing buf with
+  | nil => exact PairMachine.oneStep (copy_end _ _)
+  | cons b xs ih =>
+    simpa [List.replicate_succ,List.append_assoc] using
+      PairMachine.prepend (copy_bit b (xs++w) _ buf) (ih (b::buf))
+
+def eraseRun (w buf : List Bool) : EvalsToInTime machine.step
+    (cf (some 2) w [] buf) (some (cf (some 3) [] [] buf)) (w.length+1) := by
+  induction w with
+  | nil => exact PairMachine.oneStep (erase_end _)
+  | cons b w ih => exact PairMachine.prepend (erase_bit b w buf) ih
+
+def restoreRun (buf bs : List Bool) : EvalsToInTime machine.step
+    (cf (some 3) bs [] buf) (some (cf none (buf.reverse++bs) [] [])) (buf.length+1) := by
+  induction buf generalizing bs with
+  | nil => exact PairMachine.oneStep (restore_end _)
+  | cons b buf ih =>
+    simpa [List.append_assoc] using PairMachine.prepend (restore_bit b buf bs) (ih (b::bs))
+
+def pairRun (x w : List Bool) : TM2OutputsInTime machine (encodePair (x,w)) (some x) (3*x.length+w.length+4) := by
+  have h := headRun x.length (x++w) []
+  have c := copyRun x w []
+  have e := eraseRun w x.reverse
+  have r := restoreRun x.reverse []
+  simp only [List.append_nil] at h c
+  simp only [List.append_nil,List.reverse_reverse,List.length_reverse] at r
+  have hc := EvalsToInTime.trans machine.step _ _ _ _ _ h c
+  have er := EvalsToInTime.trans machine.step _ _ _ _ _ e r
+  have all := EvalsToInTime.trans machine.step _ _ _ _ _ hc er
+  have ic : initList machine (encodePair (x,w))=cf (some 0) (List.replicate x.length true++false::(x++w)) [] [] := by
+    apply ext_cfg
+    · rfl
+    · rfl
+    · intro k; fin_cases k <;> simp [initList,machine,cf,encodePair,List.append_assoc]
+  have oc : haltList machine x=cf none x [] [] := by
+    apply ext_cfg
+    · rfl
+    · rfl
+    · intro k; fin_cases k <;> rfl
+  change EvalsToInTime _ (initList machine _) (some (haltList machine x)) _
+  rw [ic,oc]
+  convert all using 1; omega
+
+noncomputable def fstMachine : TM2ComputableInPolyTime encodePair id Prod.fst where
+  tm := machine
+  inputAlphabet := Equiv.refl Bool
+  outputAlphabet := Equiv.refl Bool
+  time := 2*Polynomial.X+4
+  outputsFun := by
+    rintro ⟨x,w⟩
+    have run := pairRun x w
+    change TM2OutputsInTime machine ((encodePair (x,w)).map id) (some (x.map id)) _
+    rw [List.map_id,List.map_id]
+    exact {run with steps_le_m := run.steps_le_m.trans (by simp [encodePair]; omega)}
+
+theorem finite_fst : PolyTime encodePair id Prod.fst :=
+  ⟨fstMachine,fun _ => inferInstanceAs (Finite Bool)⟩
+end PathTranscript.FirstMachine
+
+namespace PathTranscript.Automaton
+open Turing TM2 StateTransition OMA.S_mo_267038
+
+/-- Compile a deterministic finite-state Boolean scan into a machine with one Boolean stack. -/
+abbrev scanner {S : Type} [Fintype S] (start : S) (next : S → Bool → S) (accept : S → Bool) : FinTM2 where
+  K := Unit
+  k₀ := ()
+  k₁ := ()
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := S × Option Bool
+  initialState := (start,none)
+  m _ := .pop () (fun q b => (q.1,b)) (.branch (fun q => q.2.isSome)
+      (.load (fun q => (next q.1 (q.2.getD false),none)) (.goto (fun _ => ())))
+      (.push () (fun q => accept q.1) (.load (fun _ => (start,none)) .halt)))
+
+section
+variable {S : Type} [Fintype S] (start : S) (next : S → Bool → S) (accept : S → Bool)
+
+def config (q : S) (l : Option Unit) (s : List Bool) : ((scanner start next accept)).Cfg := ⟨l,(q,none),fun _ => s⟩
+
+theorem config_ext {a b : ((scanner start next accept)).Cfg} (l : a.l=b.l) (v : a.var=b.var) (t : a.stk ()=b.stk ()) : a=b := by
+  cases a; cases b; congr
+  exact funext fun () => t
+
+
+theorem scan_one (q : S) (b : Bool) (bs : List Bool) :
+    ((scanner start next accept)).step ((config start next accept) q (some ()) (b::bs))=some ((config start next accept) (next q b) (some ()) bs) := by
+  apply congrArg some
+  apply config_ext <;> rfl
+
+theorem scan_done (q : S) :
+    ((scanner start next accept)).step ((config start next accept) q (some ()) [])=some ((config start next accept) start none [accept q]) := by
+  apply congrArg some
+  apply config_ext <;> rfl
+
+def scan_run (q : S) (bs : List Bool) : EvalsToInTime ((scanner start next accept)).step ((config start next accept) q (some ()) bs)
+    (some ((config start next accept) start none [accept (bs.foldl next q)])) (bs.length+1) := by
+  induction bs generalizing q with
+  | nil => exact PairMachine.oneStep (scan_done _ _ _ _)
+  | cons b bs ih => exact PairMachine.prepend (scan_one _ _ _ q b bs) (ih (next q b))
+
+noncomputable def scanMachine : TM2ComputableInPolyTime id (fun b : Bool => [b])
+    (fun s : List Bool => accept (s.foldl next start)) where
+  tm := (scanner start next accept)
+  inputAlphabet := Equiv.refl Bool
+  outputAlphabet := Equiv.refl Bool
+  time := Polynomial.X+1
+  outputsFun := by
+    intro bs
+    have run := scan_run start next accept start bs
+    have i : initList (scanner start next accept) bs=(config start next accept) start (some ()) bs := by apply config_ext <;> rfl
+    have h (b : Bool) : haltList (scanner start next accept) [b]=(config start next accept) start none [b] := by apply config_ext <;> rfl
+    change EvalsToInTime ((scanner start next accept)).step (initList (scanner start next accept) (bs.map id)) (some (haltList (scanner start next accept) [accept (bs.foldl next start)])) _
+    rw [List.map_id,i,h]
+    simpa using run
+
+theorem scan_poly : PolyTime id (fun b : Bool => [b]) (fun s : List Bool => accept (s.foldl next start)) :=
+  ⟨scanMachine start next accept,fun _ => inferInstanceAs (Finite Bool)⟩
+end
+
+/-- A one-hot field contains exactly one true bit. -/
+def oneHotStep (s : Fin 3) (b : Bool) : Fin 3 :=
+  if b then (if s=0 then 1 else 2) else s
+
+def oneHot (xs : List Bool) := decide (xs.foldl oneHotStep 0=1)
+
+theorem count_fold (xs : List Bool) (s : Fin 3) :
+    (xs.foldl oneHotStep s).val=min 2 (s.val+xs.count true) := by
+  induction xs generalizing s with
+  | nil => simp; omega
+  | cons b xs ih =>
+    rw [List.foldl_cons,ih]
+    cases b <;> fin_cases s <;> simp [oneHotStep] <;> omega
+
+theorem hot_correct (xs : List Bool) : oneHot xs=true ↔ xs.count true=1 := by
+  rw [oneHot,decide_eq_true_eq,←Fin.val_inj,count_fold]
+  simp
+  omega
+
+theorem hot_poly : PolyTime id (fun b : Bool => [b]) oneHot :=
+  scan_poly (0 : Fin 3) oneHotStep (fun s => decide (s=1))
+
+theorem label_hot {n} (v : Fin n) : oneHot (bitLabel v)=true := by
+  have count (l : List (Fin n)) : (l.map (fun w => decide (w=v))).count true=l.count v := by
+    induction l with
+    | nil => rfl
+    | cons a l ih => by_cases eq : a=v <;> simp [eq,ih]
+  rw [hot_correct,bitLabel,count]
+  simp [(List.nodup_finRange n).count]
+end PathTranscript.Automaton
+
+namespace PathTranscript
+open Finset SimpleGraph OMA.S_mo_267038
+noncomputable section
+
+theorem three_edges {n} {G : SimpleGraph (Fin n)} {a : Fin 4 → Fin n} (h : IsPath G a) : (pathEdges a).card=3 := by
+  have neq {i j : Fin 4} (hij : i≠j) : a i≠a j := fun eq => hij (h.1 eq)
+  have ab : s(a 0,a 1)≠s(a 1,a 2) := by simp [neq (by decide : (0:Fin 4)≠1),neq (by decide : (0:Fin 4)≠2)]
+  have ac : s(a 0,a 1)≠s(a 2,a 3) := by simp [neq (by decide : (0:Fin 4)≠2),neq (by decide : (0:Fin 4)≠3)]
+  have bc : s(a 1,a 2)≠s(a 2,a 3) := by simp [neq (by decide : (1:Fin 4)≠2),neq (by decide : (1:Fin 4)≠3)]
+  simp [pathEdges,ab,ac,bc]
+
+theorem part_count {n} {G : SimpleGraph (Fin n)} (reg : ∀ v,(G.neighborSet v).ncard=3)
+    (parts : Finset (Finset (Sym2 (Fin n)))) (valid : ∀ P∈parts,∃ a,IsPath G a ∧ P=pathEdges a)
+    (cover : ∀ e∈G.edgeSet,∃! P,P∈parts ∧ e∈P) : 2*parts.card=n := by
+  classical
+  have edge {P} (hp : P∈parts) (e) (hm : e∈P) : e∈G.edgeSet := by
+    obtain ⟨a,ok,rfl⟩ := valid _ hp
+    simp only [pathEdges,mem_insert,mem_singleton] at hm
+    rcases hm with rfl|rfl|rfl
+    · exact ok.2.1
+    · exact ok.2.2.1
+    · exact ok.2.2.2
+  have eq : parts.biUnion id=G.edgeFinset := by
+    ext e
+    simp only [mem_biUnion,id_eq,mem_edgeFinset]
+    exact ⟨fun ⟨_,hm,sub⟩ => edge hm _ sub,fun he => (cover _ he).exists⟩
+  have dis : (↑parts : Set (Finset (Sym2 (Fin n)))).PairwiseDisjoint id := by
+    intro P pm Q qm ne
+    apply Finset.disjoint_left.mpr
+    intro e ep eq
+    exact ne ((cover e (edge pm e ep)).unique ⟨pm,ep⟩ ⟨qm,eq⟩)
+  have count := card_biUnion dis
+  rw [eq] at count
+  have three (P) (hp : P∈parts) : P.card=3 := by
+    obtain ⟨_,ok,rfl⟩ := valid _ hp
+    exact three_edges ok
+  simp only [id_eq,sum_congr rfl three,sum_const,nsmul_eq_mul] at count
+  have degree (v : Fin n) : G.degree v=3 := by
+    rw [←card_neighborSet_eq_degree,←Nat.card_eq_fintype_card,Nat.card_coe_set_eq,reg]
+  have total := G.sum_degrees_eq_twice_card_edges
+  simp only [degree,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul] at total
+  change G.edgeFinset.card=parts.card*3 at count
+  change n*3=2*G.edgeFinset.card at total
+  omega
+
+theorem transcript_minimum {n} {G : SimpleGraph (Fin n)} {xs ys : List (Fin 4 → Fin n)}
+    (reg : ∀ v,(G.neighborSet v).ncard=3) (h : transcript G xs ys) : n≤2*ys.length := by
+  let parts := ys.toFinset.image pathEdges
+  have eq := part_count reg parts (fun P hp => by
+    obtain ⟨a,hm,rfl⟩ := mem_image.mp hp
+    exact ⟨a,h.2.1 _ (List.mem_toFinset.mp hm),rfl⟩) h.2.2
+  have le : parts.card≤ys.length := card_image_le.trans (List.toFinset_card_le ys)
+  omega
+
+theorem sharp_transcript {n} {G : SimpleGraph (Fin n)} {xs : List (Fin 4 → Fin n)}
+    (reg : ∀ v,(G.neighborSet v).ncard=3) (ext : Extends G xs) :
+    ∃ ys, 2*ys.length=n ∧ transcript G xs ys := by
+  classical
+  obtain ⟨parts,req,path,cover⟩ := ext
+  obtain ⟨ys,len,cert⟩ := chosen_transcript parts req path cover
+  exact ⟨ys,len ▸ part_count reg parts path cover,cert⟩
+
+theorem minimum_witness {n} (G : SimpleGraph (Fin n)) (xs : List (Fin 4 → Fin n))
+    (h : Recognition (encode G xs)) :
+    ∃ w,verifier (encode G xs) w=true ∧ w.length=n+1+3*n^2 ∧
+      ∀ z,verifier (encode G xs) z=true → w.length≤z.length := by
+  obtain ⟨reg,bridge,ext⟩ := (recognition_encode _ _).mp h
+  obtain ⟨ys,exactN,cert⟩ := sharp_transcript reg ext
+  refine ⟨encode G ys,(verifier_exact _ _).mpr ⟨n,G,xs,ys,rfl,rfl,reg,bridge,cert⟩,?_,?_⟩
+  · rw [code_length]
+    nlinarith only [congrArg (·*n) exactN]
+  · intro z accepted
+    obtain ⟨m,H,qs,ps,word,rfl,regular,_,trans⟩ := (verifier_exact _ _).mp accepted
+    rw [dissect,dissect] at word
+    obtain ⟨rfl,_⟩ := prefix_free m n _ _ word
+    have lower := transcript_minimum regular trans
+    have len : ys.length≤ps.length := by omega
+    rw [code_length,code_length]
+    exact Nat.add_le_add_left (Nat.mul_le_mul_right _ len) _
+
+theorem linear_witness (x : List Bool) :
+    Recognition x ↔ ∃ w,w.length≤3*x.length ∧ verifier x w=true := by
+  constructor
+  · rintro h
+    obtain ⟨n,G,xs,rfl,reg,bridge,parts⟩ := h
+    obtain ⟨w,ok,size,_⟩ := minimum_witness G xs ⟨_,G,xs,rfl,reg,bridge,parts⟩
+    exact ⟨w,by rw [size,code_length]; nlinarith only [Nat.zero_le (xs.length*(4*n))],ok⟩
+  · rintro ⟨w,_,ok⟩
+    obtain ⟨n,G,xs,ys,rfl,_,reg,bridge,cert⟩ := (verifier_exact _ _).mp ok
+    exact ⟨_,G,xs,rfl,reg,bridge,transcript_sound cert⟩
+end
+end PathTranscript
 
 /-- The entire semantic obligation for H1 is discharged by the executable verifier. -/
-theorem PathExtension.verifier_machine
+theorem PathTranscript.verifier_machine
     (cost : OMA.S_mo_267038.PolyTime OMA.S_mo_267038.encodePair (fun b => [b])
-      (fun p => PathExtension.verifier p.1 p.2)) : OMA.R_mo_267038_R2.H1 :=
-  ⟨_,cost,PathExtension.verifier_exact⟩
+      (fun p => PathTranscript.verifier p.1 p.2)) : OMA.R_mo_267038_R2.H1 :=
+  ⟨_,cost,PathTranscript.verifier_exact⟩
 
-theorem OMA.solution : OMA.R_mo_267038_R2.H4 := PathExtension.short_witness
+theorem OMA.solution : OMA.R_mo_267038_R2.H4 := PathTranscript.short_witness
