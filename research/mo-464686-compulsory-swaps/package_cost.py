@@ -19,3 +19,6 @@ def assemble(names,obligation,proof):
     (out/'proofs'/('mo-464686.R1.'+obligation+'.lean')).write_text(leaf)
 assemble(common+writer,'H3','OrderedSwaps.Cost.writer_obligation')
 
+if '--member' in sys.argv[2:]:
+    membership='TraceMath Certificate Acceptance VerifierCost RegisteredMember'.split()
+    assemble(common+membership,'H1','OrderedSwaps.Verify.member_obligation')

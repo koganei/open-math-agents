@@ -45,14 +45,15 @@ def output(word):
         for y in [port(i+m,0),port(i,1),port(i+m,1)]:edges.extend([(x,y)]*2)
     return encode(target_out,edges)
 
-words={''.join(q) for j in range(8) for q in product('01',repeat=j)}
-for t,ps in [([],[]),([0],[]),([0,1],[]),([1,0],[(0,1)]),([1,0],[(1,0)]),
-             ([0,1],[(0,1),(0,1)]),([2,0,1],[(1,2),(0,1)])]:
-    w=encode(t,ps)
-    assert output(w)==doubled(len(t),ps,tuple(t))
-    words.add(w)
-if '--vectors' in sys.argv:
-    for w in sorted(words): print(w+','+output(w))
-else:
-    print(f'{len(words)} raw inputs and {sum(len(output(w)) for w in words)} output bits for the bounded binary writer.')
+if __name__=='__main__':
+    words={''.join(q) for j in range(8) for q in product('01',repeat=j)}
+    for t,ps in [([],[]),([0],[]),([0,1],[]),([1,0],[(0,1)]),([1,0],[(1,0)]),
+                 ([0,1],[(0,1),(0,1)]),([2,0,1],[(1,2),(0,1)])]:
+        w=encode(t,ps)
+        assert output(w)==doubled(len(t),ps,tuple(t))
+        words.add(w)
+    if '--vectors' in sys.argv:
+        for w in sorted(words): print(w+','+output(w))
+    else:
+        print(f'{len(words)} raw inputs and {sum(len(output(w)) for w in words)} output bits for the bounded binary writer.')
 

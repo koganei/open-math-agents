@@ -1,0 +1,13 @@
+statements/mo-464686.lean: OK
+reductions/mo-464686.R1.lean: OK
+proofs/mo-464686.R1.H1.lean: OK
+check times: lint=0.96 prepare=0.11 stage=0.45 build=0.95 lean=33.29 audit=0.05 total=35.83
+proofs/mo-464686.R1.H1.lean kernel accepted; axioms within propext, Classical.choice, Quot.sound
+'OrderedSwaps.Verify.execution' depends on axioms: [propext, Quot.sound]
+'OrderedSwaps.Verify.certificate_bound' depends on axioms: [propext, Quot.sound]
+'OrderedSwaps.Verify.complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Verify.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Verify.simulateM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Verify.acceptMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Verify.member_obligation' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean matched 50 accepted and 266 rejected input/certificate pairs.
