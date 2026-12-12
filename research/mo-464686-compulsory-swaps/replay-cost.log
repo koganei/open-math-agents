@@ -1,0 +1,13 @@
+statements/mo-464686.lean: OK
+reductions/mo-464686.R1.lean: OK
+proofs/mo-464686.R1.H3.lean: OK
+check times: lint=0.96 prepare=0.11 stage=0.46 build=0.97 lean=29.43 audit=0.05 total=31.98
+proofs/mo-464686.R1.H3.lean kernel accepted; axioms within propext, Classical.choice, Quot.sound
+'OrderedSwaps.Cost.quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.binary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.bounded_reader' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.layout_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.writeMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.write_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.writer_obligation' depends on axioms: [propext, Classical.choice, Quot.sound]
+260 raw inputs and 30644 output bits for the bounded binary writer.
