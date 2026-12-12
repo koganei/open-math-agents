@@ -1,0 +1,69 @@
+namespace BatchTests
+open Turing
+open PathTranscript.Records
+
+abbrev echo : FinTM2 where
+  K := Unit
+  k₀ := ()
+  k₁ := ()
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := Unit
+  initialState := ()
+  m _ := .halt
+
+abbrev nonempty : FinTM2 where
+  K := Bool
+  k₀ := false
+  k₁ := true
+  Γ _ := Bool
+  Λ := Bool
+  main := false
+  σ := Bool
+  initialState := false
+  m
+    | false => .pop false (fun _ b => b.isSome)
+        (.branch id (.load (fun _ => false) (.goto (fun _ => true)))
+        (.push true (fun _ => false) (.load (fun _ => false) .halt)))
+    | true => .pop false (fun _ b => b.isSome)
+        (.branch id (.load (fun _ => false) (.goto (fun _ => true)))
+        (.push true (fun _ => true) (.load (fun _ => false) .halt)))
+
+def evaluate (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] [BEq (B m)] [BEq m.σ]
+    (keys : List m.K) (records : List (List (A m))) (answers : List (List (B m))) (steps : List ℕ) : Bool := Id.run do
+  let total := (records.zip (answers.zip steps)).foldl
+    (fun n r => n+2*r.1.length+2*r.2.1.length+r.2.2+4) 2
+  let mut state := initList (machine m) (pack records)
+  for _ in [:total] do
+    let some t := (machine m).step state | return false
+    state := t
+  return state.l.isNone && state.var.inner==m.initialState && state.var.readInput.isNone && state.var.readA.isNone &&
+    state.var.readB.isNone && state.var.readOutput.isNone && (keys.all fun k => (state.stk (.inl k)).isEmpty) &&
+    (state.stk (.inr .input)).isEmpty && (state.stk (.inr .buffer)).isEmpty &&
+    (state.stk (.inr .archive)).isEmpty && state.stk (.inr .output)==pack answers
+
+def batches {A : Type} (ws : List A) : ℕ → List (List A)
+  | 0 => [[]]
+  | k+1 => []::ws.flatMap (fun w => (batches ws k).map (w::·))
+
+end BatchTests
+
+def main : IO Unit := do
+  let mut count := 0
+  let words : List (List Bool) := [[],[true],[false],[true,false],[false,true],[false,false,true]]
+  for batch in BatchTests.batches words 4 do
+    unless BatchTests.evaluate BatchTests.echo [()] batch batch (batch.map (fun _ => 1)) do
+      throw (IO.userError "Record caller failed to preserve the empty delimiters or echo output")
+    unless BatchTests.evaluate BatchTests.nonempty [false,true] batch (batch.map (fun w => [!w.isEmpty]))
+        (batch.map (fun w => w.length+1)) do throw (IO.userError "Distinct input and output stacks failed")
+    count := count+2
+  let pairs := words.product words
+  for batch in BatchTests.batches pairs 2 do
+    let inputs := batch.map OMA.S_mo_267038.encodePair
+    let answers := batch.map fun z => [z.1==z.2]
+    let times := batch.map fun z => 3*z.1.length+max z.1.length z.2.length+4
+    unless BatchTests.evaluate (PathTranscript.Sync.machine true PathTranscript.Sync.eqStep id)
+        [0,1,2] inputs answers times do throw (IO.userError "Batch equality machine disagreed")
+    count := count+1
+  IO.println s!"All {count} complete TM2 record-batch executions matched the independent answers, exact step counts, and clean final states."
