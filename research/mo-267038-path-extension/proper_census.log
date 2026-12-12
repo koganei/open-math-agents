@@ -1,0 +1,16 @@
+marks   extendible   locally proper but impossible
+    0            1                              0
+    1           27                              0
+    2          270                              0
+    3          954                            324
+    4         1512                           1566
+    5         1512                           2322
+    6         1008                           1404
+    7          432                            324
+    8          108                              0
+    9           12                              0
+11776 locally proper partial colorings; 5940 impossible; 378 inclusion-minimal impossible.
+class 1, orbit 216: 12=0 20=1 21=2
+class 2, orbit 108: 02=0 11=0 20=1
+class 3, orbit 54: 11=0 12=1 21=1 22=0
+Direct target exact cover rejected all 3 representatives and accepted every immediate one-mark deletion.
