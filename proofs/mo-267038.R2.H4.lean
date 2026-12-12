@@ -1819,6 +1819,434 @@ theorem matrix_batch_exact {n : ℕ} (xs : List (SimpleGraph (Fin n) × SimpleGr
 
 end PathTranscript.Records
 
+namespace PathTranscript.Focus
+open Turing TM2 StateTransition
+
+/-- Marking one position retains every other input letter and its order. -/
+abbrev Mark (A : Type) := A × Bool
+def clear {A : Type} (a : A) : Mark A := (a,false)
+def chosen {A : Type} (a : A) : Mark A := (a,true)
+
+def rowsFrom {A : Type} (pre : List A) : List A → List (List (Mark A))
+  | [] => []
+  | x::xs => (pre.map clear ++ chosen x :: xs.map clear) :: rowsFrom (pre++[x]) xs
+
+def rows {A : Type} (xs : List A) := rowsFrom [] xs
+
+theorem rows_count {A : Type} (pre xs : List A) : (rowsFrom pre xs).length=xs.length := by
+  induction xs generalizing pre with
+  | nil => rfl
+  | cons x xs ih => exact congrArg Nat.succ (ih (pre++[x]))
+
+theorem rows_size {A : Type} (pre xs : List A) :
+    (Records.pack (rowsFrom pre xs)).length=xs.length*(pre.length+xs.length+1) := by
+  induction xs generalizing pre with
+  | nil => simp [rowsFrom,Records.pack]
+  | cons x xs ih =>
+    change (((pre.map clear++chosen x::xs.map clear).map some++[none])++Records.pack (rowsFrom (pre++[x]) xs)).length=_
+    simp only [List.length_append,List.length_map,List.length_cons,List.length_nil,ih]
+    ring
+
+inductive Tape | input | back | front | archive | output deriving DecidableEq
+instance : Fintype Tape := ⟨{.input,.back,.front,.archive,.output},fun k => by cases k <;> decide⟩
+inductive Stage | start | load | restore | scan | wipe | drain deriving DecidableEq
+instance : Fintype Stage := ⟨{.start,.load,.restore,.scan,.wipe,.drain},fun k => by cases k <;> decide⟩
+
+abbrev alphabet (A : Type) : Tape → Type
+  | .input => A
+  | .back | .front => Mark A
+  | .archive | .output => Option (Mark A)
+
+structure Mem (A : Type) where
+  carry : Bool := false
+  raw : Option A := none
+  letter : Option (Mark A) := none
+  token : Option (Option (Mark A)) := none
+
+instance {A : Type} [Fintype A] : Fintype (Mem A) :=
+  Fintype.ofEquiv (Bool × Option A × Option (Mark A) × Option (Option (Mark A)))
+    ⟨fun p => ⟨p.1,p.2.1,p.2.2.1,p.2.2.2⟩,fun s => (s.carry,s.raw,s.letter,s.token),fun _ => rfl,fun _ => rfl⟩
+
+abbrev Cmd (A : Type) := TM2.Stmt (alphabet A) Stage (Mem A)
+def clean (A : Type) (b : Bool) : Mem A := {carry:=b}
+def jump {A : Type} (l : Stage) (f : Mem A → Bool := fun _ => false) : Cmd A :=
+  .load (fun s => clean A (f s)) (.goto (fun _ => l))
+def stop {A : Type} : Cmd A := .load (fun _ => clean A false) .halt
+
+def program (A : Type) [Inhabited A] : Stage → Cmd A
+  | .start => .pop .input (fun s x => {s with raw:=x})
+    (.branch (fun s => s.raw.isSome) (.push .back (fun s => chosen (s.raw.getD default)) (jump .load)) stop)
+  | .load => .pop .input (fun s x => {s with raw:=x})
+    (.branch (fun s => s.raw.isSome) (.push .back (fun s => clear (s.raw.getD default)) (jump .load)) (jump .restore))
+  | .restore => .pop .back (fun s t => {s with letter:=t})
+    (.branch (fun s => s.letter.isSome) (.push .front (fun s => s.letter.getD default) (jump .restore)) (jump .scan))
+  | .scan => .pop .front (fun s t => {s with letter:=t})
+    (.branch (fun s => s.letter.isSome)
+      (.push .archive (fun s => s.letter)
+        (.push .back (fun s => ((s.letter.getD default).1,s.carry))
+          (jump .scan (fun s => (s.letter.getD default).2))))
+      (.push .archive (fun _ => none) (.branch Mem.carry (jump .wipe) (jump .restore))))
+  | .wipe => .pop .back (fun s t => {s with letter:=t})
+    (.branch (fun s => s.letter.isSome) (jump .wipe) (jump .drain))
+  | .drain => .pop .archive (fun s t => {s with token:=t})
+    (.branch (fun s => s.token.isSome) (.push .output (fun s => s.token.join) (jump .drain)) stop)
+
+abbrev machine (A : Type) [Fintype A] [Inhabited A] : FinTM2 where
+  K := Tape
+  k₀ := .input
+  k₁ := .output
+  Γ := alphabet A
+  Γk₀Fin := inferInstanceAs (Fintype A)
+  Λ := Stage
+  main := .start
+  σ := Mem A
+  initialState := clean A false
+  m := program A
+
+section
+variable {A : Type} [Fintype A] [Inhabited A]
+
+def cfg (l : Option Stage) (flag : Bool) (input : List A) (back front : List (Mark A))
+    (archive output : List (Option (Mark A))) : (machine A).Cfg :=
+  ⟨l,clean A flag,fun k => match k with
+    | .input => input | .back => back | .front => front | .archive => archive | .output => output⟩
+
+theorem cfg_ext {u v : (machine A).Cfg} (l : u.l=v.l) (s : u.var=v.var) (h : ∀ k,u.stk k=v.stk k) : u=v := by
+  cases u; cases v; congr; exact funext h
+
+theorem start_empty : (machine A).step (cfg (some .start) false [] [] [] [] []) =
+    some (cfg none false [] [] [] [] []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem start_one (a : A) (xs : List A) : (machine A).step (cfg (some .start) false (a::xs) [] [] [] []) =
+    some (cfg (some .load) false xs [chosen a] [] [] []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem load_one (a : A) (xs : List A) (b) : (machine A).step (cfg (some .load) false (a::xs) b [] [] []) =
+    some (cfg (some .load) false xs (clear a::b) [] [] []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem load_done (b : List (Mark A)) : (machine A).step (cfg (some .load) false [] b [] [] []) =
+    some (cfg (some .restore) false [] b [] [] []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem restore_one (m : Mark A) (b f t) : (machine A).step (cfg (some .restore) false [] (m::b) f t []) =
+    some (cfg (some .restore) false [] b (m::f) t []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem restore_done (f : List (Mark A)) (t) : (machine A).step (cfg (some .restore) false [] [] f t []) =
+    some (cfg (some .scan) false [] [] f t []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem scan_one (flag : Bool) (m : Mark A) (b f t) : (machine A).step (cfg (some .scan) flag [] b (m::f) t []) =
+    some (cfg (some .scan) m.2 [] ((m.1,flag)::b) f (some m::t) []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem row_done (b : List (Mark A)) (t) : (machine A).step (cfg (some .scan) false [] b [] t []) =
+    some (cfg (some .restore) false [] b [] (none::t) []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem last_done (b : List (Mark A)) (t) : (machine A).step (cfg (some .scan) true [] b [] t []) =
+    some (cfg (some .wipe) false [] b [] (none::t) []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem wipe_one (m : Mark A) (b t) : (machine A).step (cfg (some .wipe) false [] (m::b) [] t []) =
+    some (cfg (some .wipe) false [] b [] t []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem wipe_done (t : List (Option (Mark A))) : (machine A).step (cfg (some .wipe) false [] [] [] t []) =
+    some (cfg (some .drain) false [] [] [] t []) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem drain_one (m : Option (Mark A)) (t o) : (machine A).step (cfg (some .drain) false [] [] [] (m::t) o) =
+    some (cfg (some .drain) false [] [] [] t (m::o)) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+theorem drain_done (o : List (Option (Mark A))) : (machine A).step (cfg (some .drain) false [] [] [] [] o) =
+    some (cfg none false [] [] [] [] o) := by
+  apply congrArg some; refine cfg_ext rfl rfl ?_; intro k; cases k <;> rfl
+
+end
+end PathTranscript.Focus
+
+
+namespace PathTranscript.Focus
+open StateTransition Turing
+
+variable {A : Type} [Fintype A] [Inhabited A]
+
+def loadRun (xs : List A) (b : List (Mark A)) :
+    EvalsToInTime (machine A).step (cfg (some .load) false xs b [] [] [])
+      (some (cfg (some .restore) false [] ((xs.map clear).reverse++b) [] [] [])) (xs.length+1) := by
+  induction xs generalizing b with
+  | nil => exact PairMachine.oneStep (load_done b)
+  | cons a xs ih =>
+    simpa only [List.map_cons,List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (load_one a xs b) (ih (clear a::b))
+
+def restoreRun (b f : List (Mark A)) (t : List (Option (Mark A))) :
+    EvalsToInTime (machine A).step (cfg (some .restore) false [] b f t [])
+      (some (cfg (some .scan) false [] [] (b.reverse++f) t [])) (b.length+1) := by
+  induction b generalizing f with
+  | nil => exact PairMachine.oneStep (restore_done f t)
+  | cons a b ih =>
+    simpa only [List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (restore_one a b f t) (ih (a::f))
+
+def shift (carry : Bool) : List (Mark A) → List (Mark A)
+  | [] => []
+  | a::xs => (a.1,carry)::shift a.2 xs
+
+def lastFlag (carry : Bool) : List (Mark A) → Bool
+  | [] => carry
+  | a::xs => lastFlag a.2 xs
+
+def scanRun (flag : Bool) (f b : List (Mark A)) (t : List (Option (Mark A))) :
+    EvalsToInTime (machine A).step (cfg (some .scan) flag [] b f t [])
+      (some (cfg (some (if lastFlag flag f then .wipe else .restore)) false []
+        ((shift flag f).reverse++b) [] (none::(f.map some).reverse++t) [])) (f.length+1) := by
+  induction f generalizing flag b t with
+  | nil => cases flag with
+    | false => exact PairMachine.oneStep (row_done b t)
+    | true => exact PairMachine.oneStep (last_done b t)
+  | cons a f ih =>
+    have shifted : (shift flag (a::f)).reverse++b =
+        (shift a.2 f).reverse++((a.1,flag)::b) := by simp [shift,List.append_assoc]
+    have archived : (none::((a::f).map some).reverse)++t =
+        (none::(f.map some).reverse)++some a::t := by simp [List.append_assoc]
+    rw [shifted,archived]
+    exact PairMachine.prepend (scan_one flag a b f t) (ih a.2 ((a.1,flag)::b) (some a::t))
+
+def wipeRun (b : List (Mark A)) (t : List (Option (Mark A))) :
+    EvalsToInTime (machine A).step (cfg (some .wipe) false [] b [] t [])
+      (some (cfg (some .drain) false [] [] [] t [])) (b.length+1) := by
+  induction b with
+  | nil => exact PairMachine.oneStep (wipe_done t)
+  | cons a b ih => exact PairMachine.prepend (wipe_one a b t) ih
+
+def drainRun (t o : List (Option (Mark A))) :
+    EvalsToInTime (machine A).step (cfg (some .drain) false [] [] [] t o)
+      (some (cfg none false [] [] [] [] (t.reverse++o))) (t.length+1) := by
+  induction t generalizing o with
+  | nil => exact PairMachine.oneStep (drain_done o)
+  | cons a t ih =>
+    simpa only [List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (drain_one a t o) (ih (a::o))
+
+end PathTranscript.Focus
+
+
+namespace PathTranscript.Focus
+open StateTransition Turing
+
+def marked {A : Type} (pre : List A) (x : A) (xs : List A) :=
+  pre.map clear ++ chosen x :: xs.map clear
+
+theorem marked_len {A : Type} (pre : List A) (x : A) (xs : List A) :
+    (marked pre x xs).length=pre.length+xs.length+1 := by simp [marked]; omega
+
+theorem shift_clear {A : Type} (xs : List A) : shift false (xs.map clear)=xs.map clear := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact congrArg (clear x::·) ih
+
+theorem tail_clear {A : Type} (xs : List A) : lastFlag false (xs.map clear)=false := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact ih
+
+theorem shift_end {A : Type} (pre : List A) (x : A) :
+    shift false (marked pre x [])=(pre++[x]).map clear := by
+  induction pre with
+  | nil => rfl
+  | cons p pre ih => exact congrArg (clear p::·) ih
+
+theorem flag_end {A : Type} (pre : List A) (x : A) : lastFlag false (marked pre x [])=true := by
+  induction pre with
+  | nil => rfl
+  | cons p pre ih => exact ih
+
+theorem shift_next {A : Type} (pre : List A) (x y : A) (xs : List A) :
+    shift false (marked pre x (y::xs))=marked (pre++[x]) y xs := by
+  induction pre with
+  | nil => exact congrArg (fun ys => clear x::chosen y::ys) (shift_clear xs)
+  | cons p pre ih => exact congrArg (clear p::·) ih
+
+theorem flag_next {A : Type} (pre : List A) (x y : A) (xs : List A) : lastFlag false (marked pre x (y::xs))=false := by
+  induction pre with
+  | nil => exact tail_clear xs
+  | cons p pre ih => exact ih
+
+def block {A : Type} (m : List (Mark A)) := m.map some++[none]
+
+theorem stack_block {A : Type} (m : List (Mark A)) (t : List (Option (Mark A))) :
+    none::(m.map some).reverse++t=(block m).reverse++t := by simp [block]
+
+def cycles (size remaining : ℕ) := 2*(size+1)*remaining
+
+variable {A : Type} [Fintype A] [Inhabited A]
+
+/-- Starting at the current focus, visit every remaining position and leave the
+completed, reversed archive ready for its final pass. -/
+def rowsRun (pre : List A) (x : A) (xs : List A) (t : List (Option (Mark A))) :
+    EvalsToInTime (machine A).step (cfg (some .scan) false [] [] (marked pre x xs) t [])
+      (some (cfg (some .drain) false [] [] [] ((Records.pack (rowsFrom pre (x::xs))).reverse++t) []))
+      (cycles (pre.length+xs.length+1) (xs.length+1)) := by
+  induction xs generalizing pre x t with
+  | nil =>
+    let m := marked pre x []
+    have s := scanRun false m [] t
+    rw [show lastFlag false m=true from flag_end _ _,if_pos rfl,List.append_nil,stack_block] at s
+    have w := wipeRun (shift false m).reverse ((block m).reverse++t)
+    have both := EvalsToInTime.trans _ _ _ _ _ _ s w
+    have l : (shift false m).length=pre.length+1 := by rw [show shift false m=_ from shift_end pre x]; simp
+    have n : m.length=pre.length+1 := by simp [m,marked]
+    rw [List.length_reverse,l,n] at both
+    simpa [cycles,rowsFrom,Records.pack,block,m,marked,List.append_assoc,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc,two_mul] using both
+  | cons y xs ih =>
+    let m := marked pre x (y::xs)
+    let newRow := marked (pre++[x]) y xs
+    have s := scanRun false m [] t
+    rw [show lastFlag false m=false from flag_next _ _ _ _,if_neg (by decide : false≠true),List.append_nil,stack_block,
+      show shift false m=newRow from shift_next _ _ _ _] at s
+    have r := restoreRun newRow.reverse [] ((block m).reverse++t)
+    simp only [List.reverse_reverse,List.append_nil,List.length_reverse] at r
+    have sr := EvalsToInTime.trans _ _ _ _ _ _ s r
+    have tail := ih (pre++[x]) y ((block m).reverse++t)
+    have result := EvalsToInTime.trans _ _ _ _ _ _ sr tail
+    have eq : (Records.pack (rowsFrom pre (x::y::xs))).reverse++t =
+        (Records.pack (rowsFrom (pre++[x]) (y::xs))).reverse++((block m).reverse++t) := by
+      change (block m++Records.pack (rowsFrom (pre++[x]) (y::xs))).reverse++t=_
+      rw [List.reverse_append,List.append_assoc]
+    rw [eq]
+    have cost : cycles (pre.length+(y::xs).length+1) ((y::xs).length+1) =
+        cycles ((pre++[x]).length+xs.length+1) (xs.length+1)+(newRow.length+1+(m.length+1)) := by
+      simp only [cycles,m,newRow,marked_len,List.length_append,List.length_cons,List.length_nil]
+      ring
+    rw [cost]
+    exact result
+
+end PathTranscript.Focus
+
+
+namespace PathTranscript.Focus
+open Turing StateTransition
+
+theorem initial_config {A : Type} [Fintype A] [Inhabited A] (xs : List A) :
+    initList (machine A) xs=cfg (some .start) false xs [] [] [] [] := by
+  refine cfg_ext rfl rfl ?_
+  intro k; cases k <;> rfl
+
+theorem halted_config {A : Type} [Fintype A] [Inhabited A] (o : List (Option (Mark A))) :
+    haltList (machine A) o=cfg none false [] [] [] [] o := by
+  refine cfg_ext rfl rfl ?_
+  intro k; cases k <;> rfl
+
+/-- The machine makes three linear passes for each position and two setup passes. -/
+def budget (n : ℕ) := (3*n+2)*(n+1)+1
+
+def fullRun {A : Type} [Fintype A] [Inhabited A] (xs : List A) :
+    TM2OutputsInTime (machine A) xs (some (Records.pack (rows xs))) (budget xs.length) := by
+  change EvalsToInTime (machine A).step (initList (machine A) xs) (some (haltList (machine A) (Records.pack (rows xs)))) _
+  rw [initial_config,halted_config]
+  cases xs with
+  | nil =>
+    have h := PairMachine.oneStep (start_empty (A:=A))
+    exact {h with steps_le_m := h.steps_le_m.trans (by decide : 1≤budget 0)}
+  | cons x xs =>
+    let firstRow := marked [] x xs
+    have l := PairMachine.prepend (start_one x xs) (loadRun xs [chosen x])
+    have back : (xs.map clear).reverse++[chosen x]=firstRow.reverse := by simp [firstRow,marked]
+    rw [back] at l
+    have r := restoreRun firstRow.reverse [] []
+    simp only [List.reverse_reverse,List.append_nil,List.length_reverse] at r
+    have prefixRun := EvalsToInTime.trans _ _ _ _ _ _ l r
+    let bits := Records.pack (rowsFrom [] (x::xs))
+    have main := rowsRun [] x xs []
+    simp only [List.append_nil,List.length_nil,Nat.zero_add] at main
+    have toArchive := EvalsToInTime.trans _ _ _ _ _ _ prefixRun main
+    have last := drainRun bits.reverse []
+    simp only [List.reverse_reverse,List.append_nil,List.length_reverse] at last
+    have complete := EvalsToInTime.trans _ _ _ _ _ _ toArchive last
+    have n : firstRow.length=xs.length+1 := by simp [firstRow,marked]
+    have b : bits.length=(xs.length+1)*(xs.length+1+1) := by
+      simp [bits,rows_size]
+    change EvalsToInTime _ _ (some (cfg none false [] [] [] [] bits)) _
+    convert complete using 1
+    simp only [budget,cycles,n,b,List.length_cons]
+    ring
+
+noncomputable def compiler (A : Type) [Fintype A] [Inhabited A] :
+    TM2ComputableInPolyTime id Records.pack (@rows A) where
+  tm := machine A
+  inputAlphabet := Equiv.refl _
+  outputAlphabet := Equiv.refl _
+  time := (3*Polynomial.X+2)*(Polynomial.X+1)+1
+  outputsFun := by
+    intro xs
+    simpa [budget] using fullRun xs
+
+theorem finite_work (A : Type) [Fintype A] [Inhabited A] (k : (machine A).K) : Finite ((machine A).Γ k) := by
+  cases k with
+  | input => exact inferInstanceAs (Finite A)
+  | back | front => exact inferInstanceAs (Finite (Mark A))
+  | archive | output => exact inferInstanceAs (Finite (Option (Mark A)))
+
+end PathTranscript.Focus
+
+
+namespace PathTranscript.Focus
+
+/-- Out-of-range indices leave the whole word unmarked. Valid indices name
+positions independently of duplicate input letters. -/
+def point {A : Type} : List A → ℕ → List (Mark A)
+  | [],_ => []
+  | x::xs,0 => chosen x::xs.map clear
+  | x::xs,n+1 => clear x::point xs n
+
+theorem length_point {A : Type} (xs : List A) (n : ℕ) : (point xs n).length=xs.length := by
+  induction xs generalizing n with
+  | nil => rfl
+  | cons x xs ih => cases n with
+    | zero => simp [point]
+    | succ n => exact congrArg Nat.succ (ih n)
+
+theorem point_get {A : Type} (xs : List A) (n : ℕ) (i : Fin xs.length) :
+    (point xs n).get ⟨i.val,by rw [length_point]; exact i.isLt⟩ = (xs.get i,decide (i.val=n)) := by
+  induction xs generalizing n with
+  | nil => exact Fin.elim0 i
+  | cons x xs ih =>
+    refine Fin.cases ?_ (fun j => ?_) i
+    · cases n <;> rfl
+    · cases n with
+      | zero => simp [point,clear,List.get_eq_getElem]
+      | succ n =>
+        change (point xs n).get _=(xs.get j,decide (j.val+1=n+1))
+        simpa only [Nat.succ.injEq] using ih n j
+
+theorem rows_index {A : Type} (pre xs : List A) :
+    rowsFrom pre xs=(List.range xs.length).map (fun i => pre.map clear++point xs i) := by
+  induction xs generalizing pre with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.length_cons,List.range_succ_eq_map,List.map_cons,List.map_map]
+    change (pre.map clear++chosen x::xs.map clear)::rowsFrom (pre++[x]) xs=_
+    rw [ih]
+    congr 1
+    apply List.map_congr_left
+    intro n _
+    simp [point,List.append_assoc]
+
+theorem rows_positions {A : Type} (xs : List A) : rows xs=(List.finRange xs.length).map (fun i => point xs i.val) := by
+  rw [rows,rows_index]
+  simp only [List.map_nil,List.nil_append]
+  apply List.ext_getElem
+  · simp
+  · intro i hi hj; simp
+
+end PathTranscript.Focus
+
+
 /-- The entire semantic obligation for H1 is discharged by the executable verifier. -/
 theorem PathTranscript.verifier_machine
     (cost : OMA.S_mo_267038.PolyTime OMA.S_mo_267038.encodePair (fun b => [b])
