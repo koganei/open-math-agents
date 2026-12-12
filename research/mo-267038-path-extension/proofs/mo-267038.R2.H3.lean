@@ -3613,6 +3613,272 @@ theorem graph_length {v m} (φ : Instance v m) :
   exact result
 end PathExtension.Formula
 
+namespace PathExtension.Formula
+open Clause
+
+/-- The same triples, initially interpreted as disjunctions. -/
+def disjunctions {v m} (φ : Instance v m) (α : Fin v → Bool) :=
+  ∀ c,value α (φ c 0)=true ∨ value α (φ c 1)=true ∨ value α (φ c 2)=true
+
+/-- One auxiliary variable per clause, plus a shared reference bit at the last index. -/
+def orig {v m} (i : Fin v) : Fin (v+(m+1)) := i.castAdd (m+1)
+def aux {v m} (c : Fin m) : Fin (v+(m+1)) := (c.castSucc).natAdd v
+def refBit (v m : ℕ) : Fin (v+(m+1)) := (Fin.last m).natAdd v
+
+def promote {v m} (l : Fin v × Bool) : Fin (v+(m+1)) × Bool := (orig l.1,l.2)
+
+def splitOr {v m} (φ : Instance v m) : Instance (v+(m+1)) (m+m) := fun d =>
+  Sum.elim (fun c => ![promote (φ c 0),promote (φ c 1),(aux c,true)])
+    (fun c => ![(aux c,false),promote (φ c 2),(refBit v m,true)]) (finSumFinEquiv.symm d)
+
+theorem split_left {v m} (φ : Instance v m) (c : Fin m) :
+    splitOr φ (finSumFinEquiv (.inl c)) = ![promote (φ c 0),promote (φ c 1),(aux c,true)] := by simp only [splitOr,Equiv.symm_apply_apply]; rfl
+
+theorem split_right {v m} (φ : Instance v m) (c : Fin m) :
+    splitOr φ (finSumFinEquiv (.inr c)) = ![(aux c,false),promote (φ c 2),(refBit v m,true)] := by simp only [splitOr,Equiv.symm_apply_apply]; rfl
+
+theorem ref_normalize (a b c f : Bool) :
+    (∃ t,nae a b t=true ∧ nae (!t) c f=true) ↔ a≠f ∨ b≠f ∨ c≠f := by
+  cases a <;> cases b <;> cases c <;> cases f <;> decide
+
+def assignSplit {v m} (α : Fin v → Bool) (t : Fin m → Bool) (f : Bool) : Fin (v+(m+1)) → Bool := fun i =>
+  Sum.elim α (Fin.lastCases f t) (finSumFinEquiv.symm i)
+
+theorem assign_orig {v m} (α : Fin v → Bool) (t : Fin m → Bool) (f : Bool) (i : Fin v) :
+    assignSplit α t f (orig i)=α i := by
+  change Sum.elim α (Fin.lastCases f t) (finSumFinEquiv.symm (finSumFinEquiv (.inl i)))=α i
+  simp
+
+theorem assign_aux {v m} (α : Fin v → Bool) (t : Fin m → Bool) (f : Bool) (c : Fin m) :
+    assignSplit α t f (aux c)=t c := by
+  change Sum.elim α (Fin.lastCases f t) (finSumFinEquiv.symm (finSumFinEquiv (.inr c.castSucc)))=t c
+  simp
+
+theorem assign_ref {v m} (α : Fin v → Bool) (t : Fin m → Bool) (f : Bool) :
+    assignSplit α t f (refBit v m)=f := by
+  change Sum.elim α (Fin.lastCases f t) (finSumFinEquiv.symm (finSumFinEquiv (.inr (Fin.last m))))=f
+  simp only [Equiv.symm_apply_apply,Sum.elim_inr,Fin.lastCases_last]
+
+theorem split_sat {v m} (φ : Instance v m) (β : Fin (v+(m+1)) → Bool) :
+    satisfies (splitOr φ) β ↔ ∀ c,
+      nae (value β (promote (φ c 0))) (value β (promote (φ c 1))) (β (aux c))=true ∧
+      nae (!(β (aux c))) (value β (promote (φ c 2))) (β (refBit v m))=true := by
+  constructor
+  · intro h c
+    have l := h (finSumFinEquiv (.inl c))
+    have r := h (finSumFinEquiv (.inr c))
+    rw [split_left] at l
+    rw [split_right] at r
+    exact ⟨l,r⟩
+  · intro h d
+    obtain ⟨z,rfl⟩ := finSumFinEquiv.surjective d
+    cases z with
+    | inl c => simp only [split_left]; exact (h c).1
+    | inr c => simp only [split_right]; exact (h c).2
+
+theorem promoted_value {v m} (β : Fin (v+(m+1)) → Bool) (f : Bool) (l : Fin v × Bool) :
+    value (fun i => decide (β (orig i)≠f)) l=true ↔ value β (promote l)≠f := by
+  obtain ⟨i,b⟩ := l
+  cases b <;> cases f <;> cases e : β (orig i) <;> simp [value,promote,e]
+
+theorem assigned_value {v m} (α : Fin v → Bool) (t : Fin m → Bool) (f : Bool) (l : Fin v × Bool) :
+    value (assignSplit α t f) (promote l)=value α l := by
+  obtain ⟨i,b⟩ := l
+  cases b <;> simp [value,promote,assign_orig]
+
+theorem split_equiv {v m} (φ : Instance v m) :
+    (∃ β,satisfies (splitOr φ) β) ↔ ∃ α,disjunctions φ α := by
+  constructor
+  · rintro ⟨β,sat⟩
+    let f := β (refBit v m)
+    refine ⟨fun i => decide (β (orig i)≠f),?_⟩
+    intro c
+    have h := (ref_normalize _ _ _ _).mp ⟨β (aux c),(split_sat φ β).mp sat c⟩
+    simpa only [promoted_value] using h
+  · rintro ⟨α,dis⟩
+    have witnesses (c : Fin m) : ∃ t,nae (value α (φ c 0)) (value α (φ c 1)) t=true ∧
+        nae (!t) (value α (φ c 2)) false=true := by
+      apply (ref_normalize _ _ _ _).mpr
+      simpa only [Bool.not_eq_false] using dis c
+    choose t w using witnesses
+    refine ⟨assignSplit α t false,(split_sat φ _).mpr (fun c => ?_)⟩
+    simpa only [assigned_value,assign_aux,assign_ref] using w c
+
+theorem or_graph {v m} (φ : Instance v m) :
+    OMA.S_mo_267038.Recognition (graphWord (splitOr φ)) ↔ ∃ α,disjunctions φ α :=
+  (graph_recognition _).trans (split_equiv φ)
+end PathExtension.Formula
+
+namespace PathExtension.Formula
+open OMA.S_mo_267038
+
+abbrev Lit := ℕ × Bool
+abbrev CNF := List (List Lit)
+abbrev Triple := Lit × Lit × Lit
+
+def truth (σ : ℕ → Bool) (l : Lit) : Bool := if l.2 then σ l.1 else !(σ l.1)
+
+def language (f : CNF) : Prop :=
+  (∀ c∈f,c.length≤3) ∧ ∃ σ : ℕ → Bool,∀ c∈f,∃ l∈c,truth σ l=true
+
+def pad : List Lit → Option Triple
+  | [a] => some (a,a,a)
+  | [a,b] => some (a,b,b)
+  | [a,b,c] => some (a,b,c)
+  | _ => none
+
+def tripleHolds (σ : ℕ → Bool) (t : Triple) := truth σ t.1=true ∨ truth σ t.2.1=true ∨ truth σ t.2.2=true
+
+theorem pad_exact (c : List Lit) (σ : ℕ → Bool) :
+    (∃ t,pad c=some t ∧ tripleHolds σ t) ↔ c.length≤3 ∧ ∃ l∈c,truth σ l=true := by
+  rcases c with _|⟨a,(_|⟨b,(_|⟨d,(_|⟨e,rest⟩)⟩)⟩)⟩ <;>
+    simp [pad,tripleHolds]
+
+def padded (f : CNF) := f.mapM pad
+
+theorem padded_exact (f : CNF) (σ : ℕ → Bool) :
+    (∃ ts,padded f=some ts ∧ ∀ t∈ts,tripleHolds σ t) ↔
+      ∀ c∈f,c.length≤3 ∧ ∃ l∈c,truth σ l=true := by
+  induction f with
+  | nil => simp [padded]
+  | cons c cs ih =>
+    rw [List.forall_mem_cons,← ih,← pad_exact c σ]
+    cases e : pad c with
+    | none => simp [padded,List.mapM_cons,e]
+    | some t =>
+      cases q : padded cs with
+      | none => simp [padded] at q; simp [padded,List.mapM_cons,e,q]
+      | some ts =>
+        have hc : padded (c::cs)=some (t::ts) := by
+          change List.mapM pad cs=some ts at q
+          simp [padded,List.mapM_cons,e,q]
+        simp only [hc,Option.some.injEq,exists_eq_left',List.forall_mem_cons]
+
+def largest (ts : List Triple) : ℕ := ts.foldr (fun t n => max t.1.1 (max t.2.1.1 (max t.2.2.1 n))) 0
+
+theorem bounds {ts : List Triple} {t : Triple} (h : t∈ts) :
+    t.1.1≤largest ts ∧ t.2.1.1≤largest ts ∧ t.2.2.1≤largest ts := by
+  induction ts with
+  | nil => cases h
+  | cons a ts ih =>
+    change _ ≤ max _ (max _ (max _ _)) ∧ _ ≤ max _ (max _ (max _ _)) ∧ _ ≤ max _ (max _ (max _ _))
+    rcases List.mem_cons.mp h with rfl|mem
+    · omega
+    · obtain ⟨h₁,h₂,h₃⟩ := ih mem
+      unfold largest at h₁ h₂ h₃
+      omega
+
+def fromTriples (ts : List Triple) : Instance (largest ts+1) ts.length := fun c =>
+  let q := ts.get c
+  let make (l : Lit) : Fin (largest ts+1) × Bool := (Fin.ofNat _ l.1,l.2)
+  ![make q.1,make q.2.1,make q.2.2]
+
+theorem get_truth (σ : ℕ → Bool) (n : ℕ) (l : Lit) (h : l.1≤n) :
+    value (fun i : Fin (n+1) => σ i.val) (Fin.ofNat (n+1) l.1,l.2)=truth σ l := by
+  simp [value,truth,Fin.ofNat,Nat.mod_eq_of_lt (by omega : l.1<n+1)]
+
+theorem compiled_triples (ts : List Triple) (σ : ℕ → Bool) :
+    disjunctions (fromTriples ts) (fun i => σ i.val) ↔ ∀ t∈ts,tripleHolds σ t := by
+  have atIndex (c : Fin ts.length) :
+      (value (fun i => σ i.val) (fromTriples ts c 0)=true ∨ value (fun i => σ i.val) (fromTriples ts c 1)=true ∨ value (fun i => σ i.val) (fromTriples ts c 2)=true) ↔ tripleHolds σ (ts.get c) := by
+    obtain ⟨h₁,h₂,h₃⟩ := bounds (ts.get_mem c)
+    let q := ts.get c
+    let l (a : Lit) := value (fun i : Fin (largest ts+1) => σ i.val) (Fin.ofNat _ a.1,a.2)
+    change (l q.1=true ∨ l q.2.1=true ∨ l q.2.2=true) ↔ _
+    rw [show l q.1=truth σ q.1 from get_truth _ _ _ h₁,show l q.2.1=truth σ q.2.1 from get_truth _ _ _ h₂,
+      show l q.2.2=truth σ q.2.2 from get_truth _ _ _ h₃]
+    rfl
+  constructor
+  · intro h t ht
+    obtain ⟨i,rfl⟩ := List.mem_iff_get.mp ht
+    exact (atIndex i).mp (h i)
+  · intro h c; exact (atIndex c).mpr (h _ (ts.get_mem c))
+
+theorem finite_assignment (ts : List Triple) :
+    (∃ α,disjunctions (fromTriples ts) α) ↔ ∃ σ,∀ t∈ts,tripleHolds σ t := by
+  constructor
+  · rintro ⟨α,h⟩
+    let σ (i : ℕ) := α (Fin.ofNat _ i)
+    have eq : (fun i : Fin (largest ts+1) => σ i.val)=α := by funext i; simp [σ,Fin.ofNat,Nat.mod_eq_of_lt i.isLt]
+    exact ⟨σ,(compiled_triples ts σ).mp (eq ▸ h)⟩
+  · rintro ⟨σ,h⟩; exact ⟨_,(compiled_triples ts σ).mpr h⟩
+
+def cnfWord (f : CNF) := match padded f with
+  | none => compileTable conflict
+  | some ts => graphWord (splitOr (fromTriples ts))
+
+theorem cnf_recognition (f : CNF) : Recognition (cnfWord f) ↔ language f := by
+  have general : language f ↔ ∃ σ ts,padded f=some ts ∧ ∀ t∈ts,tripleHolds σ t := by
+    constructor
+    · rintro ⟨width,σ,holds⟩
+      exact ⟨σ,(padded_exact f σ).mpr (fun c hc => ⟨width c hc,holds c hc⟩)⟩
+    · rintro ⟨σ,ts,eq,holds⟩
+      have h := (padded_exact f σ).mp ⟨ts,eq,holds⟩
+      exact ⟨fun c hc => (h c hc).1,σ,fun c hc => (h c hc).2⟩
+  rw [general,cnfWord]
+  cases h : padded f with
+  | none => simp [conflict_rejected]
+  | some ts =>
+    simp only [Option.some.injEq,exists_eq_left']
+    exact (or_graph _).trans (finite_assignment ts)
+
+theorem cnf_promised (f : CNF) : promised (cnfWord f) := by
+  unfold cnfWord
+  split
+  · exact table_promised _ conflict_cubic
+  · exact graph_promised _
+end PathExtension.Formula
+
+namespace PathExtension.Formula
+
+theorem pad_bound {c : List Lit} {t : Triple} (ok : pad c=some t) (n : ℕ) (h : ∀ l∈c,l.1≤n) :
+    t.1.1≤n ∧ t.2.1.1≤n ∧ t.2.2.1≤n := by
+  rcases c with _|⟨a,(_|⟨b,(_|⟨d,(_|⟨e,rest⟩)⟩)⟩)⟩ <;> simp [pad] at ok <;> subst t <;>
+    simp only [List.forall_mem_cons,List.not_mem_nil,IsEmpty.forall_iff,implies_true,and_true] at h <;> tauto
+
+theorem padded_size {f : CNF} {ts : List Triple} (ok : padded f=some ts) (n : ℕ)
+    (h : ∀ c∈f,∀ l∈c,l.1≤n) : ts.length=f.length ∧ largest ts≤n := by
+  induction f generalizing ts with
+  | nil => change some []=some ts at ok; cases ok; exact ⟨rfl,Nat.zero_le _⟩
+  | cons c cs ih =>
+    cases e : pad c with
+    | none => simp [padded,List.mapM_cons,e] at ok
+    | some t =>
+      cases q : padded cs with
+      | none =>
+        change List.mapM pad cs=none at q
+        simp [padded,List.mapM_cons,e,q] at ok
+      | some tail =>
+        have e' : ts=t::tail := by
+          change List.mapM pad cs=some tail at q
+          simpa [padded,List.mapM_cons,e,q] using ok.symm
+        subst ts
+        obtain ⟨eq,bound⟩ := ih q (fun d hd => h d (List.mem_cons_of_mem _ hd))
+        obtain ⟨a,b,d⟩ := pad_bound e n (h c (List.mem_cons_self ..))
+        refine ⟨by simp [eq],?_⟩
+        change max t.1.1 (max t.2.1.1 (max t.2.2.1 (largest tail)))≤n
+        exact max_le a (max_le b (max_le d bound))
+
+def outputBound (n : ℕ) :=
+  let s := sideSum (2*n+2) (2*n)
+  487+214*(4*s+1+48*s^2)
+
+theorem cnf_length (f : CNF) (n : ℕ) (num : f.length≤n) (vars : ∀ c∈f,∀ l∈c,l.1≤n) :
+    (cnfWord f).length≤outputBound n := by
+  unfold cnfWord
+  split
+  · rw [conflict_size]; simp [outputBound]
+  · next ts eq =>
+    obtain ⟨count,highest⟩ := padded_size eq n vars
+    have v : largest ts+1+(ts.length+1)≤2*n+2 := by omega
+    have m : ts.length+ts.length≤2*n := by omega
+    apply (graph_length (splitOr (fromTriples ts))).trans
+    unfold outputBound sideSum
+    dsimp only
+    gcongr
+
+end PathExtension.Formula
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source

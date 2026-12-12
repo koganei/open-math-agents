@@ -1,0 +1,11 @@
+'PathExtension.ThreeCNF.binary_three_cnf_hard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.Formula.cnf_recognition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.path_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.path_promised' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.path_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.hard_of_graph_machine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.packetMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.packet_decode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.Normalize.normalize_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.Normalize.normalizerMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
+8857 binary words matched independent parsing and satisfiability checks: 2802 accepted, 6055 rejected, including 4375 invalid binary encodings.
