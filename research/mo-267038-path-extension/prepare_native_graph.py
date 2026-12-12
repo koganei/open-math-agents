@@ -12,10 +12,15 @@ def graph_stage(src, out):
     project_import = 'import OMAReductions.R_mo_267038_R2'
     assert before_wrap.startswith(project_import+'\n')
     (out/'GraphFacts.lean').write_text(before_wrap.replace(project_import,'import OMAStatements.S_mo_267038',1))
-    for module in ['ListCNF','CNFSize','NamedTriples']:
+    for module in ['ListCNF','CNFSize','NamedTriples','GridModel']:
         (out/(module+'.lean')).write_text('import GraphFacts\n')
-    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','WordOps','WordChoice','PointQuery','BoundedRows','BoundedLoop','UnaryOps','UnaryLogic','UnaryArithmetic','WordLookup','ArrayLookup','RankSelect','GraphLayout','LayoutWriter','BoardAccess','BoardIndex','BoardAdj','BoardBits','BoardRequests','BoardWriter','BoardCases','NativeGraphAudit','NativeCases']:
+    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','WordOps','WordChoice','PointQuery','BoundedRows','BoundedLoop','UnaryOps','UnaryLogic','UnaryArithmetic','WordLookup','ArrayLookup','RankSelect','GraphLayout','LayoutWriter','BoardAccess','BoardIndex','BoardAdj','BoardBits','BoardRequests','BoardWriter','BoardCases','RectGrid','RectWriter','RecordSelect','LiteralAccess','FormulaSize','FialaRing','FialaCoordinates','FialaPlacement','FiniteChoice','FialaClause','FialaGrid','RegisteredHardness','RectCases','FialaCases','NativeGraphAudit','NativeCases']:
         (out/(module+'.lean')).write_bytes((src/(module+'.lean')).read_bytes())
+
+    reduction = (src/'reductions/mo-267038.R2.lean').read_text()
+    goals, marker, _ = reduction.partition('\ntheorem main : H1')
+    assert marker and 'def H2 : Prop' in goals
+    (out/'RegisteredGoals.lean').write_text(goals+'\nend OMA.R_mo_267038_R2\n')
 
     h4 = (src/'proofs/mo-267038.R2.H4.lean').read_text()
     stages = [

@@ -1,7 +1,7 @@
 import NativeBounds
 import NormalizeCNF
 import NamedGraph
-import BoardWriter
+import RegisteredHardness
 
 #print axioms PathExtension.ThreeCNF.binary_three_cnf_hard
 #print axioms PathExtension.Formula.cnf_recognition
@@ -60,3 +60,23 @@ import BoardWriter
 #print axioms PathExtension.BoardAccess.tableMachine
 #print axioms PathExtension.BoardAccess.table_promise
 #print axioms PathExtension.BoardAccess.afterTable
+
+#print axioms PathExtension.RectGrid.grow_table
+#print axioms PathExtension.RectGrid.completed_table
+#print axioms PathExtension.RectGrid.growCode
+#print axioms PathExtension.RectGrid.completionMachine
+#print axioms PathExtension.RectGrid.graphMachine
+#print axioms PathExtension.RectGrid.path_correct
+#print axioms PathExtension.RecordSelect.getRecord
+#print axioms PathExtension.LiteralAccess.valid_index
+#print axioms PathExtension.LiteralAccess.valid_sign
+#print axioms PathExtension.LiteralAccess.biggestMachine
+#print axioms PathExtension.FialaRing.cell_ring
+#print axioms PathExtension.FialaPlacement.put_exact
+#print axioms PathExtension.FialaClause.entry_correct
+#print axioms PathExtension.FialaGrid.table_exact
+#print axioms PathExtension.FialaGrid.exact_word
+#print axioms PathExtension.FialaGrid.graphMachine
+#print axioms PathExtension.FialaGrid.recognition_hard
+#print axioms PathExtension.FialaGrid.raw_family
+#print axioms PathExtension.FialaGrid.registered_hardness
