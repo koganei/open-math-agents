@@ -1,0 +1,24 @@
+def parseFormulaCase (v m : ℕ) (xs : List ℕ) : Option (PathExtension.Formula.Instance v m) :=
+  if h : m=0 ∨ 0<v then
+    some fun c j =>
+      let index := (xs[c.val*3+j.val]?).getD 0
+      (⟨(index/2)%v,Nat.mod_lt _ (h.resolve_left (by have := c.isLt; omega))⟩,decide (index%2=1))
+  else none
+
+def main (args : List String) : IO Unit := do
+  let [file] := args | throw (IO.userError "pass the formula vectors")
+  let mut count := 0
+  for row in (← IO.FS.readFile file).splitOn "\n" do
+    unless row.isEmpty do
+      let [sv,sm,inputs,expected] := row.splitOn "," | throw (IO.userError "invalid test row")
+      let some v := sv.toNat? | throw (IO.userError "invalid variable count")
+      let some m := sm.toNat? | throw (IO.userError "invalid clause count")
+      let literals := if inputs.isEmpty then [] else (inputs.splitOn " ").filterMap String.toNat?
+      unless literals.length==3*m && literals.all (· < 2*v) do throw (IO.userError "invalid literal")
+      let some φ := parseFormulaCase v m literals | throw (IO.userError "invalid formula dimensions")
+      let table := PathExtension.Completion.pull (PathExtension.Formula.rowIndex v m).symm
+        (PathExtension.Formula.colIndex v m).symm (PathExtension.Formula.board φ)
+      let bits := (List.finRange _).flatMap fun i => (List.finRange _).flatMap fun j => PathExtension.symbolBits (table i j)
+      unless bits==expected.toList.map (·=='1') do throw (IO.userError s!"Incorrect graph for case {count+1}")
+      count := count+1
+  IO.println s!"Lean matched every matrix cell on {count} independently generated formula graphs."
