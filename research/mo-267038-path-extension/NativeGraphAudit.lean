@@ -1,6 +1,7 @@
 import NativeBounds
 import NormalizeCNF
 import NamedGraph
+import BoardWriter
 
 #print axioms PathExtension.ThreeCNF.binary_three_cnf_hard
 #print axioms PathExtension.Formula.cnf_recognition
@@ -30,3 +31,32 @@ import NamedGraph
 #print axioms PathExtension.ThreeCNF.SharedNAE.graph_answer
 #print axioms PathExtension.ThreeCNF.SharedNAE.graph_promise
 #print axioms PathExtension.ThreeCNF.SharedNAE.hard_of_canonical_graph
+
+#print axioms PathExtension.Focus.compiler
+#print axioms PathExtension.Focus.rows_positions
+
+#print axioms PathExtension.WordOps.append
+
+#print axioms PathExtension.PointQuery.generate
+
+#print axioms PathExtension.BoundedRows.indexMachine
+#print axioms PathExtension.BoundedRows.loop
+
+#print axioms PathExtension.UnaryOps.mul
+#print axioms PathExtension.UnaryOps.div
+#print axioms PathExtension.UnaryOps.mod
+
+#print axioms PathExtension.RankSelect.selectMachine
+
+#print axioms PathExtension.WordLookup.lookup
+
+#print axioms PathExtension.GraphLayout.Layout.registered
+#print axioms PathExtension.GraphLayout.Layout.registeredMachine
+
+#print axioms PathExtension.BoardAccess.field_correct
+#print axioms PathExtension.BoardAccess.raw_bit
+#print axioms PathExtension.BoardAccess.request_index
+#print axioms PathExtension.BoardAccess.layout_word
+#print axioms PathExtension.BoardAccess.tableMachine
+#print axioms PathExtension.BoardAccess.table_promise
+#print axioms PathExtension.BoardAccess.afterTable

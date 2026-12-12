@@ -7,16 +7,17 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 python3 "$src/prepare_native_graph.py" "$src" "$tmp"
 python3 -I "$src/binary_cnf_cases.py" >"$tmp/cases.csv"
+python3 -I "$src/reduction_cases.py" >"$tmp/boards.csv"
 python3 -I "$src/named_nae_cases.py" >"$tmp/named.csv"
 cd "$clrs"
 if [ -z "${CLRS_OLEAN_DIR:-}" ]; then
-  lake build +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.GeneralClique.Completeness +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.StatefulFlatMap +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.FixedPairSameInputConcat +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.ExactPolynomialClock
+  lake build +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.GeneralClique.Completeness +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.StatefulFlatMap +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.FixedPairSameInputConcat +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.ExactPolynomialClock +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.ListPairEq
 fi
 lake env bash -s -- "$tmp" "$src" <<'BUILD'
 set -euo pipefail
 cd "$1"
 export LEAN_PATH="$1:${CLRS_OLEAN_DIR:+$CLRS_OLEAN_DIR:}${LEAN_PATH:-}"
-for m in OMAStatements/S_mo_267038 Machine Alphabet Frame Unframe Blocks CLRSDefs Interoperability BinarySource NativeAnchor GraphFacts ListCNF CNFSize NativeDecode DecodeMachine NativeGraph NativeBounds NormalizeCNF NamedTriples RecordMachine RecordCall RecordPhases RecordRuns RecordPoly RecordNative ClauseRecords ClauseWidth ClauseSelect StrictCNF SharedNAE TagMachine SplitMachine NamedGraph NativeGraphAudit NativeCases NamedCases; do
+for m in OMAStatements/S_mo_267038 Machine Alphabet Frame Unframe Blocks CLRSDefs Interoperability BinarySource NativeAnchor GraphFacts ListCNF CNFSize NativeDecode DecodeMachine NativeGraph NativeBounds NormalizeCNF NamedTriples RecordMachine RecordCall RecordPhases RecordRuns RecordPoly RecordNative ClauseRecords ClauseWidth ClauseSelect StrictCNF SharedNAE TagMachine SplitMachine NamedGraph FocusMachine FocusPhases FocusRows FocusPoly FocusIndex WordOps WordChoice PointQuery BoundedRows BoundedLoop UnaryOps UnaryLogic UnaryArithmetic WordLookup ArrayLookup RankSelect GraphLayout LayoutWriter BoardAccess BoardIndex BoardAdj BoardBits BoardRequests BoardWriter NativeGraphAudit NativeCases NamedCases BoardCases; do
   if ! lean -R "$1" -o "$m.olean" "$m.lean" > "$m.log" 2>&1; then cat "$m.log"; exit 1; fi
 done
 python3 -I - <<'PY'
@@ -38,4 +39,7 @@ cat checked.log
 lean --run NamedCases.lean named.csv >named.log
 diff -u "$2/named-expected.log" named.log
 cat named.log
+lean --run BoardCases.lean boards.csv >board.log
+diff -u "$2/board-writer-expected.log" board.log
+cat board.log
 BUILD

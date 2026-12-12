@@ -14,21 +14,24 @@ def graph_stage(src, out):
     (out/'GraphFacts.lean').write_text(before_wrap.replace(project_import,'import OMAStatements.S_mo_267038',1))
     for module in ['ListCNF','CNFSize','NamedTriples']:
         (out/(module+'.lean')).write_text('import GraphFacts\n')
-    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','NativeGraphAudit','NativeCases']:
+    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','WordOps','WordChoice','PointQuery','BoundedRows','BoundedLoop','UnaryOps','UnaryLogic','UnaryArithmetic','WordLookup','ArrayLookup','RankSelect','GraphLayout','LayoutWriter','BoardAccess','BoardIndex','BoardAdj','BoardBits','BoardRequests','BoardWriter','BoardCases','NativeGraphAudit','NativeCases']:
         (out/(module+'.lean')).write_bytes((src/(module+'.lean')).read_bytes())
 
     h4 = (src/'proofs/mo-267038.R2.H4.lean').read_text()
-    name = 'PathTranscript.Records'
-    chunks = h4.split('\nnamespace '+name+'\n')[1:]
-    modules = ['RecordMachine','RecordCall','RecordPhases','RecordRuns','RecordPoly']
-    assert len(chunks) >= len(modules)
-    previous = 'Machine'
-    for module,chunk in zip(modules,chunks):
-        body, end, _ = chunk.partition('\nend '+name)
-        assert end
-        (out/(module+'.lean')).write_text('import '+previous+'\nnamespace PathExtension.Records\n'+
-            body.replace('PathTranscript.', 'PathExtension.')+'\nend PathExtension.Records\n')
-        previous = module
+    stages = [
+        ('Records','Machine',['RecordMachine','RecordCall','RecordPhases','RecordRuns','RecordPoly']),
+        ('Focus','RecordPoly',['FocusMachine','FocusPhases','FocusRows','FocusPoly','FocusIndex'])
+    ]
+    for namespace,previous,modules in stages:
+        name = 'PathTranscript.'+namespace
+        chunks = h4.split('\nnamespace '+name+'\n')[1:]
+        assert len(chunks) >= len(modules)
+        for module,chunk in zip(modules,chunks):
+            body, end, _ = chunk.partition('\nend '+name)
+            assert end
+            (out/(module+'.lean')).write_text('import '+previous+'\nnamespace PathExtension.'+namespace+'\n'+
+                body.replace('PathTranscript.', 'PathExtension.')+'\nend PathExtension.'+namespace+'\n')
+            previous = module
 
 
 if __name__ == '__main__':

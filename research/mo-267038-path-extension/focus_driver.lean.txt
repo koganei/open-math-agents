@@ -1,0 +1,39 @@
+namespace FocusTests
+open Turing PathTranscript.Focus
+
+def words {A : Type} (alphabet : List A) : ℕ → List (List A)
+  | 0 => [[]]
+  | n+1 => (words alphabet n).flatMap (fun w => alphabet.map (fun a => a::w))
+
+def verify {A : Type} [Inhabited A] [Fintype A] [BEq A] (xs : List A) : Bool := Id.run do
+  let n := xs.length
+  let expected := (List.range n).flatMap fun i =>
+    (xs.zipIdx.map fun (a,j) => some (a,decide (j=i)))++[none]
+  let mut state := initList (machine A) xs
+  let steps := if n=0 then 1 else 3*n*n+5*n+3
+  for _ in [:steps] do
+    let some s := (machine A).step state | return false
+    state := s
+  return state.l.isNone && !state.var.carry && state.var.raw.isNone &&
+    state.var.letter.isNone && state.var.token.isNone && (state.stk .input).isEmpty &&
+    (state.stk .back).isEmpty && (state.stk .front).isEmpty && (state.stk .archive).isEmpty &&
+    state.stk .output==expected && (state.stk .output).length==n*(n+1)
+
+end FocusTests
+
+def main : IO Unit := do
+  let mut count := 0
+  for n in [:9] do
+    for xs in FocusTests.words [false,true] n do
+      unless FocusTests.verify xs do throw (IO.userError s!"Binary position enumeration failed at length {n}")
+      count := count+1
+  for n in [:7] do
+    for xs in FocusTests.words ([0,1,2] : List (Fin 3)) n do
+      unless FocusTests.verify xs do throw (IO.userError s!"Ternary position enumeration failed at length {n}")
+      count := count+1
+  for n in [17,32,63] do
+    let xs := (List.range n).map fun i => decide (i%5=1 ∨ i%7=0)
+    unless FocusTests.verify xs do throw (IO.userError s!"Long position enumeration failed at length {n}")
+    count := count+1
+  IO.println s!"{count} complete TM2 position enumerations matched independently indexed rows, exact step counts, and all five final stacks."
+
