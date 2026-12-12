@@ -10,7 +10,7 @@ cd "$tmp"
 sha256sum --check - <<'HASHES'
 acec9dd9cbaf79eadd3269ed88eac4b79aa123765ff3e6e84ce58a9a98d0eec7  reductions/mo-267038.R2.lean
 7c9ba159cd36fb04b99ed7e3ce367dcbab110d0de3b2f9cb092d785ede7f4c7c  proofs/mo-267038.R2.H3.lean
-a547c915d61dea2a26b884184f147f45a995942dc00189854f4b095b02efb64a  proofs/mo-267038.R2.H4.lean
+fed44b8a072c5f4ad4bfbe45b7c4a9ccf02374bead055287ceaa34f67343dd99  proofs/mo-267038.R2.H4.lean
 bba687cc8fe586a3ac418110498d2f036c9958aa00d3c7601c0c09b9ed708a1e  statements/mo-267038.lean
 HASHES
 
@@ -46,7 +46,7 @@ print(log.strip())
 PY
 }
 audit proofs/mo-267038.R2.H3.lean PathExtension centers_bij color_of_tiling extend_iff classify_row two_port pin_unique pin_exists normalize_path original_tiling original_coloring port_rel slots_legal face_legal read_right graft_equivalence graft_cubic graft_extends recognition_encode cut_divisible no_bridges bit_reduction repaint tiling_forced coloring_forced canonical compiled_precolor ordered_bits binary_size cross_bit compiled_word compile_correct compile_size read_symbol source_payload table_correct conflict_impossible reduce_exact reduce_colored reduce_target lift_source separate_blocks table_promised reduce_promised proper_iff incident_ends fiala_at standard_precolor represent_precolor
-audit proofs/mo-267038.R2.H4.lean PathTranscript matrix_inj bitpath_inj same_code transcript_sound transcript_exists short_witness read_header blocks_flat find_label parse_path packet_complete packet_sound ball_exact ball_reachable bridge_correct parts_test verifier_exact recognition_verifier verifier_machine PairMachine.pairRun PairMachine.finite_snd FirstMachine.pairRun FirstMachine.finite_fst Automaton.scan_run Automaton.scan_poly Automaton.hot_correct Automaton.hot_poly Automaton.label_hot chosen_transcript three_edges part_count sharp_transcript transcript_minimum minimum_witness linear_witness
+audit proofs/mo-267038.R2.H4.lean PathTranscript matrix_inj bitpath_inj same_code transcript_sound transcript_exists short_witness read_header blocks_flat find_label parse_path packet_complete packet_sound ball_exact ball_reachable bridge_correct parts_test verifier_exact recognition_verifier verifier_machine PairMachine.pairRun PairMachine.finite_snd FirstMachine.pairRun FirstMachine.finite_fst Automaton.scan_run Automaton.scan_poly Automaton.hot_correct Automaton.hot_poly Automaton.label_hot Sync.run Sync.scan_poly Sync.fold_eq Sync.eq_poly Sync.vertex_comparison Sync.graph_comparison chosen_transcript three_edges part_count sharp_transcript transcript_minimum minimum_witness linear_witness
 python3 -I "$source_dir/verify.py" > verify.log
 diff -u "$source_dir/verify.log" verify.log
 cat verify.log
@@ -61,3 +61,7 @@ cat proofs/mo-267038.R2.H3.lean "$source_dir/compile_driver.lean.txt" > RunCompi
 (cd "$OMA_FC" && lake env lean --run "$tmp/RunCompile.lean" "$tmp/reduction.csv") > compare.log
 diff -u "$source_dir/compare.log" compare.log
 cat compare.log
+cat proofs/mo-267038.R2.H4.lean "$source_dir/sync_driver.lean.txt" > RunSync.lean
+(cd "$OMA_FC" && lake env lean --run "$tmp/RunSync.lean") > sync.log
+diff -u "$source_dir/sync_expected.log" sync.log
+cat sync.log

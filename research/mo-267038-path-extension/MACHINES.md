@@ -15,6 +15,8 @@ The witness file also supplies these finite-alphabet TM2 machines in the exact p
 | Run a deterministic finite-state scan | One Boolean stack, one label and finite control. At most `length(input) + 1` steps. |
 | Validate a one-hot vertex label | The finite-state scan records zero, one or at least two true bits. Its answer is true exactly when one bit is set. Every vertex label emitted by the registered encoding passes. |
 
+The two-word scanner works for any finite state set and any transition on a pair of optional Boolean symbols. When one field ends first, the scan supplies an absent symbol on that side until both fields are drained. Its bound is `3 × length(x) + max(length(x), length(w)) + 4` transitions. Specializing to equality gives a machine that accepts precisely equal words. On the actual encodings it recognizes equality of vertices and equality of whole adjacency matrices at fixed order. The replay also runs the machine under an asymmetric bit-inclusion rule to check which field appears on which track.
+
 In these bounds a step is one application of Mathlib's TM2 transition function. Each machine returns the control to its initial state and clears every non-output stack. The projection machines handle empty instances and empty witnesses.
 
 CLRS-Lean also contains a polynomial-time projection for a different pair representation, in which an extra alphabet symbol separates the two lists. The machines above operate on the original problem’s Boolean unary-length header. [CLRS-Lean projection](https://github.com/TankTechnology/CLRS-Lean/blob/9352a92ba9b1d44ad1349f9e57ac31c858ec81b8/src/CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean)
@@ -35,7 +37,8 @@ All graph semantics, witness lengths, transformation output bounds and machine c
 
 For the Fiala obligation, Corollary 3.5 in Fiala’s thesis gives the cubic conclusion by doubling a subcubic construction and joining corresponding leaves. The earlier reduction is in Theorem 3.4. The new theorem `represent_precolor` handles the conversion from a finite labeled cubic bipartite graph and an edge-color assignment to the board source. Its construction of side enumerations uses classical choice. A machine proof still needs an explicit polynomial relabeling algorithm. [Fiala’s proof, Corollary 3.5](https://kam.mff.cuni.cz/~fiala/papers/dis.pdf#page=52)
 
-For the verifier, the next self-contained machine task is equality of two arbitrary Boolean fields in the registered pair encoding. The first projection already moves the instance into a reversing buffer; the second projection already counts down the unary header. A comparison routine can reuse those invariants and check the equalities used when the decoder re-encodes a candidate graph. The existing composition specialization can then feed its result into a larger verifier. The remaining graph checks include adjacency consistency, exact edge coverage, degree and reachability after deleting each edge.
+The two-word scanner discharges equality once the graph fields have been extracted. The full verifier also needs to extract the fields, check path validity and degree, count edge coverage and test reachability after deletion. The graph transformation and source hardness obligations are still open.
+
 
 ## Reproduction
 

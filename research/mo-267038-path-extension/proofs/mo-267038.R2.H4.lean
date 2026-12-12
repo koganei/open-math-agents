@@ -905,6 +905,261 @@ theorem label_hot {n} (v : Fin n) : oneHot (bitLabel v)=true := by
   simp [(List.nodup_finRange n).count]
 end PathTranscript.Automaton
 
+namespace PathTranscript.Sync
+open Turing TM2 StateTransition OMA.S_mo_267038
+
+/-- Fold two words together, passing an absent symbol exactly when its word has ended. -/
+def fold {S : Type} (next : S → Option Bool → Option Bool → S) (q : S) :
+    List Bool → List Bool → S
+  | [], ys => ys.foldl (fun s y => next s none (some y)) q
+  | x::xs, [] => fold next (next q (some x) none) xs []
+  | x::xs, y::ys => fold next (next q (some x) (some y)) xs ys
+
+abbrev Cmd (S : Type) := TM2.Stmt (fun _ : Fin 3 => Bool) (Fin 4) (S × Option Bool × Option Bool)
+
+section
+variable {S : Type} [Fintype S] (start : S) (next : S → Option Bool → Option Bool → S) (accept : S → Bool)
+
+def clearGo (q : S) (i : Fin 4) : Cmd S := .load (fun _ => (q,none,none)) (.goto (fun _ => i))
+def fetch (i : Fin 3) (c : Cmd S) : Cmd S := .pop i (fun s b => (s.1,b,none)) c
+
+def program (i : Fin 4) : Cmd S := ![
+  fetch 0 (.branch (fun s => s.2.1.getD false)
+    (.push 1 (fun _ => true) (clearGo start 0)) (clearGo start 1)),
+  fetch 1 (.branch (fun s => s.2.1.isSome)
+    (fetch 0 (.push 2 (fun s => s.2.1.getD false) (clearGo start 1))) (clearGo start 2)),
+  fetch 2 (.branch (fun s => s.2.1.isSome)
+    (.push 1 (fun s => s.2.1.getD false) (clearGo start 2)) (clearGo start 3)),
+  fetch 1 (.pop 0 (fun s b => (s.1,s.2.1,b)) (.branch (fun s => s.2.1.isSome || s.2.2.isSome)
+    (.load (fun s => (next s.1 s.2.1 s.2.2,none,none)) (.goto (fun _ => 3)))
+    (.push 0 (fun s => accept s.1) (.load (fun _ => (start,none,none)) .halt))))] i
+
+abbrev machine : FinTM2 where
+  K := Fin 3
+  k₀ := 0
+  k₁ := 0
+  Γ _ := Bool
+  Λ := Fin 4
+  main := 0
+  σ := S × Option Bool × Option Bool
+  initialState := (start,none,none)
+  m := program start next accept
+
+def cf (s : S) (i : Option (Fin 4)) (input marks buf : List Bool) : (machine start next accept).Cfg :=
+  ⟨i,(s,none,none),![input,marks,buf]⟩
+
+theorem ext_cfg {a b : (machine start next accept).Cfg}
+    (l : a.l=b.l) (v : a.var=b.var) (t : ∀ k, a.stk k=b.stk k) : a=b := by
+  cases a; cases b; congr
+  exact funext t
+
+theorem header_bit (xs c r : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 0) (true::xs) c r) =
+      some (cf start next accept start (some 0) xs (true::c) r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem header_end (xs c r : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 0) (false::xs) c r) =
+      some (cf start next accept start (some 1) xs c r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem copy_bit (b : Bool) (xs c r : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 1) (b::xs) (true::c) r) =
+      some (cf start next accept start (some 1) xs c (b::r)) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem copy_end (xs r : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 1) xs [] r) =
+      some (cf start next accept start (some 2) xs [] r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem restore_bit (b : Bool) (xs c r : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 2) xs c (b::r)) =
+      some (cf start next accept start (some 2) xs (b::c) r) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem restore_end (xs c : List Bool) :
+    (machine start next accept).step (cf start next accept start (some 2) xs c []) =
+      some (cf start next accept start (some 3) xs c []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem both (q : S) (x y : Bool) (xs ys : List Bool) :
+    (machine start next accept).step (cf start next accept q (some 3) (y::ys) (x::xs) []) =
+      some (cf start next accept (next q (some x) (some y)) (some 3) ys xs []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem left (q : S) (x : Bool) (xs : List Bool) :
+    (machine start next accept).step (cf start next accept q (some 3) [] (x::xs) []) =
+      some (cf start next accept (next q (some x) none) (some 3) [] xs []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem right (q : S) (y : Bool) (ys : List Bool) :
+    (machine start next accept).step (cf start next accept q (some 3) (y::ys) [] []) =
+      some (cf start next accept (next q none (some y)) (some 3) ys [] []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+theorem finish (q : S) :
+    (machine start next accept).step (cf start next accept q (some 3) [] [] []) =
+      some (cf start next accept start none [accept q] [] []) := by
+  apply congrArg some
+  apply ext_cfg
+  · rfl
+  · rfl
+  · intro k; fin_cases k <;> rfl
+
+def headRun (n : ℕ) (xs cs : List Bool) : EvalsToInTime (machine start next accept).step
+    (cf start next accept start (some 0) (List.replicate n true++false::xs) cs [])
+    (some (cf start next accept start (some 1) xs (List.replicate n true++cs) [])) (n+1) := by
+  induction n generalizing cs with
+  | zero => exact PairMachine.oneStep (header_end _ _ _ _ _ _)
+  | succ n ih =>
+    simpa [List.replicate_succ,PairMachine.replicate_move] using
+      PairMachine.prepend (header_bit start next accept _ cs []) (ih (true::cs))
+
+def copyRun (xs w buf : List Bool) : EvalsToInTime (machine start next accept).step
+    (cf start next accept start (some 1) (xs++w) (List.replicate xs.length true) buf)
+    (some (cf start next accept start (some 2) w [] (xs.reverse++buf))) (xs.length+1) := by
+  induction xs generalizing buf with
+  | nil => exact PairMachine.oneStep (copy_end _ _ _ _ _)
+  | cons b xs ih =>
+    simpa [List.replicate_succ,List.append_assoc] using
+      PairMachine.prepend (copy_bit start next accept b (xs++w) _ buf) (ih (b::buf))
+
+def restoreRun (w buf marks : List Bool) : EvalsToInTime (machine start next accept).step
+    (cf start next accept start (some 2) w marks buf)
+    (some (cf start next accept start (some 3) w (buf.reverse++marks) [])) (buf.length+1) := by
+  induction buf generalizing marks with
+  | nil => exact PairMachine.oneStep (restore_end _ _ _ _ _)
+  | cons b buf ih =>
+    simpa [List.append_assoc] using
+      PairMachine.prepend (restore_bit start next accept b w marks buf) (ih (b::marks))
+
+def scanRun (q : S) (xs ys : List Bool) : EvalsToInTime (machine start next accept).step
+    (cf start next accept q (some 3) ys xs [])
+    (some (cf start next accept start none [accept (fold next q xs ys)] [] [])) (max xs.length ys.length+1) := by
+  induction xs generalizing ys q with
+  | nil =>
+    induction ys generalizing q with
+    | nil => exact PairMachine.oneStep (finish _ _ _ _)
+    | cons y ys ih =>
+      simpa [fold] using PairMachine.prepend (right start next accept q y ys) (ih (next q none (some y)))
+  | cons x xs ih =>
+    cases ys with
+    | nil => simpa [fold] using PairMachine.prepend (left start next accept q x xs) (ih (next q (some x) none) [])
+    | cons y ys =>
+      simpa [fold,Nat.succ_max_succ] using
+        PairMachine.prepend (both start next accept q x y xs ys) (ih (next q (some x) (some y)) ys)
+
+def run (x w : List Bool) : TM2OutputsInTime (machine start next accept) (encodePair (x,w))
+    (some [accept (fold next start x w)]) (3*x.length+max x.length w.length+4) := by
+  have h := headRun start next accept x.length (x++w) []
+  have c := copyRun start next accept x w []
+  have r := restoreRun start next accept w x.reverse []
+  have s := scanRun start next accept start x w
+  simp only [List.append_nil] at h c
+  simp only [List.append_nil,List.reverse_reverse,List.length_reverse] at r
+  have hc := EvalsToInTime.trans _ _ _ _ _ _ h c
+  have rs := EvalsToInTime.trans _ _ _ _ _ _ r s
+  have all := EvalsToInTime.trans _ _ _ _ _ _ hc rs
+  have i : initList (machine start next accept) (encodePair (x,w)) =
+      cf start next accept start (some 0) (List.replicate x.length true++false::(x++w)) [] [] := by
+    apply ext_cfg
+    · rfl
+    · rfl
+    · intro k; fin_cases k <;> simp [initList,machine,cf,encodePair,List.append_assoc]
+  have o (b : Bool) : haltList (machine start next accept) [b]=cf start next accept start none [b] [] [] := by
+    apply ext_cfg
+    · rfl
+    · rfl
+    · intro k; fin_cases k <;> rfl
+  change EvalsToInTime _ (initList _ _) (some (haltList _ _)) _
+  rw [i,o]
+  convert all using 1; omega
+
+noncomputable def scanMachine : TM2ComputableInPolyTime encodePair (fun b : Bool => [b])
+    (fun p => accept (fold next start p.1 p.2)) where
+  tm := machine start next accept
+  inputAlphabet := Equiv.refl Bool
+  outputAlphabet := Equiv.refl Bool
+  time := 2*Polynomial.X+4
+  outputsFun := by
+    rintro ⟨x,w⟩
+    have r := run start next accept x w
+    change TM2OutputsInTime (machine start next accept) ((encodePair (x,w)).map id) (some [accept (fold next start x w)]) _
+    rw [List.map_id]
+    exact {r with steps_le_m := r.steps_le_m.trans (by simp [encodePair]; omega)}
+
+theorem scan_poly : PolyTime encodePair (fun b : Bool => [b]) (fun p => accept (fold next start p.1 p.2)) :=
+  ⟨scanMachine start next accept,fun _ => inferInstanceAs (Finite Bool)⟩
+end
+
+def eqStep (s : Bool) (x y : Option Bool) : Bool := s && x == y
+
+theorem fold_eq (q : Bool) (xs ys : List Bool) : fold eqStep q xs ys = (q && xs == ys) := by
+  induction xs generalizing ys q with
+  | nil =>
+    induction ys generalizing q with
+    | nil => simp [fold]
+    | cons y ys ih =>
+      change fold eqStep (eqStep q none (some y)) [] ys = _
+      rw [ih]
+      simp [eqStep]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [fold,ih,eqStep]
+    | cons y ys => simp [fold,ih,eqStep,Bool.and_assoc]
+
+theorem eq_poly : PolyTime encodePair (fun b : Bool => [b]) (fun p => p.1 == p.2) := by
+  simpa only [fold_eq,Bool.true_and,id_eq] using scan_poly true eqStep id
+
+theorem vertex_comparison {n} (u v : Fin n) :
+    fold eqStep true (bitLabel u) (bitLabel v) = true ↔ u=v := by
+  simp only [fold_eq,Bool.true_and,beq_iff_eq]
+  exact ⟨fun h => label_inj h,congrArg bitLabel⟩
+
+theorem graph_comparison {n} (G H : SimpleGraph (Fin n)) :
+    fold eqStep true (matrix G) (matrix H) = true ↔ G=H := by
+  simp only [fold_eq,Bool.true_and,beq_iff_eq]
+  exact ⟨fun h => matrix_inj h,congrArg matrix⟩
+
+end PathTranscript.Sync
+
 namespace PathTranscript
 open Finset SimpleGraph OMA.S_mo_267038
 noncomputable section

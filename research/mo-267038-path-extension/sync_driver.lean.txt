@@ -1,0 +1,36 @@
+namespace SyncTest
+open Turing OMA.S_mo_267038 PathTranscript.Sync
+
+def words : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => [] :: (words n).flatMap (fun w => [false::w,true::w])
+
+def subsetStep (ok : Bool) (x y : Option Bool) := ok && (!(x.getD false) || y.getD false)
+
+def included : List Bool → List Bool → Bool
+  | [], _ => true
+  | x::xs, [] => !x && included xs []
+  | x::xs, y::ys => (!x || y) && included xs ys
+
+def evaluate (next : Bool → Option Bool → Option Bool → Bool) (x w : List Bool) (answer : Bool) : Bool := Id.run do
+  let m := machine true next id
+  let mut c := initList m (encodePair (x,w))
+  let bound := 3*x.length+max x.length w.length+4
+  for _ in [:bound] do
+    let some c' := m.step c | return false
+    c := c'
+  return c.l.isNone && c.var == (true,none,none) && c.stk 0 == [answer] &&
+    (c.stk 1).isEmpty && (c.stk 2).isEmpty
+
+end SyncTest
+
+def main : IO Unit := do
+  let samples := SyncTest.words 5
+  let mut checked := 0
+  for x in samples do
+    for w in samples do
+      unless SyncTest.evaluate PathTranscript.Sync.eqStep x w (x == w) &&
+          SyncTest.evaluate SyncTest.subsetStep x w (SyncTest.included x w) do
+        throw (IO.userError s!"TM2 execution disagreed on {x}, {w}")
+      checked := checked+2
+  IO.println s!"{checked} TM2 executions passed, checking equality, directed bit inclusion, exact step count, final control and all three stacks."
