@@ -1,0 +1,93 @@
+namespace WordLibraryTests
+open Turing PathExtension
+private abbrev cut : FinTM2 where
+  K := Unit
+  k₀ := ()
+  k₁ := ()
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := Unit
+  initialState := ()
+  m _ := .pop () (fun _ _ => ()) .halt
+
+private abbrev reflectWord : FinTM2 where
+  K := Bool
+  k₀ := false
+  k₁ := true
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := Option Bool
+  initialState := none
+  m _ := .pop false (fun _ b => b) (.branch Option.isSome
+    (.push true (fun b => !b.getD false) (.load (fun _ => none) (.goto (fun _ => ()))))
+    (.load (fun _ => none) .halt))
+
+private def flipBits : Bool ≃ Bool := ⟨Bool.not,Bool.not,Bool.not_not,Bool.not_not⟩
+private def words : ℕ → List (List Bool)
+  | 0 => [[]]
+  | n+1 => [] :: [false,true].flatMap (fun b => (words n).map (b::·))
+
+private def simulate (m : FinTM2) (x : List (m.Γ m.k₀)) (fuel : ℕ) (ok : m.Cfg → Bool) : Bool := Id.run do
+  let mut c := initList m x
+  for _ in [:fuel] do
+    let some next := m.step c | return false
+    c := next
+  return c.l.isNone && ok c
+
+def pipe (x : List Bool) (convert : Bool ≃ Bool) : Bool :=
+  let M := Pipeline.machine cut reflectWord convert
+  let y := x.tail
+  let z := (y.map convert).reverse.map Bool.not
+  simulate M x (1+4*y.length+(y.length+1)+5) fun c =>
+    c.var == M.initialState && (c.stk (.inl ())).isEmpty && (c.stk (.inr (.inl false))).isEmpty &&
+    (c.stk (.inr (.inl true)))==z && (c.stk (.inr (.inr ()))).isEmpty
+
+def fork (x : List Bool) (input output : Bool ≃ Bool) : Bool :=
+  let M := Fork.machine cut reflectWord input output
+  let y := x.tail
+  let z := (x.map input).reverse.map Bool.not
+  simulate M x (4*x.length+1+(x.length+1)+4*y.length+9) fun c =>
+    c.var == M.initialState && (c.stk (.inl ())).isEmpty && (c.stk (.inr (.inl false))).isEmpty &&
+    (c.stk (.inr (.inl true)))==(y.map output++z) && (c.stk (.inr (.inr false))).isEmpty &&
+    (c.stk (.inr (.inr true))).isEmpty
+
+private def rule : Stream.Spec Bool Bool Bool where
+  initial := false
+  action flag x := (if x then [flag,!flag] else [], flag != x)
+  finish flag := [flag]
+
+def stream (x : List Bool) : Bool :=
+  let M := Stream.machine rule
+  let (result,last) := x.foldl (fun p v => (if v then p.1++[p.2,!p.2] else p.1,p.2 != v)) ([],false)
+  let y := result++[last]
+  simulate M x (2*x.length+2*y.length+4) fun c =>
+    c.var == M.initialState && (c.stk .input).isEmpty && (c.stk .archive).isEmpty && (c.stk .output)==y
+
+def compare (x y : List Bool) : Bool :=
+  let M := CompareWords.machine Bool
+  let raw := x.map some++none::y.map some
+  let fuel := 4*x.length+y.length+(x.length-y.length-1)+6
+  simulate M raw fuel fun c => c.var == M.initialState && (c.stk .input).isEmpty &&
+    (c.stk .buffer).isEmpty && (c.stk .front).isEmpty && (c.stk .output)==[x==y]
+
+end WordLibraryTests
+
+def main : IO Unit := do
+  let mut count := 0
+  for x in WordLibraryTests.words 6 do
+    for i in [Equiv.refl Bool,WordLibraryTests.flipBits] do
+      unless WordLibraryTests.pipe x i do throw (IO.userError s!"pipeline failed on {x}")
+      count := count+1
+      for o in [Equiv.refl Bool,WordLibraryTests.flipBits] do
+        unless WordLibraryTests.fork x i o do throw (IO.userError s!"fork failed on {x}")
+        count := count+1
+    unless WordLibraryTests.stream x do throw (IO.userError s!"transducer failed on {x}")
+    count := count+1
+  for x in WordLibraryTests.words 5 do
+    for y in WordLibraryTests.words 5 do
+      unless WordLibraryTests.compare x y do throw (IO.userError s!"comparison failed on {x},{y}")
+      count := count+1
+  IO.println s!"{count} full executions of composition, same-input concatenation, streaming and equality matched independent results, exact step counts and every final stack."
+

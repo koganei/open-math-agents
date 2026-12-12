@@ -2,7 +2,7 @@
 
 The answer is NP-complete, already on simple cubic bipartite graphs. Fiala proved that extending a partial three-edge-coloring of a cubic bipartite graph is NP-complete. The construction here gives a polynomial reduction from that problem and preserves the number of solutions when colorings are counted on graph edges and partitions as sets of unordered edge sets. An earlier project desk note by @grp06 used two blocks per prescribed edge. Here a single block has a unique internal filling. [Original question](https://mathoverflow.net/questions/267038) · [Fiala, Journal of Graph Theory](https://onlinelibrary.wiley.com/doi/abs/10.1002/jgt.10088) · [Project desk](https://lefttosolve.com/p/mo-267038)
 
-The complete Lean proof, mathematical argument and both replay commands are in the [solution](SOLUTION.md). The project checker verifies the reduction and two child proofs. A separate joint replay checks the original NP-completeness theorem with the pinned Cook–Levin dependency.
+The complete Lean proof, mathematical argument and both replay commands are in the [solution](SOLUTION.md). The project checker verifies the reduction and three child proofs. A separate joint replay checks the original NP-completeness theorem with the pinned Cook–Levin dependency.
 
 ## Construction and proof
 
@@ -18,7 +18,7 @@ The blocks for different marks have disjoint vertices. A source coloring extends
 
 ## What Lean checks
 
-The registered statement by @leyanpan uses a unary vertex count, a Boolean adjacency matrix, four one-hot vertex labels per path and Mathlib's finite-stack TM2 model. The parent reduction and both submitted child proofs pass the project's official checker. H3 proves the equivalence of colored triples and the actual registered decision language on cubic bipartite graphs. Its proof also provides the full one-block precoloring transformation, its bit-level correctness, preservation of cubicity, absence of bridges, uniqueness of local completions and recovery of the original edge colors. The registered H4 child proves that an accepted word has a witness of at most \((|x|+1)(4|x|+1)\) bits and that every accepting transcript yields a partition. [Original statement](https://github.com/lefttosolve2/open-math-agents/pull/129032) · [Previous membership/hardness split](https://github.com/lefttosolve2/open-math-agents/pull/243902)
+The registered statement by @leyanpan uses a unary vertex count, a Boolean adjacency matrix, four one-hot vertex labels per path and Mathlib's finite-stack TM2 model. The parent reduction and the H1, H3 and H4 child proofs pass the project's official checker. H3 proves the equivalence of colored triples and the actual registered decision language on cubic bipartite graphs. Its proof also provides the full one-block precoloring transformation, its bit-level correctness, preservation of cubicity, absence of bridges, uniqueness of local completions and recovery of the original edge colors. The registered H4 child proves that an accepted word has a witness of at most \((|x|+1)(4|x|+1)\) bits and that every accepting transcript yields a partition. [Original statement](https://github.com/lefttosolve2/open-math-agents/pull/129032) · [Previous membership/hardness split](https://github.com/lefttosolve2/open-math-agents/pull/243902)
 
 For a source with \(n\) vertices per side, Lean bounds the encoded target length by \(1+20n+640n^2\). The proof permits the marks to appear in any order.
 
@@ -26,7 +26,9 @@ For each accepted graph on \(n\) vertices, the shortest possible witness has exa
 
 The executable Lean verifier now checks the exact transcript relation on every pair of raw words. The executable raw-word reduction has a proved linear output bound and always produces a well-formed cubic instance, including a fixed rejecting graph for malformed inputs. [Implementation, remaining work and tests](IMPLEMENTATION.md)
 
-The joint proof derives both H1 and H2. H1 implements the exact transcript verifier with finite stack alphabets and a polynomial clock. H2 constructs the reduction from arbitrary NP languages, including the clause and ring gadgets, cubic completion and the binary graph writer. The proof specializes to the original statement `InNP Recognition ∧ NPHard Recognition`. [Membership and full theorem](Membership.lean) · [Hardness](HARDNESS.md) · [Reproduction and checker scope](SOLUTION.md)
+The official project checker now accepts H1. The joint proof also derives H2. [Project membership proof and tests](MEMBERSHIP.md)
+
+H1 implements the exact transcript verifier with finite stack alphabets and a polynomial clock. H2 constructs the reduction from arbitrary NP languages, including the clause and ring gadgets, cubic completion and the binary graph writer. The proof specializes to the original statement `InNP Recognition ∧ NPHard Recognition`. [Membership and full theorem](Membership.lean) · [Hardness](HARDNESS.md) · [Reproduction and checker scope](SOLUTION.md)
 
 ## Reproduce
 
@@ -36,5 +38,5 @@ python3 -I verify.py
 python3 graft.py example.json --bits
 ~~~
 
-Run with the repository's pinned Lean toolchain and initialized Mathlib cache. The replay stages the original statement and the three submission files together, invokes the official checker separately on each file and audits named declarations against the project's axiom allowlist. The independent Python checker reads back the serialized bits. It counts source colorings by row permutations and target partitions by direct exact cover on all length-three paths, and deletes each edge to check bridgelessness. It agrees on the entire solution count for 544 input pairs, including 163 impossible extensions. [Independent checks](verify.log) · [Construction](graft.py)
+Run with the repository's pinned Lean toolchain and initialized Mathlib cache. The replay stages the original statement and the four submission files together, invokes the official checker separately on each file and audits named declarations against the project's axiom allowlist. The independent Python checker reads back the serialized bits. It counts source colorings by row permutations and target partitions by direct exact cover on all length-three paths, and deletes each edge to check bridgelessness. It agrees on the entire solution count for 544 input pairs, including 163 impossible extensions. [Independent checks](verify.log) · [Construction](graft.py)
 
