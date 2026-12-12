@@ -1,4 +1,4 @@
-import OMAReductions.R_mo_295408_R2
+import OMAReductions.R_mo_295408_R3
 import Mathlib
 
 /-!
@@ -1566,6 +1566,6 @@ theorem sufficient : moderate → interior → type_of% @OMA.S_mo_295408.main :=
 
 end Minority.Further
 
-theorem OMA.solution : OMA.R_mo_295408_R2.H1 := by
+theorem OMA.solution : OMA.R_mo_295408_R3.H1 := by
   rintro n m xs hn lt len ⟨c,hc⟩
   exact Minority.Stable.extended_comparison xs c n m hn lt len hc
