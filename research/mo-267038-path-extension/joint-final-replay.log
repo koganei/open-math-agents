@@ -1,0 +1,28 @@
+patching file CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/AndOr.lean
+patching file CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition.lean
+patching file CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CircuitSAT.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorTransitionDispatchMuxInvocationLabelSourceRows.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorValidityRowIndices.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Tableau.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/InputShapeController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/Stack.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/SuffixOr.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/TransitionController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveInput.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveOutput.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveRows.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveSimulation.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/VerifierTailController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/SatTo3CNFSat.lean
+17 compatibility diffs checked against the pinned sources.
+Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+bba687cc8fe586a3ac418110498d2f036c9958aa00d3c7601c0c09b9ed708a1e  statements/mo-267038.lean
+acec9dd9cbaf79eadd3269ed88eac4b79aa123765ff3e6e84ce58a9a98d0eec7  reductions/mo-267038.R2.lean
+43f9e3b7c1413bd73fff2901b2dff3c5fb959cd8c1ef19b7d09e1528f860520f  proofs/mo-267038.R2.H1.lean
+8e0b00bb36d2ea28c8d6999c65ccb89129f2ed58be84ab66af505d432db1cbbc  proofs/mo-267038.R2.H3.lean
+88605d7d830b75e9149f4c03297b20db573e6d9cf29274f9fd009975481d82d2  proofs/mo-267038.R2.H4.lean
+695 required modules
+695 compiled, 0 failed, 0 downstream
+'PathExtension.project_np_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.project_hardness' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -9,10 +9,13 @@ cp -a "$project/tools" "$project/data" "$source_dir/proofs" "$source_dir/reducti
 cd "$tmp"
 sha256sum --check - <<'HASHES'
 acec9dd9cbaf79eadd3269ed88eac4b79aa123765ff3e6e84ce58a9a98d0eec7  reductions/mo-267038.R2.lean
-9b06616fc7775dc131b3b1d0c00106a1818c477772afd2d5c060e94120f45d69  proofs/mo-267038.R2.H3.lean
+8e0b00bb36d2ea28c8d6999c65ccb89129f2ed58be84ab66af505d432db1cbbc  proofs/mo-267038.R2.H3.lean
 88605d7d830b75e9149f4c03297b20db573e6d9cf29274f9fd009975481d82d2  proofs/mo-267038.R2.H4.lean
 bba687cc8fe586a3ac418110498d2f036c9958aa00d3c7601c0c09b9ed708a1e  statements/mo-267038.lean
 43f9e3b7c1413bd73fff2901b2dff3c5fb959cd8c1ef19b7d09e1528f860520f  proofs/mo-267038.R2.H1.lean
+8ce517f6f79b9fb5049ef1cd2bae62cc0b8e179e0e8bae75c812d4600350f556  reductions/mo-267038.R2.H2.R1.lean
+b1f3ef3edefe4c5aa6d415b2c0b449df79120acf1542211f92743902a5e48fd9  proofs/mo-267038.R2.H2.R1.H1.lean
+918461a391a16d1236d0becb0d5ffc9e2953adfc53988c1b9fd823516b549f68  proofs/mo-267038.R2.H2.R1.H2.lean
 HASHES
 
 for file in reductions/*.lean proofs/*.lean; do

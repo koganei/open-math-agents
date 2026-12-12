@@ -4027,6 +4027,809 @@ theorem PathExtension.lift_source
   obtain ⟨N,E,qs,reg,word,meaning⟩ := PathExtension.reduce_colored (f x)
   exact ⟨N,E,qs,fun v => ⟨reg.1 v,reg.2 v⟩,word,(equiv x).trans meaning⟩
 
+/-! A planar version uses a cube with one edge removed. Marx proved that edge precoloring extension is NP-complete on planar cubic bipartite graphs (J. Graph Theory 49, 2005, 313–324). The replacement below keeps the terminals on one face and forces the requested edge color with a vertex-disjoint three-edge path. -/
+
+namespace PathExtension.PlanarCube
+
+abbrev Spin := Fin 3
+abbrev Face := Fin 4 → Fin 4 → Spin
+
+/-- The cube is K(4,4) with the diagonal matching removed. Its two terminals
+are the ends of the additional deleted edge (0,1). -/
+def adjacent (i j : Fin 4) := i≠j
+def hole (i j : Fin 4) : Bool := i==0 && j==1
+def inside (i j : Fin 4) := adjacent i j ∧ hole i j=false
+
+def nbr (i : Fin 4) : Fin 3 → Fin 4 :=
+  ![![1,2,3],![0,2,3],![0,1,3],![0,1,2]] i
+
+def rank (i j : Fin 4) : Fin 3 :=
+  ![![0,0,1,2],![0,0,1,2],![0,1,0,2],![0,1,2,0]] i j
+
+theorem nbr_rank : ∀ i j : Fin 4,i≠j → nbr i (rank i j)=j := by decide +kernel
+theorem rank_nbr : ∀ (i : Fin 4) (t : Fin 3),rank i (nbr i t)=t := by decide +kernel
+theorem nbr_ne : ∀ (i : Fin 4) (t : Fin 3), i≠nbr i t := by decide +kernel
+
+def fill (p : Face) (c : Spin) (i j : Fin 4) := if hole i j then c else p i j
+
+def cols (p : Face) (r : Spin) : Prop :=
+  ∀ j,distinct (fun s => fill p r (nbr j s) j)
+
+def legal (p : Face) (l r : Spin) :=
+  (∀ i,distinct (fun s => fill p l i (nbr i s))) ∧ cols p r
+
+def pin (k : Spin) : Tile 4 :=
+  ![⟨1,0,2,3⟩,⟨1,2,0,3⟩,⟨0,2,1,3⟩] k
+
+def marked (p : Face) (k : Spin) := ∀ s : Fin 3,p (leg (pin k) s).1 (leg (pin k) s).2=s
+
+theorem pin_inside : ∀ k s : Fin 3, inside (leg (pin k) s).1 (leg (pin k) s).2 := by
+  unfold inside adjacent; decide +kernel
+
+theorem pin_vertices : ∀ k : Spin,(pin k).left≠(pin k).leftEnd ∧ (pin k).right≠(pin k).rightEnd := by
+  decide +kernel
+
+def matrix (a b c d : Fin 6) : Face := fun i j => permRow (![a,b,c,d] i) (rank i j)
+
+def codes (k : Spin) : Fin 4 → Fin 6 := ![![0,1,5,3],![3,4,2,1],![4,3,0,4]] k
+
+def sample (k : Spin) : Face := matrix (codes k 0) (codes k 1) (codes k 2) (codes k 3)
+
+instance (p : Face) (r : Spin) : Decidable (cols p r) := by unfold cols; infer_instance
+instance (p : Face) (k : Spin) : Decidable (marked p k) := by unfold marked; infer_instance
+instance (p : Face) (l r : Spin) : Decidable (legal p l r) := by unfold legal; infer_instance
+
+theorem construct : ∀ k : Spin,legal (sample k) k k ∧ marked (sample k) k := by decide +kernel
+
+/- The finite certificate classifies four row permutations. Testing the right port separately
+also establishes that every coloring of the open cube gives the two terminals the same color. -/
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 5000000 in
+theorem certificate : ∀ (a b c d : Fin 6) (r : Spin),cols (matrix a b c d) r →
+    r=matrix a b c d 0 1 ∧ ∀ k : Spin, marked (matrix a b c d) k →
+      r=k ∧ a=codes k 0 ∧ b=codes k 1 ∧ c=codes k 2 ∧ d=codes k 3 := by
+  intro a b
+  fin_cases a <;> fin_cases b <;> decide +kernel
+
+theorem classify {p : Face} {l r : Spin} (h : legal p l r) :
+    ∃ a b c d : Fin 6, ∀ i j, i≠j → fill p l i j=matrix a b c d i j := by
+  obtain ⟨a,ha⟩ := classify_row _ (h.1 0)
+  obtain ⟨b,hb⟩ := classify_row _ (h.1 1)
+  obtain ⟨c,hc⟩ := classify_row _ (h.1 2)
+  obtain ⟨d,hd⟩ := classify_row _ (h.1 3)
+  refine ⟨a,b,c,d,?_⟩
+  intro i j ne
+  rw [←nbr_rank i j ne]
+  unfold matrix
+  rw [rank_nbr]
+  fin_cases i
+  · exact congrFun ha _
+  · exact congrFun hb _
+  · exact congrFun hc _
+  · exact congrFun hd _
+
+theorem recover {p : Face} {l r : Spin} (h : legal p l r) :
+    l=r ∧ ∀ k, marked p k → l=k ∧ ∀ i j,inside i j → p i j=sample k i j := by
+  obtain ⟨a,b,c,d,eq⟩ := classify h
+  have eqIn (i j) (hi : inside i j) : p i j=matrix a b c d i j := by
+    simpa [fill,hi.2] using eq i j hi.1
+  have ports : l=matrix a b c d 0 1 := eq 0 1 (by decide)
+  have col : cols (matrix a b c d) r := by
+    intro j
+    have aligned (s : Fin 3) : fill (matrix a b c d) r (nbr j s) j=fill p r (nbr j s) j := by
+      cases e : hole (nbr j s) j with
+      | true => simp [fill,e]
+      | false => simp [fill,e,eqIn _ _ ⟨(nbr_ne j s).symm,e⟩]
+    simpa only [aligned] using h.2 j
+  obtain ⟨right,each⟩ := certificate a b c d r col
+  refine ⟨ports.trans right.symm,?_⟩
+  intro k mark
+  have holds : marked (matrix a b c d) k := by
+    intro s
+    rw [←eqIn _ _ (pin_inside k s)]
+    exact mark s
+  obtain ⟨rk,aa,bb,cc,dd⟩ := each k holds
+  refine ⟨ports.trans (right.symm.trans rk),?_⟩
+  intro i j hi
+  simpa only [aa,bb,cc,dd,sample] using eqIn i j hi
+
+end PathExtension.PlanarCube
+
+namespace PathExtension.PlanarCube
+open Finset
+abbrev Vertex {n} (M : Board n) := Fin n ⊕ (M × Fin 4)
+abbrev Socket {n} {M : Board n} : Vertex M → Type
+  | .inl _ => Fin n
+  | .inr _ => Fin 4
+
+def joined {n} (G M : Board n) : Vertex M → Vertex M → Prop
+  | .inl i,.inl j => (i,j)∈G ∧ (i,j)∉M
+  | .inl i,.inr (s,j) => i=s.val.1 ∧ j=1
+  | .inr (s,i),.inl j => j=s.val.2 ∧ i=0
+  | .inr (s,i),.inr (t,j) => s=t ∧ inside i j
+
+def wireTo {n} (M : Board n) (right : Bool) (v : Vertex M) : Socket v → Vertex M :=
+  match v with
+  | .inl i => fun j =>
+    let e : Edge n := if right then (j,i) else (i,j)
+    if h : e∈M then .inr (⟨e,h⟩,if right then 0 else 1) else .inl j
+  | .inr (s,i) => fun j =>
+    if (if right then hole j i else hole i j) then .inl (if right then s.val.1 else s.val.2) else .inr (s,j)
+
+def available {n} {M : Board n} (G : Board n) (right : Bool) (v : Vertex M) : Socket v → Prop :=
+  match v with
+  | .inl i => fun j => (if right then (j,i) else (i,j))∈G
+  | .inr (_,i) => fun j => i≠j
+
+theorem wire_inj {n} (M : Board n) (right : Bool) (v : Vertex M) : Function.Injective (wireTo M right v) := by
+  cases v with
+  | inl i =>
+    intro j k eq
+    cases right <;> simp only [wireTo,Bool.false_eq_true,if_false,if_true] at eq <;>
+      split at eq <;> split at eq <;> simp_all
+  | inr pair =>
+    obtain ⟨s,i⟩ := pair
+    intro j k eq
+    cases right <;> simp only [wireTo,Bool.false_eq_true,if_false,if_true] at eq <;>
+      split at eq <;> split at eq <;> simp_all [hole]
+
+theorem neighbors {n} (G M : Board n) (sub : M⊆G) (right : Bool) (v w : Vertex M) :
+    (if right then joined G M w v else joined G M v w) ↔ ∃ j,available G right v j ∧ wireTo M right v j=w := by
+  cases v with
+  | inl i =>
+    cases w with
+    | inl j =>
+      cases right <;> simp only [joined,available,wireTo,Bool.false_eq_true,if_false,if_true]
+      all_goals
+        constructor
+        · rintro ⟨edge,off⟩
+          exact ⟨j,edge,by simp [off]⟩
+        · rintro ⟨k,edge,eq⟩
+          split at eq
+          · contradiction
+          · cases eq; exact ⟨edge,by assumption⟩
+    | inr pair =>
+      obtain ⟨⟨⟨u,z⟩,mem⟩,k⟩ := pair
+      cases right <;> simp only [joined,available,wireTo,Bool.false_eq_true,if_false,if_true]
+      all_goals
+        constructor
+        · rintro ⟨rfl,rfl⟩
+          exact ⟨_,sub mem,by simp [mem]⟩
+        · rintro ⟨j,_,eq⟩
+          split at eq
+          · cases eq; exact ⟨rfl,rfl⟩
+          · contradiction
+  | inr pair =>
+    obtain ⟨s,i⟩ := pair
+    cases w with
+    | inl j =>
+      cases right <;> simp only [joined,available,wireTo,Bool.false_eq_true,if_false,if_true]
+      · constructor
+        · rintro ⟨rfl,rfl⟩; exact ⟨1,(by decide : (0 : Fin 4)≠1),rfl⟩
+        · rintro ⟨k,_,eq⟩
+          split at eq
+          · cases eq; exact ⟨rfl,(by simpa [hole] using ‹hole i k=true› : i=0 ∧ k=1).1⟩
+          · contradiction
+      · constructor
+        · rintro ⟨rfl,rfl⟩; exact ⟨0,(by decide : (1 : Fin 4)≠0),rfl⟩
+        · rintro ⟨k,_,eq⟩
+          split at eq
+          · cases eq; exact ⟨rfl,(by simpa [hole] using ‹hole k i=true› : k=0 ∧ i=1).2⟩
+          · contradiction
+    | inr pair =>
+      obtain ⟨t,j⟩ := pair
+      cases right <;> simp only [joined,available,wireTo,Bool.false_eq_true,if_false,if_true]
+      · constructor
+        · rintro ⟨rfl,ne,off⟩; exact ⟨j,ne,by simp [off]⟩
+        · rintro ⟨k,ne,eq⟩
+          split at eq
+          · contradiction
+          · cases eq; exact ⟨rfl,ne,by simpa using ‹¬hole i j=true›⟩
+      · constructor
+        · rintro ⟨rfl,ne,off⟩; exact ⟨j,ne.symm,by simp [off]⟩
+        · rintro ⟨k,ne,eq⟩
+          split at eq
+          · contradiction
+          · cases eq; exact ⟨rfl,ne.symm,by simpa using ‹¬hole j i=true›⟩
+
+theorem slotLaw {n} (G M : Board n) (sub : M⊆G) (C : Vertex M → Vertex M → Spin) :
+    legalPaint (joined G M) C ↔
+      (∀ v,onceOn (available G false v) (fun j => C v (wireTo M false v j))) ∧
+      ∀ v,onceOn (available G true v) (fun i => C (wireTo M true v i) v) := by
+  apply and_congr <;> apply forall_congr' <;> intro v
+  · exact once_transport _ (wire_inj M false v) _ _ (neighbors G M sub false v) _
+  · exact once_transport _ (wire_inj M true v) _ _ (neighbors G M sub true v) _
+
+theorem cubeRow (i : Fin 4) (f : Fin 4 → Spin) :
+    onceOn (i≠·) f ↔ distinct (fun t => f (nbr i t)) := by
+  have inj : Function.Injective (nbr i) := fun a b h => by simpa only [rank_nbr] using congrArg (rank i) h
+  have ran (j : Fin 4) : i≠j ↔ ∃ t,True ∧ nbr i t=j :=
+    ⟨fun ne => ⟨rank i j,trivial,nbr_rank i j ne⟩,fun ⟨t,_,eq⟩ => eq ▸ nbr_ne i t⟩
+  exact (once_transport (nbr i) inj (fun _ => True) _ ran f).trans (perm3_iff _)
+
+def face {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (s : M) : Face :=
+  fun i j => C (.inr (s,i)) (.inr (s,j))
+
+def leftPort {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (s : M) := C (.inr (s,0)) (.inl s.val.2)
+def rightPort {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (s : M) := C (.inl s.val.1) (.inr (s,1))
+
+theorem rowPort {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (s : M) (i j : Fin 4) :
+    C (.inr (s,i)) (wireTo M false (.inr (s,i)) j)=fill (face C s) (leftPort C s) i j := by
+  by_cases e : hole i j=true
+  · obtain ⟨rfl,rfl⟩ : i=0 ∧ j=1 := by simpa [hole] using e
+    rfl
+  · simp [wireTo,fill,e,face]
+
+theorem colPort {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (s : M) (i j : Fin 4) :
+    C (wireTo M true (.inr (s,j)) i) (.inr (s,j))=fill (face C s) (rightPort C s) i j := by
+  by_cases e : hole i j=true
+  · obtain ⟨rfl,rfl⟩ : i=0 ∧ j=1 := by simpa [hole] using e
+    rfl
+  · simp [wireTo,fill,e,face]
+
+theorem legalFace {n} {G M : Board n} (sub : M⊆G) {C : Vertex M → Vertex M → Spin}
+    (law : legalPaint (joined G M) C) (s : M) : legal (face C s) (leftPort C s) (rightPort C s) := by
+  obtain ⟨rows,cols⟩ := (slotLaw G M sub C).mp law
+  constructor
+  · intro i
+    simpa only [rowPort] using (cubeRow i _).mp (rows (.inr (s,i)))
+  · intro j
+    simpa only [colPort] using (cubeRow j _).mp (cols (.inr (s,j)))
+
+def original {n} {M : Board n} (C : Vertex M → Vertex M → Spin) (e : Edge n) :=
+  C (.inl e.1) (wireTo M false (.inl e.1) e.2)
+
+theorem readColumn {n} {G M : Board n} (sub : M⊆G) {C : Vertex M → Vertex M → Spin}
+    (law : legalPaint (joined G M) C) (i j : Fin n) :
+    original C (i,j)=C (wireTo M true (.inl j) i) (.inl j) := by
+  by_cases h : (i,j)∈M
+  · have eq := (recover (legalFace sub law (⟨(i,j),h⟩:M))).1.symm
+    simpa [leftPort,rightPort,original,wireTo,h] using eq
+  · simp [original,wireTo,h]
+
+def color {n} (M : Board n) (c : Edge n → Spin) : Vertex M → Vertex M → Spin
+  | .inl i,.inl j => c (i,j)
+  | .inl _,.inr (s,_) => c s.val
+  | .inr (s,_),.inl _ => c s.val
+  | .inr (s,i),.inr (_,j) => sample (c s.val) i j
+
+theorem colorOld {n} (M : Board n) (c : Edge n → Spin) (i j : Fin n) :
+    original (color M c) (i,j)=c (i,j) ∧ color M c (wireTo M true (.inl j) i) (.inl j)=c (i,j) := by
+  by_cases h : (i,j)∈M <;> simp [original,color,wireTo,h]
+
+theorem colorLegal {n} {G M : Board n} (sub : M⊆G) {c : Edge n → Spin} (hc : latin G c) :
+    legalPaint (joined G M) (color M c) := by
+  have base := (base_legal G c).mp hc
+  apply (slotLaw G M sub _).mpr
+  constructor
+  · intro v
+    cases v with
+    | inl i =>
+      change onceOn (fun j => (i,j)∈G) (fun j => original (color M c) (i,j))
+      simpa only [fun j => (colorOld M c i j).1] using base.1 i
+    | inr p =>
+      obtain ⟨s,i⟩ := p
+      apply (cubeRow i _).mpr
+      simp only [rowPort]
+      exact (construct (c s.val)).1.1 i
+  · intro v
+    cases v with
+    | inl j =>
+      change onceOn (fun i => (i,j)∈G) (fun i => color M c (wireTo M true (.inl j) i) (.inl j))
+      simpa only [fun i => (colorOld M c i j).2] using base.2 j
+    | inr p =>
+      obtain ⟨s,j⟩ := p
+      apply (cubeRow j _).mpr
+      simp only [colPort]
+      exact (construct (c s.val)).1.2 j
+
+/-- Every precolored source edge is simulated by one wholly internal P4 in its own cube. -/
+theorem equivalence {n} (G M : Board n) (sub : M⊆G) (wanted : M → Spin) :
+    (∃ c,latin G c ∧ ∀ s : M,c s.val=wanted s) ↔
+    ∃ C,legalPaint (joined G M) C ∧ ∀ s : M,marked (face C s) (wanted s) := by
+  constructor
+  · rintro ⟨c,lc,pre⟩
+    exact ⟨color M c,colorLegal sub lc,fun s => by
+      change marked (sample (c s.val)) (wanted s)
+      rw [pre]
+      exact (construct (wanted s)).2⟩
+  · rintro ⟨C,lc,marks⟩
+    obtain ⟨rows,cols⟩ := (slotLaw G M sub C).mp lc
+    refine ⟨original C,(base_legal ..).mpr ⟨fun i => rows (.inl i),fun j => ?_⟩,?_⟩
+    · simp only [readColumn sub lc]
+      exact cols (.inl j)
+    · intro s
+      have h := recover (legalFace sub lc s)
+      have forced := h.1.symm.trans ((h.2 _ (marks s)).1)
+      obtain ⟨⟨i,j⟩,mem⟩ := s
+      simpa [original,wireTo,rightPort,mem] using forced
+
+end PathExtension.PlanarCube
+
+namespace PathExtension.PlanarCube
+open Finset OMA.S_mo_267038
+noncomputable section
+instance socketFintype {n} {M : Board n} (v : Vertex M) : Fintype (Socket v) :=
+  match v with
+  | .inl _ => inferInstanceAs (Fintype (Fin n))
+  | .inr _ => inferInstanceAs (Fintype (Fin 4))
+
+theorem degree_three {n N} (G M : Board n) (sub : M⊆G) (hg : cubic G) (f : Vertex M ≃ Fin N)
+    (right : Bool) (v : Vertex M) : (sideSet (indexed f (joined G M)) right (f v)).card=3 := by
+  classical
+  rw [side_card]
+  let S := (univ : Finset (Fin N)).filter (fun w => direction right (f v) w∈indexed f (joined G M))
+  let T := (univ : Finset (Socket v)).filter (available G right v)
+  have edge (w : Fin N) : w∈S ↔ ∃ k,available G right v k ∧ f (wireTo M right v k)=w := by
+    have h := neighbors G M sub right v (f.symm w)
+    cases right <;> simpa [S,direction,←f.eq_symm_apply] using h
+  have sizes : T.card=S.card := by
+    apply card_bij (fun k _ => f (wireTo M right v k))
+    · intro k hk
+      exact (edge _).mpr ⟨k,(mem_filter.mp hk).2,rfl⟩
+    · exact fun i _ j _ eq => wire_inj M right v (f.injective eq)
+    · intro w hw
+      obtain ⟨k,hk,eq⟩ := (edge w).mp hw
+      exact ⟨k,mem_filter.mpr ⟨mem_univ _,hk⟩,eq⟩
+  change S.card=3
+  rw [←sizes]
+  cases v with
+  | inl i =>
+    cases right
+    · calc
+        T.card = ((univ : Finset (Fin n)).filter (fun w => direction false i w∈G)).card := by
+          congr 1
+          ext w
+          exact ⟨fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩,
+            fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩⟩
+        _ = _ := (side_card G false i).symm.trans (hg.1 i)
+    · calc
+        T.card = ((univ : Finset (Fin n)).filter (fun w => direction true i w∈G)).card := by
+          congr 1
+          ext w
+          exact ⟨fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩,
+            fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩⟩
+        _ = _ := (side_card G true i).symm.trans (hg.2 i)
+  | inr p =>
+    obtain ⟨s,i⟩ := p
+    have three : ∀ a : Fin 4, ((univ : Finset (Fin 4)).filter (fun b => a≠b)).card=3 := by decide +kernel
+    calc
+      T.card = ((univ : Finset (Fin 4)).filter (fun b => i≠b)).card := by
+        congr 1
+        ext w
+        exact ⟨fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩,
+          fun h => mem_filter.mpr ⟨mem_univ _,(mem_filter.mp h).2⟩⟩
+      _ = 3 := three i
+
+theorem cube_cubic {n N} (G M : Board n) (sub : M⊆G) (hg : cubic G) (f : Vertex M ≃ Fin N) :
+    cubic (indexed f (joined G M)) := by
+  constructor
+  · intro v; simpa [sideSet] using degree_three G M sub hg f false (f.symm v)
+  · intro v; simpa [sideSet] using degree_three G M sub hg f true (f.symm v)
+
+def markTile {n N} {M : Board n} (f : Vertex M ≃ Fin N) (s : M) (k : Fin 3) : Tile N :=
+  ⟨f (.inr (s,(pin k).left)),f (.inr (s,(pin k).right)),f (.inr (s,(pin k).leftEnd)),f (.inr (s,(pin k).rightEnd))⟩
+
+theorem mark_leg {n N} {M : Board n} (f : Vertex M ≃ Fin N) (s : M) (k i : Fin 3) :
+    leg (markTile f s k) i=(f (.inr (s,(leg (pin k) i).1)),f (.inr (s,(leg (pin k) i).2))) := by fin_cases i <;> rfl
+
+theorem mark_good {n N} (G M : Board n) (f : Vertex M ≃ Fin N) (s : M) (k : Spin) :
+    valid (indexed f (joined G M)) (markTile f s k) := by
+  obtain ⟨left,right⟩ := pin_vertices k
+  refine ⟨fun e => left (by simpa [markTile] using f.injective e),
+    fun e => right (by simpa [markTile] using f.injective e),?_⟩
+  intro i
+  rw [mark_leg,indexed_mem]
+  simpa only [Equiv.symm_apply_apply,joined,true_and] using pin_inside k i
+
+def requests {n N} {M : Board n} (f : Vertex M ≃ Fin N) (wanted : M → Fin 3) :=
+  (univ : Finset M).toList.map (fun s => markTile f s (wanted s))
+
+/-- Correctness of the complete graph construction against the project's actual path language. -/
+theorem extends_iff {n N m} (G M : Board n) (sub : M⊆G) (hg : cubic G) (wanted : M → Fin 3)
+    (f : Vertex M ≃ Fin N) (d : Labels N m) :
+    (∃ c,latin G c ∧ ∀ s : M,c s.val=wanted s) ↔
+      Extends (graph d (indexed f (joined G M))) ((requests f wanted).map (vertices d)) := by
+  rw [equivalence G M sub wanted,original_coloring d _ _ (cube_cubic G M sub hg f)]
+  constructor
+  · rintro ⟨C,hc,pins⟩
+    let c (e : Edge N) := C (f.symm e.1) (f.symm e.2)
+    refine ⟨c,(indexed_latin f _ c).mpr (by simpa [c] using hc),?_⟩
+    intro t ht
+    obtain ⟨s,_,rfl⟩ := List.mem_map.mp ht
+    refine ⟨mark_good ..,?_⟩
+    intro i
+    simpa [c,mark_leg,face] using (show (face C s) _ _=i from pins s i)
+  · rintro ⟨c,hc,pins⟩
+    refine ⟨_,(indexed_latin f _ c).mp hc,?_⟩
+    intro s i
+    have mem : markTile f s (wanted s)∈requests f wanted := List.mem_map.mpr ⟨s,by simp,rfl⟩
+    simpa only [mark_leg,face] using (pins _ mem).2 i
+def word {n N} (G M : Board n) (wanted : M → Fin 3) (f : Vertex M ≃ Fin N) :=
+  encode (graph (halves N) (indexed f (joined G M))) ((requests f wanted).map (vertices (halves N)))
+
+/-- The explicit gadget produces a yes word for the registered language exactly on the extendible precolorings. -/
+theorem word_iff {n N} (G M : Board n) (sub : M⊆G) (hg : cubic G) (wanted : M → Fin 3) (f : Vertex M ≃ Fin N) :
+    Recognition (word G M wanted f) ↔ ∃ c,latin G c ∧ ∀ s : M,c s.val=wanted s := by
+  rw [word,recognition_encode,←extends_iff G M sub hg wanted f]
+  have reg := cube_cubic G M sub hg f
+  exact ⟨fun h => h.2.2,fun h => ⟨graph_degree _ _ reg (labels_cover N),no_bridges _ _ reg,h⟩⟩
+theorem separate_blocks {n N m} {M : Board n} (f : Vertex M ≃ Fin N) (d : Labels N m)
+    {s t : M} (ne : s≠t) (c k : Fin 3) (i j : Fin 4) :
+    vertices d (markTile f s c) i≠vertices d (markTile f t k) j := by
+  have diff (a b : Fin 4) : f (.inr (s,a))≠f (.inr (t,b)) :=
+    fun h => ne (congrArg Prod.fst (Sum.inr.inj (f.injective h)))
+  fin_cases i <;> fin_cases j <;> intro h
+  all_goals first
+    | exact diff _ _ (d.li h)
+    | exact diff _ _ (d.ri h)
+    | exact d.apart _ _ h
+    | exact d.apart _ _ h.symm
+
+theorem order {n N} (G M : Board n) (sub : M⊆G) (hg : cubic G) (f : Vertex M ≃ Fin N) :
+    N=n+4*M.card ∧ N≤13*n := by
+  have h := Fintype.card_congr f
+  have size : N=n+M.card*4 := by simpa [Vertex] using h.symm
+  have card := (card_le_card sub).trans_eq (cubic_card hg)
+  exact ⟨by omega,by omega⟩
+
+theorem promise {n N} (G M : Board n) (sub : M⊆G) (hg : cubic G) (wanted : M → Spin) (f : Vertex M ≃ Fin N) :
+    promised (word G M wanted f) := by
+  let E := indexed f (joined G M)
+  let d := halves N
+  have reg := cube_cubic G M sub hg f
+  let ps := (requests f wanted).map (vertices d)
+  refine ⟨_,graph d E,ps,rfl,graph_degree _ _ reg (labels_cover _),no_bridges _ _ reg,?_,?_⟩
+  · intro p hp
+    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨s,_,rfl⟩ := List.mem_map.mp ht
+    exact path_valid _ (mark_good _ _ _ s _)
+  · change (((univ : Finset M).toList.map (fun s => markTile f s (wanted s))).map (vertices d)).Pairwise _
+    rw [List.map_map,List.pairwise_map]
+    exact (Finset.nodup_toList _).imp (fun h i j => separate_blocks f d h _ _ i j)
+
+end
+end PathExtension.PlanarCube
+
+namespace PathExtension.PlanarCube.Drawing
+
+abbrev V := Fin 10
+abbrev E := Fin 13
+abbrev D := Fin 6
+abbrev Pt := ℝ × ℝ
+
+def xy : V → ℤ × ℤ := ![(3,0),(1,-4),(-3,-6),(-1,-2),(-1,-4),(-3,0),(1,-2),(3,-6),(-5,0),(5,0)]
+def edge : E → V × V := ![(0,6),(0,7),(1,4),(1,6),(1,7),(2,4),(2,5),(2,7),(3,4),(3,5),(3,6),(8,5),(0,9)]
+def normal : D → ℤ × ℤ := ![(-2,-1),(1,-2),(2,-1),(0,1),(2,0),(1,2)]
+
+theorem cube_edges : ∀ i j : Fin 4,(∃ e,edge e=(Fin.castLE (by decide : 4≤10) i,⟨j.val+4,by omega⟩)) ↔ inside i j := by
+  unfold inside adjacent
+  decide +kernel
+
+theorem boundary_wires : edge 11=(8,5) ∧ edge 12=(0,9) := by decide +kernel
+
+def projectZ (d : D) (v : V) := (normal d).1*(xy v).1+(normal d).2*(xy v).2
+def point (v : V) : Pt := ((xy v).1,(xy v).2)
+def project (d : D) (p : Pt) := (normal d).1*p.1+(normal d).2*p.2
+def mix (a b t : ℝ) := (1-t)*a+t*b
+def along (e : E) (t : ℝ) : Pt := (mix (point (edge e).1).1 (point (edge e).2).1 t,
+  mix (point (edge e).1).2 (point (edge e).2).2 t)
+
+theorem projected_vertex (d : D) (v : V) : project d (point v)=(projectZ d v : ℝ) := by
+  push_cast [project,point,projectZ]
+  rfl
+
+theorem projected_edge (d : D) (e : E) (t : ℝ) :
+    project d (along e t)=mix (projectZ d (edge e).1) (projectZ d (edge e).2) t := by
+  simp [along,point,project,projectZ,mix]
+  ring
+
+def before (d : D) (e f : E) :=
+  max (projectZ d (edge e).1) (projectZ d (edge e).2)≤ min (projectZ d (edge f).1) (projectZ d (edge f).2) ∧
+  projectZ d (edge e).1≠ projectZ d (edge e).2
+
+instance (d : D) (e f : E) : Decidable (before d e f) := by unfold before; infer_instance
+
+theorem edge_axes : ∀ e f : E,e≠f → ∃ d : D,before d e f ∨ before d f e := by decide +kernel
+
+theorem vertex_axes : ∀ (e : E) (v : V), v≠(edge e).1 → v≠(edge e).2 → ∃ d : D,
+    projectZ d v< min (projectZ d (edge e).1) (projectZ d (edge e).2) ∨
+    max (projectZ d (edge e).1) (projectZ d (edge e).2)< projectZ d v := by decide +kernel
+
+theorem bounds (a b t : ℝ) (lo : 0≤t) (hi : t≤1) : min a b≤ mix a b t ∧ mix a b t≤ max a b := by
+  rcases le_total a b with h|h
+  · rw [min_eq_left h,max_eq_right h]
+    unfold mix
+    constructor <;> nlinarith [mul_nonneg lo (sub_nonneg.mpr h),mul_nonneg (sub_nonneg.mpr hi) (sub_nonneg.mpr h)]
+  · rw [min_eq_right h,max_eq_left h]
+    unfold mix
+    constructor <;> nlinarith [mul_nonneg lo (sub_nonneg.mpr h),mul_nonneg (sub_nonneg.mpr hi) (sub_nonneg.mpr h)]
+
+theorem strict_max {a b t : ℝ} (ne : a≠b) (lo : 0<t) (hi : t<1) : mix a b t< max a b := by
+  rcases lt_or_gt_of_ne ne with h|h
+  · rw [max_eq_right h.le]
+    unfold mix
+    nlinarith [mul_pos (sub_pos.mpr hi) (sub_pos.mpr h)]
+  · rw [max_eq_left h.le]
+    unfold mix
+    nlinarith [mul_pos lo (sub_pos.mpr h)]
+
+theorem before_lt {d : D} {e f : E} (h : before d e f) {t u : ℝ} (lo : 0<t) (hi : t<1) (lu : 0≤u) (hu : u≤1) :
+    project d (along e t)<project d (along f u) := by
+  rw [projected_edge,projected_edge]
+  have gap : max (projectZ d (edge e).1 : ℝ) (projectZ d (edge e).2)≤
+      min (projectZ d (edge f).1 : ℝ) (projectZ d (edge f).2) := by exact_mod_cast h.1
+  exact (strict_max (by exact_mod_cast h.2) lo hi).trans_le (gap.trans (bounds _ _ u lu hu).1)
+
+theorem no_crossing {e f : E} (ne : e≠f) {t u : ℝ} (lt : 0<t) (ht : t<1) (lu : 0<u) (hu : u<1) :
+    along e t≠along f u := by
+  obtain ⟨d,h|h⟩ := edge_axes e f ne
+  · exact fun eq => (before_lt h lt ht lu.le hu.le).ne (congrArg (project d) eq)
+  · exact fun eq => (before_lt h lu hu lt.le ht.le).ne (congrArg (project d) eq.symm)
+
+theorem no_foreign_vertex {e : E} {v : V} (a : v≠(edge e).1) (b : v≠(edge e).2) {t : ℝ} (lo : 0≤t) (hi : t≤1) :
+    point v≠along e t := by
+  obtain ⟨d,h⟩ := vertex_axes e v a b
+  intro eq
+  have proj := congrArg (project d) eq
+  rw [projected_vertex,projected_edge] at proj
+  have range := bounds (projectZ d (edge e).1 : ℝ) (projectZ d (edge e).2) t lo hi
+  rcases h with h|h
+  · have low : (projectZ d v : ℝ)< min (projectZ d (edge e).1 : ℝ) (projectZ d (edge e).2) := by exact_mod_cast h
+    exact (low.trans_le range.1).ne proj
+  · have high : max (projectZ d (edge e).1 : ℝ) (projectZ d (edge e).2)< projectZ d v := by exact_mod_cast h
+    exact (range.2.trans_lt high).ne proj.symm
+
+theorem vertices_injective : Function.Injective point := by
+  intro v w h
+  have eq : xy v = xy w := by
+    apply Prod.ext
+    · have := congrArg Prod.fst h
+      change ((xy v).1 : ℝ)=((xy w).1 : ℝ) at this
+      exact_mod_cast this
+    · have := congrArg Prod.snd h
+      change ((xy v).2 : ℝ)=((xy w).2 : ℝ) at this
+      exact_mod_cast this
+  exact (show ∀ v w : V,xy v=xy w → v=w from by decide +kernel) v w eq
+
+/-- The two external attachment sites are at the ends of one line, and the rest of
+the cube lies strictly inside the corresponding vertical strip. -/
+theorem ports_on_boundary : xy 8=(-5,0) ∧ xy 9=(5,0) ∧
+    ∀ v : V,v≠8 → v≠9 → -5<(xy v).1 ∧ (xy v).1<5 ∧ -6≤(xy v).2 ∧ (xy v).2≤0 := by decide +kernel
+
+end PathExtension.PlanarCube.Drawing
+
+namespace PathExtension.PlanarCube.Counting
+open Finset
+noncomputable section
+
+def Tables {n} (G : Board n) (pre : (Edge n → Spin) → Prop) :=
+  {c : Edge n → Spin // latin G c ∧ pre c ∧ ∀ e,e∉G → c e=0}
+
+def Parts {N} (E : Board N) (xs : List (Tile N)) :=
+  {B : Finset (Tile N) // tiling E B ∧ xs.toFinset⊆B}
+
+def bounded {n} (G : Board n) (c : Edge n → Spin) (e : Edge n) : Spin := if e∈G then c e else 0
+
+theorem once_congr {α : Type} {ok : α → Prop} {c d : α → Spin} (eq : ∀ a,ok a → c a=d a) :
+    onceOn ok c ↔ onceOn ok d := by
+  unfold onceOn
+  apply forall_congr' fun k => existsUnique_congr fun a => and_congr_right fun ha => by rw [eq a ha]
+
+theorem latin_congr {n} (G : Board n) {c d : Edge n → Spin} (eq : ∀ e,e∈G → c e=d e) :
+    latin G c ↔ latin G d := by
+  rw [base_legal,base_legal]
+  apply and_congr <;> apply forall_congr' <;> intro i
+  · exact once_congr (fun j hj => eq _ hj)
+  · exact once_congr (fun j hj => eq _ hj)
+
+def fromColor {n} {E : Board n} {xs : List (Tile n)}
+    (c : Tables E (fun c => ∀ t∈xs,valid E t ∧ colored c t)) : Parts E xs := by
+  classical
+  let B := univ.filter (fun t => valid E t ∧ colored c.val t)
+  refine ⟨B,⟨fun t h => (mem_filter.mp h).2.1,?_⟩,?_⟩
+  · intro e he
+    obtain ⟨t,vt,ct,k,tk⟩ := colored_cover c.prop.1 e he
+    refine ⟨t,⟨mem_filter.mpr ⟨mem_univ _,vt,ct⟩,k,tk⟩,?_⟩
+    rintro s ⟨sm,j,sj⟩
+    have sc := (mem_filter.mp sm).2
+    exact tiles_share c.prop.1 sc.1 vt sc.2 ct (sj.trans tk.symm)
+  · exact fun t ht => mem_filter.mpr ⟨mem_univ _,c.prop.2.1 t (List.mem_toFinset.mp ht)⟩
+
+theorem fromColor_iff {n} {E : Board n} {xs : List (Tile n)}
+    (c : Tables E (fun c => ∀ t∈xs,valid E t ∧ colored c t)) (t : Tile n) :
+    t∈(fromColor c).val ↔ valid E t ∧ colored c.val t := by classical simp [fromColor]
+
+def toColor {n} {E : Board n} {xs : List (Tile n)} (reg : cubic E) (B : Parts E xs) :
+    Tables E (fun c => ∀ t∈xs,valid E t ∧ colored c t) := by
+  let raw := tileColor B.val
+  have same (e) (he : e∈E) : raw e=bounded E raw e := by simp [bounded,he]
+  refine ⟨bounded E raw,(latin_congr E same).mp (color_of_tiling B.prop.1 reg),?_,?_⟩
+  · intro t ht
+    have mem := B.prop.2 (List.mem_toFinset.mpr ht)
+    have valid := B.prop.1.1 t mem
+    exact ⟨valid,fun i => (same _ (valid.2.2 i)).symm.trans (tileColor_leg B.prop.1 mem i)⟩
+  · intro e off; simp [bounded,off]
+
+/-- Every unordered path partition on this fixed bipartition corresponds to one
+named 3-edge-coloring. Values away from the edge set are canonically zero. -/
+def pathEquiv {n} (E : Board n) (xs : List (Tile n)) (reg : cubic E) :
+    Tables E (fun c => ∀ t∈xs,valid E t ∧ colored c t) ≃ Parts E xs where
+  toFun := fromColor
+  invFun := toColor reg
+  left_inv c := by
+    apply Subtype.ext
+    funext e
+    by_cases he : e∈E
+    · change bounded E (tileColor (fromColor c).val) e=c.val e
+      rw [bounded,if_pos he]
+      exact (coloring_forced (fromColor c).prop.1 (fun t ht => ((fromColor_iff c t).mp ht).2) e he).symm
+    · exact ((toColor reg (fromColor c)).prop.2.2 e he).trans (c.prop.2.2 e he).symm
+  right_inv B := by
+    apply Subtype.ext
+    ext t
+    rw [fromColor_iff]
+    apply (tiling_forced (toColor reg B).prop.1 B.prop.1 (fun u hu i => ?_) t).symm
+    have inside := (B.prop.1.1 u hu).2.2 i
+    change bounded E (tileColor B.val) (leg u i)=i
+    simpa [bounded,inside] using tileColor_leg B.prop.1 hu i
+
+theorem original_forced {n} {G M : Board n} (sub : M⊆G) {C : Vertex M → Vertex M → Spin}
+    (law : legalPaint (joined G M) C) (wanted : M → Spin) (pins : ∀ s,marked (face C s) (wanted s)) :
+    ∀ s : M,original C s.val=wanted s := by
+  intro s
+  have h := recover (legalFace sub law s)
+  have eq := h.1.symm.trans ((h.2 _ (pins s)).1)
+  obtain ⟨⟨i,j⟩,mem⟩ := s
+  simpa [original,wireTo,rightPort,mem] using eq
+
+theorem repaint_edges {n} {G M : Board n} (sub : M⊆G) {C : Vertex M → Vertex M → Spin}
+    (law : legalPaint (joined G M) C) (wanted : M → Spin) (pins : ∀ s,marked (face C s) (wanted s)) :
+    ∀ v w, joined G M v w → C v w=color M (original C) v w := by
+  intro v w edge
+  cases v with
+  | inl i =>
+    cases w with
+    | inl j =>
+      obtain ⟨_,off⟩ := edge
+      simp [color,original,wireTo,off]
+    | inr p =>
+      obtain ⟨s,j⟩ := p
+      obtain ⟨rfl,rfl⟩ := edge
+      obtain ⟨⟨a,b⟩,mem⟩ := s
+      simp [color,original,wireTo,mem]
+  | inr p =>
+    obtain ⟨s,i⟩ := p
+    cases w with
+    | inl j =>
+      obtain ⟨rfl,rfl⟩ := edge
+      obtain ⟨⟨a,b⟩,mem⟩ := s
+      simpa [color,wireTo,mem] using (readColumn sub law a b).symm
+    | inr p =>
+      obtain ⟨t,j⟩ := p
+      obtain ⟨rfl,inside⟩ := edge
+      have fixed := original_forced sub law wanted pins s
+      have unique := ((recover (legalFace sub law s)).2 _ (pins s)).2 i j inside
+      simpa only [face,color,fixed] using unique
+
+end
+end PathExtension.PlanarCube.Counting
+
+namespace PathExtension.PlanarCube.Counting
+open Finset
+noncomputable section
+
+abbrev Source {n} (G M : Board n) (wanted : M → Spin) := Tables G (fun c => ∀ s : M, c s.val=wanted s)
+abbrev Target {n N} (G M : Board n) (f : Vertex M ≃ Fin N) (wanted : M → Spin) :=
+  Tables (indexed f (joined G M)) (fun C => ∀ t∈requests f wanted,valid (indexed f (joined G M)) t ∧ colored C t)
+
+def lift {n N} {M : Board n} (f : Vertex M ≃ Fin N) (c : Edge n → Spin) (e : Edge N) :=
+  color M c (f.symm e.1) (f.symm e.2)
+def pull {n N} {M : Board n} (f : Vertex M ≃ Fin N) (C : Edge N → Spin) (u v : Vertex M) := C (f u,f v)
+
+theorem socketEdge {n} (G M : Board n) (sub : M⊆G) {i j : Fin n} (he : (i,j)∈G) :
+    joined G M (.inl i) (wireTo M false (.inl i) j) :=
+  (neighbors G M sub false _ _).mpr ⟨j,he,rfl⟩
+
+theorem encode_edge {n N} {G M : Board n} (f : Vertex M ≃ Fin N) {u v : Vertex M} (h : joined G M u v) :
+    (f u,f v)∈indexed f (joined G M) := by simpa using h
+
+def lift_table {n N} (G M : Board n) (sub : M⊆G) (f : Vertex M ≃ Fin N) (wanted : M → Spin)
+    (c : Source G M wanted) : Target G M f wanted := by
+  let E := indexed f (joined G M)
+  let raw := lift f c.val
+  have on (e) (he : e∈E) : raw e=bounded E raw e := by simp [bounded,he]
+  have lc : latin E raw := (indexed_latin f _ raw).mpr (by simpa [raw,lift] using colorLegal sub c.prop.1)
+  refine ⟨bounded E raw,(latin_congr E on).mp lc,?_,fun e he => by simp [bounded,E,he]⟩
+  intro t ht
+  obtain ⟨s,_,rfl⟩ := List.mem_map.mp ht
+  have good := mark_good G M f s (wanted s)
+  refine ⟨good,fun i => (on _ (good.2.2 i)).symm.trans ?_⟩
+  have fixed := ((construct (wanted s)).2 i)
+  simpa only [raw,lift,mark_leg,Equiv.symm_apply_apply,color,c.prop.2.1] using fixed
+
+theorem pull_law {n N} {G M : Board n} (f : Vertex M ≃ Fin N) {wanted : M → Spin} (C : Target G M f wanted) :
+    legalPaint (joined G M) (pull f C.val) := (indexed_latin f _ _).mp C.prop.1
+
+theorem pull_marks {n N} {G M : Board n} (f : Vertex M ≃ Fin N) {wanted : M → Spin} (C : Target G M f wanted) :
+    ∀ s,marked (face (pull f C.val) s) (wanted s) := by
+  intro s i
+  have mem : markTile f s (wanted s)∈requests f wanted := List.mem_map.mpr ⟨s,by simp,rfl⟩
+  simpa only [mark_leg,face,pull] using (C.prop.2.1 _ mem).2 i
+
+def read_table {n N} (G M : Board n) (sub : M⊆G) (f : Vertex M ≃ Fin N) (wanted : M → Spin)
+    (C : Target G M f wanted) : Source G M wanted := by
+  let raw := original (pull f C.val)
+  have law := pull_law f C
+  have slots := (slotLaw G M sub _).mp law
+  have lr : latin G raw := by
+    apply (base_legal ..).mpr
+    refine ⟨fun i => slots.1 (.inl i),fun j => ?_⟩
+    simp only [raw,readColumn sub law]
+    exact slots.2 (.inl j)
+  refine ⟨bounded G raw,(latin_congr G (fun e he => by simp [bounded,he])).mp lr,?_,fun e off => by simp [bounded,off]⟩
+  intro s
+  rw [bounded,if_pos (sub s.prop)]
+  exact original_forced sub law wanted (pull_marks f C) s
+
+theorem same_color {n} {G M : Board n} (sub : M⊆G) (a b : Edge n → Spin) (eq : ∀ e,e∈G → a e=b e)
+    (u v : Vertex M) (edge : joined G M u v) : color M a u v=color M b u v := by
+  cases u with
+  | inl i =>
+    cases v with
+    | inl j => exact eq _ edge.1
+    | inr p => exact eq _ (sub p.1.prop)
+  | inr p =>
+    cases v with
+    | inl j => exact eq _ (sub p.1.prop)
+    | inr q => exact congrArg (fun k => sample k p.2 q.2) (eq _ (sub p.1.prop))
+
+/-- The reduction preserves the number of solutions, with colors named and the
+bipartition fixed. The equivalence counts each unused matrix entry exactly once. -/
+def tableEquiv {n N} (G M : Board n) (sub : M⊆G) (f : Vertex M ≃ Fin N) (wanted : M → Spin) :
+    Source G M wanted ≃ Target G M f wanted where
+  toFun := lift_table G M sub f wanted
+  invFun := read_table G M sub f wanted
+  left_inv c := by
+    apply Subtype.ext
+    funext e
+    by_cases he : e∈G
+    · obtain ⟨i,j⟩ := e
+      let v := wireTo M false (.inl i) j
+      have hit : (f (.inl i),f v)∈indexed f (joined G M) := encode_edge f (socketEdge G M sub he)
+      change bounded G _ (i,j)=_
+      rw [bounded,if_pos he]
+      change bounded (indexed f (joined G M)) (lift f c.val) (f (.inl i),f v)=_
+      rw [bounded,if_pos hit]
+      simpa only [lift,Equiv.symm_apply_apply,original,v] using (colorOld M c.val i j).1
+    · exact ((read_table G M sub f wanted (lift_table G M sub f wanted c)).prop.2.2 e he).trans (c.prop.2.2 e he).symm
+  right_inv C := by
+    apply Subtype.ext
+    funext e
+    by_cases he : e∈indexed f (joined G M)
+    · let u := f.symm e.1
+      let v := f.symm e.2
+      have edge : joined G M u v := (indexed_mem f _ _ _).mp he
+      let p := pull f C.val
+      change bounded (indexed f (joined G M)) _ e=_
+      rw [bounded,if_pos he]
+      change color M (bounded G (original p)) u v=C.val e
+      rw [same_color sub _ (original p) (fun a ha => by simp [bounded,ha]) u v edge]
+      have fixed := repaint_edges sub (pull_law f C) wanted (pull_marks f C) u v edge
+      simpa only [p,pull,u,v,Equiv.apply_symm_apply] using fixed.symm
+    · exact ((lift_table G M sub f wanted (read_table G M sub f wanted C)).prop.2.2 e he).trans (C.prop.2.2 e he).symm
+
+def partitionEquiv {n N} (G M : Board n) (sub : M⊆G) (reg : cubic G) (f : Vertex M ≃ Fin N) (wanted : M → Spin) :
+    Source G M wanted ≃ Parts (indexed f (joined G M)) (requests f wanted) :=
+  (tableEquiv G M sub f wanted).trans (pathEquiv _ _ (cube_cubic G M sub reg f))
+
+theorem equal_counts {n N} (G M : Board n) (sub : M⊆G) (reg : cubic G) (f : Vertex M ≃ Fin N) (wanted : M → Spin) :
+    Nat.card (Source G M wanted)=Nat.card (Parts (indexed f (joined G M)) (requests f wanted)) :=
+  Nat.card_congr (partitionEquiv G M sub reg f wanted)
+
+end
+end PathExtension.PlanarCube.Counting
+
 theorem OMA.solution : OMA.R_mo_267038_R2.H3 := by
   intro n E xs hg
   exact PathExtension.canonical E xs ⟨fun v => (hg v).1,fun v => (hg v).2⟩
