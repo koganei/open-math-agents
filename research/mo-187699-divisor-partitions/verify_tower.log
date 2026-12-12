@@ -1,0 +1,10 @@
+Every n from 1 through 1800 agrees with direct coin enumeration, across 2317 coprime prime-power decompositions.
+196 colored-layer checks match direct enumeration and rational generating functions, including composite and overlapping bases.
+420 Newton extrapolations match independent rational coefficient extraction. The top difference matches the volume formula on all 84 residue families.
+140 explicit two-sided volume bounds hold, including bases sharing factors with the cofactor.
+Prime-cube, squarefree semiprime and twice-a-prime-square formulas agree through p = 2^127-1.
+a=6, p=7, e=3: 656355525129498
+a=2, p=3, e=10: 278350970741030018369049184256480757
+a=6, p=2^127-1, e=4: 1370 digits, decimal SHA256 b985ed90db7097b3bd438bdbc046af21d3c91adc54fc3f36ebc4d31579b81ad8
+a=1, p=2, e=128: 2241 digits, decimal SHA256 b6ed0c111195689d43ca62d6df05411342c79e2f6141b973e2971e5dd63f52c5
+a=30, p=65537, e=5: 536 digits, decimal SHA256 5ebe0e1932c4e565f73d9cf03b3a88e9ab2e4e757311fefde237ee67f70cea84

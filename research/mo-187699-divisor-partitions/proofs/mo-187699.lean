@@ -1524,6 +1524,692 @@ theorem all_n_asymptotic : Tendsto (fun n => (number n:ℝ)/estimate n) atTop (�
       have b : budget n ≤ 2^t*(t+1)^2 := Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) bad.le) (Nat.pow_le_pow_left (by omega) 2)
       exact h ((Nat.pow_le_pow_left b 2).trans wp)
     exact valid (tau n) reach n rfl
+
+open Function
+open scoped fwdDiff
+
+/-- Advance the budget by a whole number of copies of one denomination. -/
+theorem stride_step (d : ℕ) (ws : List ℕ) (hd : 0<d) (m q : ℕ) :
+    ways (d::ws) (m+d*q)=ways (d::ws) m+∑ i ∈ range q,ways ws (m+d*(i+1)) := by
+  induction q with
+  | zero => simp
+  | succ q ih =>
+    have fit : d ≤ m+d*(q+1) := by rw [Nat.mul_succ]; omega
+    rw [ways_high ws hd fit,show m+d*(q+1)-d=m+d*q by rw [Nat.mul_succ]; omega,ih,sum_range_succ]
+    omega
+
+def lineCount (ws : List ℕ) (m h : ℕ) (k : ℕ) : ℤ := ways ws (m+h*k)
+
+theorem line_step (d : ℕ) (ws : List ℕ) (hd : 0<d) (m q : ℕ) :
+    Δ_[1] (lineCount (d::ws) m (d*q)) =
+      ∑ i ∈ range q,lineCount ws (m+d*(i+1)) (d*q) := by
+  ext k
+  simp only [fwdDiff,lineCount,Finset.sum_apply]
+  rw [show m+d*q*(k+1)=m+d*q*k+d*q by ring,stride_step d ws hd]
+  simp only [Nat.cast_add,Nat.cast_sum,add_sub_cancel_left]
+  apply sum_congr rfl
+  intro i _
+  congr 2
+  ring
+
+theorem line_degree (ws : List ℕ) (pos : ∀ d∈ws,0<d) (m h : ℕ)
+    (common : ∀ d∈ws,d ∣ h) (j : ℕ) (big : ws.length<j) :
+    (fwdDiff (1:ℕ))^[j] (lineCount ws m h)=0 := by
+  induction ws generalizing j m with
+  | nil =>
+    obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by simpa using (show j≠0 by simpa using Nat.ne_of_gt big))
+    change (fwdDiff (1:ℕ))^[j+1] (fun _ : ℕ => (1:ℤ))=0
+    rw [Function.iterate_succ_apply,fwdDiff_const]
+    exact Function.iterate_fixed (f := fwdDiff 1) (show fwdDiff 1 (fun _ : ℕ => (0:ℤ))=(fun _ => 0) by apply fwdDiff_const) j
+  | cons d ds ih =>
+    obtain ⟨q,rfl⟩ := common d (by simp)
+    cases j with
+    | zero => omega
+    | succ j =>
+      rw [Function.iterate_succ_apply,line_step d ds (pos d (by simp)),fwdDiff_iter_finsetSum]
+      apply sum_eq_zero
+      intro i _
+      exact ih (fun x hx => pos x (List.mem_cons_of_mem _ hx)) _ (fun x hx => common x (List.mem_cons_of_mem _ hx)) j (by simpa only [List.length_cons,Nat.add_lt_add_iff_right] using big)
+
+/-- The triangular samples are explicit and independent of the evaluation index. -/
+def extrapolate (f : ℕ → ℤ) (s k : ℕ) : ℤ :=
+  ∑ j ∈ range (s+1),(k.choose j:ℤ)*
+    ∑ i ∈ range (j+1),((-1:ℤ)^(j-i)*j.choose i)*f i
+
+theorem extrapolate_eq {f : ℕ → ℤ} {s : ℕ} (deg : ∀ j,s<j → (fwdDiff (1:ℕ))^[j] f=0) (k : ℕ) :
+    f k = extrapolate f s k := by
+  have full := shift_eq_sum_fwdDiff_iter 1 f k 0
+  simp only [nsmul_eq_mul,Nat.mul_one,Nat.cast_id,zero_add] at full
+  rw [full]
+  unfold extrapolate
+  let term (j : ℕ) := (k.choose j:ℤ)*((fwdDiff (1:ℕ))^[j] f 0)
+  have changeTerms (j : ℕ) : term j=(k.choose j:ℤ)*∑ i ∈ range (j+1),((-1:ℤ)^(j-i)*j.choose i)*f i := by
+    simp only [term,fwdDiff_iter_eq_sum_shift,nsmul_eq_mul,Nat.mul_one,Nat.cast_id,zero_add,zsmul_eq_mul,Int.cast_id]
+  simp_rw [← changeTerms]
+  change ∑ j ∈ range (k+1),term j=_
+  rcases le_total k s with le|le
+  · apply sum_subset (range_mono (by omega))
+    intro j _ outside
+    simp only [mem_range] at outside
+    simp [term,Nat.choose_eq_zero_of_lt (by omega : k<j)]
+  · symm
+    apply sum_subset (range_mono (by omega))
+    intro j _ outside
+    simp only [mem_range] at outside
+    simp [term,deg j (by omega)]
+
+def layers (a p : ℕ) : ℕ → List ℕ
+  | 0 => (a.divisors.erase 1).sort
+  | e+1 => a.divisors.sort.map (fun d => p^(e+1)*d)++layers a p e
+
+theorem layer_weight (a p e : ℕ) (_ha : 0<a) (hp : 0<p) :
+    ∀ d∈layers a p e,0<d ∧ d ∣ a*p^e := by
+  induction e with
+  | zero =>
+    intro d hd
+    have mem := (Finset.mem_erase.mp (by simpa only [layers,Finset.mem_sort] using hd : d ∈ a.divisors.erase 1)).2
+    simpa using And.intro (Nat.pos_of_mem_divisors mem) (Nat.mem_divisors.mp mem).1
+  | succ e ih =>
+    intro d hd
+    rcases List.mem_append.mp hd with top|old
+    · obtain ⟨v,hv,rfl⟩ := List.mem_map.mp top
+      have mem : v∈a.divisors := by simpa only [Finset.mem_sort] using hv
+      have dv := (Nat.mem_divisors.mp mem).1
+      exact ⟨mul_pos (pow_pos hp _) (Nat.pos_of_mem_divisors mem),by simpa only [mul_comm a] using Nat.mul_dvd_mul_left (p^(e+1)) dv⟩
+    · have h := ih d old
+      exact ⟨h.1,h.2.trans (by rw [pow_succ,← mul_assoc]; exact dvd_mul_right _ _)⟩
+
+theorem layer_parts (a p e : ℕ) (ha : 0<a) (hp : p.Prime) (cop : ¬p ∣ a) :
+    (layers a p e).Nodup ∧ ∀ x, x ∈ layers a p e ↔ x≠1 ∧ x ∣ a*p^e := by
+  induction e with
+  | zero =>
+    constructor
+    · exact Finset.sort_nodup _ _
+    · simp [layers,Nat.mem_divisors,ha.ne']
+  | succ e ih =>
+    let q := p^(e+1)
+    have qp : 0<q := pow_pos hp.pos _
+    have q1 : 1<q := one_lt_pow₀ hp.one_lt (by omega)
+    have no : ¬ q ∣ a*p^e := by
+      dsimp only [q]
+      rw [mul_comm a,pow_succ]
+      intro div
+      exact cop ((Nat.mul_dvd_mul_iff_left (pow_pos hp.pos e)).mp div)
+    have split (x : ℕ) : x ∈ a.divisors.sort.map (fun d => q*d) ↔ ∃ d,d ∣ a ∧ q*d=x := by
+      simp [Nat.mem_divisors,ha.ne']
+    constructor
+    · refine List.Nodup.append ?_ ih.1 ?_
+      · exact (Finset.sort_nodup _ _).map (fun _ _ h => Nat.eq_of_mul_eq_mul_left qp h)
+      · intro x hx hx'
+        obtain ⟨d,_,rfl⟩ := (split x).mp hx
+        exact no (dvd_trans (dvd_mul_right _ _) ((ih.2 _).mp hx').2)
+    · intro x
+      rw [layers,List.mem_append,split,ih.2]
+      constructor
+      · rintro (⟨d,da,rfl⟩|⟨ne,div⟩)
+        · have dp := Nat.pos_of_dvd_of_pos da ha
+          have le := Nat.le_mul_of_pos_right q dp
+          exact ⟨by omega,by simpa [q,mul_comm] using Nat.mul_dvd_mul_left q da⟩
+        · exact ⟨ne,dvd_trans div (by rw [pow_succ,←mul_assoc]; exact dvd_mul_right _ _)⟩
+      · rintro ⟨ne,div⟩
+        obtain ⟨d,v,da,vq,rfl⟩ := exists_dvd_and_dvd_of_dvd_mul div
+        obtain ⟨j,jle,rfl⟩ := (Nat.dvd_prime_pow hp).mp vq
+        by_cases eq : j=e+1
+        · subst j
+          exact Or.inl ⟨d,da,Nat.mul_comm ..⟩
+        · exact Or.inr ⟨ne,Nat.mul_dvd_mul da (pow_dvd_pow p (by omega))⟩
+
+theorem layer_ways (a p e : ℕ) (ha : 0<a) (hp : p.Prime) (cop : ¬p ∣ a) :
+    number (a*p^e)=ways (layers a p e) (p^e*a) := by
+  obtain ⟨nd,parts⟩ := layer_parts a p e ha hp cop
+  have pos : 0<a*p^e := mul_pos ha (pow_pos hp.pos _)
+  have sets : (layers a p e).toFinset=(a*p^e).divisors.erase 1 := by
+    ext x
+    simp [parts,Nat.mem_divisors,pos.ne']
+  rw [ways_eq _ nd (fun d hd => Nat.pos_of_dvd_of_pos ((parts d).mp hd).2 pos),sets,no_ones _ pos,Nat.mul_comm a]
+
+theorem layers_length (a p e : ℕ) (ha : 0<a) :
+    (layers a p e).length+1=(e+1)*a.divisors.card := by
+  induction e with
+  | zero =>
+    simp only [layers,Finset.length_sort,zero_add,one_mul]
+    exact card_erase_add_one (Nat.one_mem_divisors.mpr ha.ne')
+  | succ e ih =>
+    simp only [layers,List.length_append,List.length_map,Finset.length_sort]
+    rw [Nat.succ_mul]
+    omega
+
+/-- Convolution against unrestricted copies of each listed denomination. -/
+def extend : List ℕ → (ℕ → ℤ) → ℕ → ℤ
+  | [], f, m => f m
+  | d::ds, f, m => ∑ i ∈ range (m/d+1),extend ds f (m-d*i)
+
+/-- Separate a group whose weights share a scale. The residual argument shrinks before recursion. -/
+theorem scaled_extend (ds ws : List ℕ) (p : ℕ) (pp : 0<p) (m : ℕ) :
+    (ways (ds.map (fun d => p*d)++ws) (p*m):ℤ)=
+      extend ds (fun u => (ways ws (p*u):ℤ)) m := by
+  induction ds generalizing m with
+  | nil => rfl
+  | cons d ds ih =>
+    simp only [List.map_cons,List.cons_append,ways,extend,Nat.cast_sum,Nat.mul_div_mul_left _ _ pp]
+    apply sum_congr rfl
+    intro i _
+    rw [Nat.mul_assoc p d i,← Nat.mul_sub_left_distrib,ih]
+
+def compress (f : ℕ → ℤ) (a degree m : ℕ) : ℤ :=
+  extrapolate (fun i => f (m%a+a*i)) degree (m/a)
+
+def level (a p e m : ℕ) : ℤ := ways (layers a p e) (p^e*m)
+
+/-- The whole residue table uses only ((e+1)·tau(a)) samples per residue. -/
+theorem level_compress (a p e m : ℕ) (ha : 0<a) (hp : 0<p) :
+    level a p e m=compress (level a p e) a ((e+1)*a.divisors.card-1) m := by
+  have parts := layer_weight a p e ha hp
+  have pos (d) (hd : d∈layers a p e) := (parts d hd).1
+  have common (d) (hd : d∈layers a p e) : d ∣ p^e*a := by simpa only [mul_comm a] using (parts d hd).2
+  have ident : (fun i => level a p e (m%a+a*i))=lineCount (layers a p e) (p^e*(m%a)) (p^e*a) := by
+    funext i
+    simp [level,lineCount,Nat.mul_add,Nat.mul_assoc]
+  have len := layers_length a p e ha
+  have deg (j : ℕ) (big : (e+1)*a.divisors.card-1<j) :
+      (fwdDiff (1:ℕ))^[j] (fun i => level a p e (m%a+a*i))=0 := by
+    rw [ident]
+    apply line_degree _ pos _ _ common j (by omega)
+  have z := extrapolate_eq deg (m/a)
+  simpa only [Nat.mod_add_div,compress] using z
+
+theorem level_step (a p e m : ℕ) (hp : 0<p) : level a p (e+1) m=
+    extend a.divisors.sort (fun u => level a p e (p*u)) m := by
+  unfold level
+  rw [layers,scaled_extend _ _ _ (pow_pos hp _)]
+  simp only [pow_succ,Nat.mul_assoc]
+
+/-- Specification of a table algorithm. Each recursive lookup uses bounded interpolation nodes. -/
+def radixCount (a p : ℕ) : ℕ → ℕ → ℤ
+  | 0,m => ways (a.divisors.erase 1).sort m
+  | e+1,m => extend a.divisors.sort (fun u =>
+      compress (radixCount a p e) a ((e+1)*a.divisors.card-1) (p*u)) m
+
+theorem radix_level (a p : ℕ) (ha : 0<a) (hp : 0<p) (e m : ℕ) :
+    radixCount a p e m=level a p e m := by
+  induction e generalizing m with
+  | zero => simp [radixCount,level,layers]
+  | succ e ih =>
+    rw [radixCount,level_step a p e m hp]
+    congr 1
+    funext u
+    rw [funext ih,←level_compress a p e (p*u) ha hp]
+
+/-- Exact computation for a supplied factorization a·p^e, without enumerating up to it. -/
+theorem prime_power_cofactor (a p e : ℕ) (ha : 0<a) (hp : p.Prime) (cop : ¬p ∣ a) :
+    (number (a*p^e):ℤ)=radixCount a p e a := by
+  rw [radix_level a p ha hp.pos,level,layer_ways a p e ha hp cop]
+
+open Polynomial
+
+/-- A rational polynomial of bounded degree agrees with the entire integer sequence. -/
+def represented (d : ℕ) (f : ℕ → ℤ) : Prop :=
+  ∃ P : ℚ[X], P.natDegree ≤ d ∧ ∀ x : ℕ,P.eval (x:ℚ)=(f x:ℚ)
+
+theorem represented_const (d : ℕ) (v : ℤ) : represented d (fun _ => v) :=
+  ⟨C (v:ℚ),by simp,by simp⟩
+
+theorem represented_bound {d D : ℕ} {f : ℕ → ℤ} (h : represented d f) (le : d≤D) : represented D f := by
+  obtain ⟨P,p,h⟩ := h
+  exact ⟨P,p.trans le,h⟩
+
+theorem represented_sum {ι : Type*} (S : Finset ι) (f : ι → ℕ → ℤ) (d : ℕ)
+    (ok : ∀ i∈S,represented d (f i)) : represented d (fun k => ∑ i∈S,f i k) := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simpa using represented_const d 0
+  | @insert i s hi ih =>
+    obtain ⟨P,pd,pe⟩ := ok i (by simp)
+    obtain ⟨Q,qd,qe⟩ := ih fun j hj => ok j (mem_insert_of_mem hj)
+    refine ⟨P+Q,natDegree_add_le_of_degree_le pd qd,?_⟩
+    intro k
+    simp [hi,pe,qe]
+
+theorem represented_mul {d e : ℕ} {f g : ℕ → ℤ} (h : represented d f) (q : represented e g) :
+    represented (d+e) (fun k => f k*g k) := by
+  obtain ⟨P,pd,pe⟩ := h
+  obtain ⟨Q,qd,qe⟩ := q
+  exact ⟨P*Q,(natDegree_mul_le.trans (Nat.add_le_add pd qd)),by simp [pe,qe]⟩
+
+theorem represented_choose (b c j : ℕ) : represented j (fun k => ((b+c*k).choose j:ℤ)) := by
+  let A : ℚ[X] := C (b:ℚ)+C (c:ℚ)*X
+  have adeg : A.natDegree≤1 := by
+    apply natDegree_add_le_of_degree_le (by simp)
+    exact natDegree_mul_le.trans (by simp)
+  refine ⟨C ((j.factorial:ℚ)⁻¹)* (descPochhammer ℚ j).comp A,?_,?_⟩
+  · apply natDegree_mul_le.trans
+    simp only [natDegree_C,zero_add,natDegree_comp,descPochhammer_natDegree]
+    exact (Nat.mul_le_mul_left j adeg).trans_eq (Nat.mul_one _)
+  · intro k
+    have ev : A.eval (k:ℚ)=((b+c*k:ℕ):ℚ) := by simp [A]
+    rw [eval_mul,eval_C,eval_comp,ev,descPochhammer_eval_eq_descFactorial,Nat.descFactorial_eq_factorial_mul_choose]
+    push_cast
+    field_simp
+
+theorem represented_extend {d : ℕ} (ws : List ℕ) (F : ℕ → ℕ → ℤ)
+    (h : ∀ u, represented d (fun k => F k u)) (m : ℕ) :
+    represented d (fun k => extend ws (F k) m) := by
+  induction ws generalizing m with
+  | nil => exact h m
+  | cons x ws ih =>
+    apply represented_sum
+    intro i _
+    exact ih _
+
+def radixDegree (t : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | e+1 => radixDegree t e+((e+1)*t-1)
+
+/-- Exact quasipolynomial on each residue class of the variable prime, including small primes. -/
+theorem radix_polynomial (a b e m : ℕ) (ha : 0<a) :
+    represented (radixDegree a.divisors.card e) (fun k => radixCount a (b+a*k) e m) := by
+  induction e generalizing m with
+  | zero => exact represented_const _ _
+  | succ e ih =>
+    let s := (e+1)*a.divisors.card-1
+    let D := radixDegree a.divisors.card e
+    change represented (D+s) (fun k => extend a.divisors.sort _ m)
+    apply represented_extend
+    intro u
+    have modPart (k : ℕ) : ((b+a*k)*u)%a=(b*u)%a := by rw [add_mul,mul_assoc,Nat.add_mul_mod_self_left]
+    have divPart (k : ℕ) : ((b+a*k)*u)/a=(b*u)/a+u*k := by rw [add_mul,mul_assoc,Nat.add_mul_div_left _ _ ha,mul_comm k u]
+    simp only [compress,extrapolate,modPart,divPart]
+    apply represented_sum
+    intro j hj
+    apply represented_bound (represented_mul (represented_choose _ _ _) ?_) (show j+D≤D+s by have := mem_range.mp hj; omega)
+    apply represented_sum
+    intro i _
+    simpa only [zero_add] using represented_mul (represented_const 0 (((-1:ℤ)^(j-i)*j.choose i))) (ih ((b*u)%a+a*i))
+
+theorem divisor_partition_polynomial (a b e : ℕ) (ha : 0<a) :
+    ∃ P : ℚ[X], P.natDegree ≤ radixDegree a.divisors.card e ∧ ∀ k : ℕ,
+      (b+a*k).Prime → ¬(b+a*k) ∣ a → P.eval (k:ℚ)=(number (a*(b+a*k)^e):ℚ) := by
+  obtain ⟨P,degree,values⟩ := radix_polynomial a b e a ha
+  refine ⟨P,degree,?_⟩
+  intro k hp hc
+  rw [values]
+  norm_cast
+  exact (prime_power_cofactor a _ e ha hp hc).symm
+
+theorem represented_extrapolate {f : ℕ → ℤ} {d : ℕ} (ok : represented d f) (k : ℕ) :
+    f k=extrapolate f d k := by
+  obtain ⟨P,deg,values⟩ := ok
+  apply extrapolate_eq
+  intro j big
+  have castDif (j : ℕ) (k : ℕ) :
+      (((fwdDiff (1:ℕ))^[j] f k : ℤ):ℚ)=(fwdDiff (1:ℚ))^[j] P.eval (k:ℚ) := by
+    induction j generalizing k with
+    | zero => exact (values k).symm
+    | succ j ih =>
+      simp only [Function.iterate_succ_apply',fwdDiff,Int.cast_sub,ih,Nat.cast_add,Nat.cast_one]
+  ext x
+  have eq := castDif j x
+  rw [Polynomial.fwdDiff_iter_eq_zero_of_degree_lt (deg.trans_lt big)] at eq
+  simp only [Pi.zero_apply] at eq ⊢
+  exact_mod_cast eq
+
+/-- The samples for the family need no primality test. Only the evaluation point must be prime. -/
+theorem family_extrapolate (a b e k : ℕ) (ha : 0<a) (hp : (b+a*k).Prime) (cop : ¬(b+a*k) ∣ a) :
+    (number (a*(b+a*k)^e):ℤ)=extrapolate (fun i => radixCount a (b+a*i) e a)
+      (radixDegree a.divisors.card e) k := by
+  rw [prime_power_cofactor a _ e ha hp cop]
+  exact represented_extrapolate (radix_polynomial a b e a ha) k
+
+def familyColumn (f : ℕ → ℤ) (j : ℕ) : ℤ :=
+  ∑ i ∈ range (j+1),((-1:ℤ)^(j-i)*j.choose i)*f i
+
+def quarticCoefficient : ℕ → ℤ
+  | 0 => 9
+  | 1 => 72
+  | 2 => 254
+  | 3 => 333
+  | 4 => 144
+  | _ => 0
+
+set_option maxHeartbeats 2000000 in
+
+theorem quartic_column (j : ℕ) (small : j<5) :
+    familyColumn (fun i => radixCount 2 (1+2*i) 2 2) j=quarticCoefficient j := by
+  have ordered : (2:ℕ).divisors.sort=[1,2] := by
+    rw [Nat.prime_two.divisors,Finset.sort_insert,Finset.sort_singleton]
+    · simp
+    · decide
+  interval_cases j <;> simp only [familyColumn,radixCount,ordered] <;> decide +kernel
+
+theorem two_prime_square (k : ℕ) (hp : (1+2*k).Prime) :
+    (number (2*(1+2*k)^2):ℤ)=9+72*k+254*k.choose 2+333*k.choose 3+144*k.choose 4 := by
+  have co : ¬(1+2*k) ∣ 2 := by
+    intro h
+    rcases (Nat.dvd_prime (by decide : Nat.Prime 2)).mp h with e|e <;> have := hp.one_lt <;> omega
+  have h := family_extrapolate 2 1 2 k (by decide) hp co
+  have deg : radixDegree (Nat.divisors 2).card 2=4 := by decide +kernel
+  rw [deg] at h
+  change _=∑ j ∈ range 5,(k.choose j:ℤ)*familyColumn (fun i => radixCount 2 (1+2*i) 2 2) j at h
+  rw [h]
+  simp only [sum_range_succ,sum_range_zero,zero_add]
+  rw [quartic_column 0 (by decide),quartic_column 1 (by decide),quartic_column 2 (by decide),
+      quartic_column 3 (by decide),quartic_column 4 (by decide)]
+  simp only [quarticCoefficient,Nat.choose_zero_right,Nat.choose_one_right,Nat.cast_one,one_mul]
+  ring
+
+def layerPower (t : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | e+1 => (e+1)*t+layerPower t e
+
+def weightProduct (a e : ℕ) := (a.divisors.erase 1).sort.prod*a.divisors.sort.prod^e
+
+def weightSum (a e : ℕ) := (a.divisors.erase 1).sort.sum+e*a.divisors.sort.sum
+
+theorem product_scaled_list (ds : List ℕ) (q : ℕ) :
+    (ds.map (fun d => q*d)).prod=q^ds.length*ds.prod := by
+  induction ds with
+  | nil => simp
+  | cons d ds ih => simp [ih,pow_succ]; ring
+
+theorem sum_scaled_list (ds : List ℕ) (q : ℕ) : (ds.map (fun d => q*d)).sum=q*ds.sum := by
+  induction ds with
+  | nil => simp
+  | cons d ds ih => simp [ih,mul_add]
+
+theorem layer_product (a p e : ℕ) :
+    (layers a p e).prod=weightProduct a e*p^(layerPower a.divisors.card e) := by
+  induction e with
+  | zero => simp [layers,weightProduct,layerPower]
+  | succ e ih =>
+    simp only [layers,List.prod_append,product_scaled_list,Finset.length_sort,ih,weightProduct,
+      layerPower,pow_succ a.divisors.sort.prod,pow_add]
+    ring
+
+theorem layer_sum (a p e : ℕ) (hp : 0<p) : (layers a p e).sum≤weightSum a e*p^e := by
+  induction e with
+  | zero => simp [layers,weightSum]
+  | succ e ih =>
+    simp only [layers,List.sum_append,sum_scaled_list]
+    have h := Nat.pow_le_pow_right hp (show e≤e+1 by omega)
+    have old := ih.trans (Nat.mul_le_mul_left (weightSum a e) h)
+    have form : weightSum a (e+1)=weightSum a e+a.divisors.sort.sum := by simp [weightSum,Nat.add_mul,Nat.add_assoc]
+    rw [form,add_mul]
+    simpa only [mul_comm,add_comm] using Nat.add_le_add_right old ((a.divisors.sort).sum*p^(e+1))
+
+theorem exponent_balance (t e : ℕ) (ht : 0<t) :
+    radixDegree t (e+1)+layerPower t e=(e+1)*((e+1)*t-1) := by
+  induction e with
+  | zero => simp [radixDegree,layerPower]
+  | succ e ih =>
+    let r := (e+1)*t-1
+    have rp : r+1=(e+1)*t := Nat.sub_add_cancel (Nat.mul_pos (by omega) ht)
+    have rn : (e+1+1)*t-1=r+t := by rw [Nat.succ_mul,←rp]; omega
+    change radixDegree t (e+1)+((e+1+1)*t-1)+((e+1)*t+layerPower t e)=_
+    rw [rn,show radixDegree t (e+1)+(r+t)+((e+1)*t+layerPower t e)=
+      (radixDegree t (e+1)+layerPower t e)+(r+t)+(e+1)*t by omega,ih]
+    change (e+1)*r+(r+t)+(e+1)*t=(e+1+1)*(r+t)
+    ring
+
+theorem extend_le {f g : ℕ → ℤ} (ds : List ℕ) (m : ℕ) (h : ∀ u,f u≤g u) :
+    extend ds f m≤extend ds g m := by
+  induction ds generalizing m with
+  | nil => exact h m
+  | cons d ds ih => apply sum_le_sum; exact fun _ _ => ih _
+
+theorem extend_mul (ds : List ℕ) (m : ℕ) (v : ℤ) (f : ℕ → ℤ) :
+    extend ds (fun u => v*f u) m=v*extend ds f m := by
+  induction ds generalizing m with
+  | nil => rfl
+  | cons d ds ih => simp only [extend,ih,mul_sum]
+
+def topMoment (a r scale shift : ℕ) : ℤ :=
+  extend a.divisors.sort (fun u => ((scale*u+shift:ℕ):ℤ)^r) a
+
+/-- Finite bounds, with the leading coefficient evaluated by the same top-layer convolution. -/
+theorem cofactor_volume (a p e : ℕ) (ha : 0<a) (hp : 0<p) :
+    let t := a.divisors.card
+    let r := (e+1)*t-1
+    let D := radixDegree t (e+1)
+    let C : ℤ := r.factorial*weightProduct a e
+    let z := radixCount a p (e+1) a
+    (p:ℤ)^D*topMoment a r 1 0 ≤ C*z ∧
+    (p:ℤ)^r*(C*z) ≤ (p:ℤ)^D*topMoment a r p (weightSum a e) := by
+  dsimp only
+  let t := a.divisors.card
+  let r := (e+1)*t-1
+  let D := radixDegree t (e+1)
+  let L := layerPower t e
+  let C : ℤ := r.factorial*weightProduct a e
+  let z := radixCount a p (e+1) a
+  let P := (p:ℤ)
+  change P^D*topMoment a r 1 0 ≤ C*z ∧ P^r*(C*z) ≤ P^D*topMoment a r p (weightSum a e)
+  have pp : 0<P := by dsimp [P]; exact_mod_cast hp
+  have ht : 0<t := card_pos.mpr ⟨1,Nat.one_mem_divisors.mpr ha.ne'⟩
+  have bal : D+L=(e+1)*r := exponent_balance t e ht
+  have len : (layers a p e).length=r := by have := layers_length a p e ha; dsimp [r,t]; omega
+  have eqz : z=extend a.divisors.sort (fun u => (ways (layers a p e) (p^(e+1)*u):ℤ)) a := by
+    rw [show z=level a p (e+1) a from radix_level a p ha hp ..,level_step a p e a hp]
+    simp [level,pow_succ,Nat.mul_assoc]
+  have pts (u : ℕ) := simplex (layers a p e) (fun d hd => (layer_weight a p e ha hp d hd).1) (p^(e+1)*u)
+  have shape (u : ℕ) :
+      (P^((e+1)*r))*(u:ℤ)^r ≤ (P^L*C)*(ways (layers a p e) (p^(e+1)*u):ℤ) ∧
+      (P^L*C)*(ways (layers a p e) (p^(e+1)*u):ℤ) ≤ P^(e*r)*((p*u+weightSum a e:ℕ):ℤ)^r := by
+    have h := pts u
+    rw [len,layer_product] at h
+    have upper := h.2.trans (Nat.pow_le_pow_left (Nat.add_le_add_left (layer_sum a p e hp) _) r)
+    have fac : p^(e+1)*u+weightSum a e*p^e=p^e*(p*u+weightSum a e) := by rw [pow_succ]; ring
+    rw [fac,mul_pow,←pow_mul] at upper
+    rw [mul_pow,←pow_mul] at h
+    dsimp only [C,L,P,t]
+    constructor
+    · exact_mod_cast (by simpa only [mul_comm,mul_assoc,mul_left_comm] using h.1 :
+        p^((e+1)*r)*u^r≤p^(layerPower a.divisors.card e)*(r.factorial*weightProduct a e)*ways (layers a p e) (p^(e+1)*u))
+    · exact_mod_cast (by simpa only [mul_comm,mul_assoc,mul_left_comm] using upper :
+        p^(layerPower a.divisors.card e)*(r.factorial*weightProduct a e)*ways (layers a p e) (p^(e+1)*u)≤p^(e*r)*(p*u+weightSum a e)^r)
+  have lo := extend_le a.divisors.sort a fun u => (shape u).1
+  have hi := extend_le a.divisors.sort a fun u => (shape u).2
+  rw [extend_mul,extend_mul,←eqz] at lo hi
+  have m0 : extend a.divisors.sort (fun u => (u:ℤ)^r) a=topMoment a r 1 0 := by simp [topMoment]
+  rw [m0,←bal,pow_add] at lo
+  constructor
+  · apply le_of_mul_le_mul_left (a := P^L) _ (pow_pos pp _)
+    simpa only [mul_assoc,mul_left_comm,mul_comm] using lo
+  · apply le_of_mul_le_mul_left (a := P^L) _ (pow_pos pp _)
+    have cmp := mul_le_mul_of_nonneg_left hi (pow_nonneg pp.le r)
+    change P^r*(P^L*C*z) ≤ P^r*(P^(e*r)*topMoment a r p (weightSum a e)) at cmp
+    rw [←mul_assoc (P^r) (P^(e*r)),←pow_add,show r+e*r=(e+1)*r by ring,←bal,pow_add] at cmp
+    simpa only [mul_assoc,mul_left_comm,mul_comm] using cmp
+
+def integrateRows : List ℕ → (ℕ → ℝ) → ℕ → ℝ
+  | [],f,m => f m
+  | d::ds,f,m => ∑ i ∈ range (m/d+1),integrateRows ds f (m-d*i)
+
+theorem real_rows (ds : List ℕ) (f : ℕ → ℤ) (m : ℕ) :
+    (extend ds f m:ℝ)=integrateRows ds (fun u => (f u:ℝ)) m := by
+  induction ds generalizing m with
+  | nil => rfl
+  | cons d ds ih => simp [extend,integrateRows,ih]
+
+theorem integrate_scale (ds : List ℕ) (C : ℝ) (f : ℕ → ℝ) (m : ℕ) :
+    integrateRows ds (fun u => C*f u) m=C*integrateRows ds f m := by
+  induction ds generalizing m with
+  | nil => rfl
+  | cons d ds ih => simp [integrateRows,ih,mul_sum]
+
+def volumeProfile (a r : ℕ) (x : ℝ) := integrateRows a.divisors.sort (fun u => ((u:ℝ)+x)^r) a
+
+theorem volume_continuous (a r : ℕ) : Continuous (volumeProfile a r) := by
+  have h (ds : List ℕ) (m : ℕ) : Continuous (fun x : ℝ => integrateRows ds (fun u => ((u:ℝ)+x)^r) m) := by
+    induction ds generalizing m with
+    | nil => exact (continuous_const.add continuous_id).pow _
+    | cons d ds ih =>
+      apply continuous_finsetSum
+      exact fun i _ => ih _
+  exact h ..
+
+theorem top_scale (a r p b : ℕ) (hp : 0<p) :
+    (topMoment a r p b:ℝ)=(p:ℝ)^r*volumeProfile a r ((b:ℝ)/p) := by
+  unfold topMoment volumeProfile
+  rw [real_rows,←integrate_scale]
+  congr 2
+  funext u
+  push_cast
+  rw [←mul_pow]
+  congr 1
+  field_simp
+
+def cofactorUnit (a e : ℕ) : ℝ := (((e+1)*a.divisors.card-1).factorial:ℝ)*weightProduct a e
+
+theorem cofactorUnit_pos (a e : ℕ) : 0<cofactorUnit a e := by
+  have pos : 0<a.divisors.sort.prod := List.prod_pos (fun d hd => Nat.pos_of_mem_divisors (by simpa using hd : d∈a.divisors))
+  have pos' : 0<(a.divisors.erase 1).sort.prod := List.prod_pos (fun d hd => Nat.pos_of_mem_divisors (mem_erase.mp (by simpa only [mem_sort] using hd : d∈a.divisors.erase 1)).2)
+  unfold cofactorUnit weightProduct
+  positivity
+
+theorem normalized_cofactor (a p e : ℕ) (ha : 0<a) (hp : 0<p) :
+    let r := (e+1)*a.divisors.card-1
+    let D := radixDegree a.divisors.card (e+1)
+    let R := (radixCount a p (e+1) a:ℝ)/(p:ℝ)^D
+    volumeProfile a r 0/cofactorUnit a e ≤ R ∧
+      R ≤ volumeProfile a r ((weightSum a e:ℝ)/p)/cofactorUnit a e := by
+  let r := (e+1)*a.divisors.card-1
+  let D := radixDegree a.divisors.card (e+1)
+  let P := (p:ℝ)
+  let C := cofactorUnit a e
+  let z := (radixCount a p (e+1) a:ℝ)
+  change volumeProfile a r 0/C≤z/P^D ∧ z/P^D≤volumeProfile a r ((weightSum a e:ℝ)/P)/C
+  have q := cofactor_volume a p e ha hp
+  have pp : 0<P := by dsimp [P]; exact_mod_cast hp
+  have cp : 0<C := cofactorUnit_pos a e
+  have lo : P^D*(topMoment a r 1 0:ℝ)≤C*z := by
+    dsimp [C,cofactorUnit,z,r,D,P]
+    exact_mod_cast q.1
+  have hi : P^r*(C*z)≤P^D*(topMoment a r p (weightSum a e):ℝ) := by
+    dsimp [C,cofactorUnit,z,r,D,P]
+    exact_mod_cast q.2
+  rw [top_scale a r 1 0 (by decide)] at lo
+  simp only [Nat.cast_one,Nat.cast_zero,zero_div,one_pow,one_mul] at lo
+  rw [top_scale a r p _ hp] at hi
+  constructor
+  · exact (div_le_div_iff₀ cp (pow_pos pp _)).mpr (by linarith only [lo])
+  · apply (div_le_div_iff₀ (pow_pos pp _) cp).mpr
+    apply le_of_mul_le_mul_left (a := P^r) _ (pow_pos pp _)
+    simpa only [mul_assoc,mul_comm,mul_left_comm] using hi
+
+/-- The leading coefficient is independent of the residue of the prime. -/
+theorem cofactor_leading_limit (a e : ℕ) (ha : 0<a) :
+    Tendsto (fun p : ℕ => (radixCount a p (e+1) a:ℝ)/(p:ℝ)^(radixDegree a.divisors.card (e+1)))
+      atTop (𝓝 (volumeProfile a ((e+1)*a.divisors.card-1) 0/cofactorUnit a e)) := by
+  let r := (e+1)*a.divisors.card-1
+  have decay : Tendsto (fun p : ℕ => (weightSum a e:ℝ)/p) atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
+  have lim := (((volume_continuous a r).continuousAt (x := 0)).tendsto.comp decay).div_const (cofactorUnit a e)
+  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds lim
+  · filter_upwards [eventually_ge_atTop 1] with p hp using (normalized_cofactor a p e ha hp).1
+  · filter_upwards [eventually_ge_atTop 1] with p hp using (normalized_cofactor a p e ha hp).2
+
+theorem rows_lower (ds : List ℕ) (f : ℕ → ℝ) (hf : ∀ u,0≤f u) (m : ℕ) :
+    f m ≤ integrateRows ds f m := by
+  induction ds generalizing m with
+  | nil => exact le_rfl
+  | cons d ds ih =>
+    apply (ih m).trans
+    change integrateRows ds f m ≤ ∑ i ∈ range (m/d+1),integrateRows ds f (m-d*i)
+    have h := single_le_sum (f := fun i => integrateRows ds f (m-d*i))
+      (fun i _ => (hf _).trans (ih _)) (show 0∈range (m/d+1) by simp)
+    simpa using h
+
+theorem volumeProfile_pos (a r : ℕ) (ha : 0<a) : 0<volumeProfile a r 0 := by
+  have h := rows_lower a.divisors.sort (fun u => ((u:ℝ)+0)^r) (fun i => by positivity) a
+  have positive : 0<(a:ℝ)^r := pow_pos (by exact_mod_cast ha) _
+  exact positive.trans_le (by simpa [volumeProfile] using h)
+
+theorem radix_degree_closed (t e : ℕ) (ht : 0<t) :
+    2*(radixDegree t e+e)=t*e*(e+1) := by
+  induction e with
+  | zero => simp [radixDegree]
+  | succ e ih =>
+    have ineq : 1≤(e+1)*t := Nat.mul_pos (by omega) ht
+    calc
+      _ = 2*(radixDegree t e+e)+2*((e+1)*t) := by simp only [radixDegree]; omega
+      _ = _ := by rw [ih]; ring
+
+/-- Leading constant for the actual partition numbers along every diverging prime sequence. -/
+theorem prime_cofactor_limit (a e : ℕ) (ha : 0<a) (g : ℕ → ℕ) (hg : Tendsto g atTop atTop)
+    (primes : ∀ᶠ k in atTop,(g k).Prime) :
+    Tendsto (fun k => (number (a*(g k)^(e+1)):ℝ)/(g k:ℝ)^(radixDegree a.divisors.card (e+1)))
+      atTop (𝓝 (volumeProfile a ((e+1)*a.divisors.card-1) 0/cofactorUnit a e)) := by
+  apply ((cofactor_leading_limit a e ha).comp hg).congr'
+  filter_upwards [primes,hg.eventually_gt_atTop a] with k hp large
+  have cop : ¬g k ∣ a := fun h => (Nat.le_of_dvd ha h).not_gt large
+  dsimp only [Function.comp_apply]
+  rw [← prime_power_cofactor a _ (e+1) ha hp cop]
+  simp only [Int.cast_natCast]
+
+theorem normalized_poly_limit (P : ℚ[X]) (a b D : ℕ) (ha : 0<a) (bound : P.natDegree≤D) :
+    Tendsto (fun k : ℕ => ((P.eval (k:ℚ):ℚ):ℝ)/((b:ℝ)+a*k)^D)
+      atTop (𝓝 (((P.coeff D:ℚ):ℝ)/(a:ℝ)^D)) := by
+  let Q : ℚ[X] := (C (a:ℚ)*X+C (b:ℚ))^D
+  have a0 : (a:ℚ)≠0 := by exact_mod_cast ha.ne'
+  have qd : Q.natDegree=D := by simp only [Q,natDegree_pow,natDegree_linear a0,Nat.mul_one]
+  have ql : Q.leadingCoeff=(a:ℚ)^D := by simp only [Q,leadingCoeff_pow,leadingCoeff_linear a0]
+  have qnz : Q≠0 := by intro z; exact (pow_ne_zero _ a0) (by simpa [z] using ql.symm)
+  have rat : Tendsto (fun x : ℚ => P.eval x/Q.eval x) atTop (𝓝 (P.coeff D/(a:ℚ)^D)) := by
+    by_cases pz : P=0
+    · subst P
+      simp
+    by_cases deg : P.natDegree=D
+    · have eq : P.degree=Q.degree := by simp [degree_eq_natDegree pz,degree_eq_natDegree qnz,deg,qd]
+      have hm := Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq P Q eq
+      have coeff : P.coeff D=P.leadingCoeff := by rw [←deg,coeff_natDegree]
+      simpa only [coeff,ql] using hm
+    · have lt : P.natDegree<D := by omega
+      have less : P.degree<Q.degree := by rw [degree_eq_natDegree pz,degree_eq_natDegree qnz,qd]; exact_mod_cast lt
+      simpa only [coeff_eq_zero_of_natDegree_lt lt,zero_div] using Polynomial.div_tendsto_atTop_zero_of_degree_lt P Q less
+  have natRat := rat.comp (tendsto_natCast_atTop_atTop (R := ℚ))
+  have hc : Continuous (fun q : ℚ => (q:ℝ)) := by fun_prop
+  have realLim := hc.continuousAt.tendsto.comp natRat
+  simpa [Q,Function.comp_def,add_comm] using realLim
+
+/-- Every residue has the same degree and the same leading multiplier in the original base p. -/
+theorem exact_family_degree (a b e : ℕ) (ha : 0<a) :
+    let D := radixDegree a.divisors.card (e+1)
+    let r := (e+1)*a.divisors.card-1
+    ∃ P : ℚ[X], P.natDegree=D ∧
+      (P.leadingCoeff:ℝ)=(a:ℝ)^D*(volumeProfile a r 0/cofactorUnit a e) ∧
+      ∀ k : ℕ, P.eval (k:ℚ)=(radixCount a (b+a*k) (e+1) a:ℚ) := by
+  dsimp only
+  let D := radixDegree a.divisors.card (e+1)
+  let r := (e+1)*a.divisors.card-1
+  let c := volumeProfile a r 0/cofactorUnit a e
+  have cp : 0<c := div_pos (volumeProfile_pos a r ha) (cofactorUnit_pos a e)
+  obtain ⟨P,pd,values⟩ := radix_polynomial a b (e+1) a ha
+  have poly := normalized_poly_limit P a b D ha pd
+  have grows : Tendsto (fun k : ℕ => b+a*k) atTop atTop := by
+    apply tendsto_atTop_mono (f := fun k : ℕ => k) _ tendsto_id
+    intro k
+    have := Nat.le_mul_of_pos_left k ha
+    omega
+  have seq := (cofactor_leading_limit a e ha).comp grows
+  have agree : (fun k : ℕ => ((P.eval (k:ℚ):ℚ):ℝ)/((b:ℝ)+a*k)^D)=
+      (fun p : ℕ => (radixCount a p (e+1) a:ℝ)/(p:ℝ)^D) ∘ (fun k : ℕ => b+a*k) := by
+    funext k
+    rw [values]
+    simp
+  rw [agree] at poly
+  have eq : ((P.coeff D:ℚ):ℝ)/(a:ℝ)^D=c := tendsto_nhds_unique poly seq
+  have mult : (P.coeff D:ℝ)=(a:ℝ)^D*c := by
+    have h := (div_eq_iff (by positivity : (a:ℝ)^D≠0)).mp eq
+    simpa only [mul_comm] using h
+  have deg : P.natDegree=D := by
+    by_contra ne
+    have z := coeff_eq_zero_of_natDegree_lt (by omega : P.natDegree<D)
+    rw [z] at mult
+    have cp' : 0<(a:ℝ)^D*c := mul_pos (pow_pos (by exact_mod_cast ha) _) cp
+    exact cp'.ne' (by simpa only [Rat.cast_zero] using mult.symm)
+  have coeff : P.coeff D=P.leadingCoeff := by rw [←deg,coeff_natDegree]
+  rw [coeff] at mult
+  exact ⟨P,deg,mult,values⟩
 end
 end OMA.S_mo_187699
 
