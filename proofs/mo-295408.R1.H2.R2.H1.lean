@@ -3812,9 +3812,536 @@ theorem linear_all (d n m : ℕ) (xs : List ℕ) (hd : 1 ≤ d) (large : 66+512*
 
 end Minority.Cycles
 
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+
+def squares (μ : Row) := ∑ x ∈ μ.toFinset,(μ.count x)^2
+
+theorem squares_mono {μ ν : Row} (sub : μ ≤ ν) : squares μ ≤ squares ν := by
+  have inc : μ.toFinset ⊆ ν.toFinset := fun _ hx => Multiset.mem_toFinset.mpr (Multiset.mem_of_le sub (Multiset.mem_toFinset.mp hx))
+  apply (sum_le_sum (s:=μ.toFinset) (fun x _ => Nat.pow_le_pow_left (Multiset.le_iff_count.mp sub x) 2)).trans (sum_le_sum_of_subset inc)
+
+theorem cost_sq (μ : Row) : (cost (sizes μ):ℝ) ≤ (squares μ:ℝ) := by
+  unfold cost sizes squares
+  rw [List.map_map,Finset.sum_map_toList]
+  push_cast; apply sum_le_sum; intro x _
+  dsimp [Function.comp_def]; rw [choose_term]; nlinarith [sq_nonneg (μ.count x:ℝ),Nat.cast_nonneg (α:=ℝ) (μ.count x)]
+
+theorem good_cap (ls : List ℕ) (b d : ℕ) (good : cost ls ≤ 2*b*d) (large : 128*d+16 ≤ b) :
+    ∀ l∈ls,4*l ≤ b := by
+  intro l hl
+  have h : l.choose 2 ≤ cost ls := entry_le_sum _ _ (List.mem_map.mpr ⟨l,hl,rfl⟩)
+  have ch := choose_term l
+  have lo : (l.choose 2:ℝ) ≤ 2*(b:ℝ)*d := by exact_mod_cast h.trans good
+  have bg : 128*(d:ℝ)+16 ≤ b := by exact_mod_cast large
+  by_contra! bad
+  have br : (b:ℝ) ≤ 4*(l:ℝ) := by exact_mod_cast bad.le
+  have l1 : (1:ℝ) ≤ l := by exact_mod_cast (show 1 ≤ l by omega)
+  nlinarith only [ch,lo,bg,br,mul_le_mul_of_nonneg_left bg (Nat.cast_nonneg (α:=ℝ) b),
+    pow_le_pow_left₀ (Nat.cast_nonneg _) br 2, mul_le_mul_of_nonneg_right br (Nat.cast_nonneg (α:=ℝ) d),
+    mul_le_mul_of_nonneg_left (by linarith only [br,bg] : 32*(d:ℝ)+4 ≤ l) (sub_nonneg.mpr l1)]
+
+theorem iid_ratio_sq (μ : Row) (n m : ℕ) (hn : 0<n) (nm : n ≤ m) :
+    iid n μ ≤ iid m μ * Real.exp ((((m:ℝ)-n)/((n:ℝ)*m))*(squares μ:ℝ)) := by
+  have nr : (0:ℝ) < n := by exact_mod_cast hn
+  have mr : (0:ℝ) < m := by exact_mod_cast hn.trans_le nm
+  have gap : 0 ≤ (m:ℝ)-n := sub_nonneg.mpr (by exact_mod_cast nm)
+  let c := ((m:ℝ)-n)/((n:ℝ)*m)
+  have c0 : 0 ≤ c := div_nonneg gap (mul_pos nr mr).le
+  have term (x : ℕ) : factor n (μ.count x) ≤ factor m (μ.count x)*Real.exp (c*(μ.count x:ℝ)^2) := by
+    let f := μ.count x
+    have each (i : ℕ) (hi : i ∈ range f) : 1+(i:ℝ)/n ≤ (1+(i:ℝ)/m)*Real.exp (c*f) := by
+      have id' : (i:ℝ) ≤ f := by exact_mod_cast (mem_range.mp hi).le
+      have e := Real.add_one_le_exp (c*f)
+      have dist : (i:ℝ)/n-(i:ℝ)/m ≤ c*f := by
+        dsimp only [c]; field_simp
+        nlinarith only [mul_le_mul_of_nonneg_left id' gap]
+      have a : 0 ≤ (i:ℝ)/m := by positivity
+      have cf : 0 ≤ c*(f:ℝ) := mul_nonneg c0 (Nat.cast_nonneg _)
+      nlinarith only [dist,e,mul_nonneg a (by linarith : 0 ≤ Real.exp (c*f)-1)]
+    have h := prod_le_prod (s:=range f) (fun i _ => by positivity : ∀ i∈range f,0 ≤ 1+(i:ℝ)/n) each
+    rw [prod_mul_distrib,prod_const,card_range,← Real.exp_nat_mul] at h
+    apply h.trans_eq; congr 2; ring
+  have h := prod_le_prod (s:=μ.toFinset) (fun i _ => zero_le_one.trans (factor_ge n (μ.count i))) (fun i _ => term i)
+  rw [prod_mul_distrib,← Real.exp_sum,← mul_sum] at h
+  simpa only [iid,c,squares,Nat.cast_sum,Nat.cast_pow] using h
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+theorem good_probability_sq (s : Row) (U : Finset ℕ) (ls : List ℕ) (k b d : ℕ) (kp : 0<k) (bp : 0<b)
+    (ku : U.card=k) (sz : s.card=k*b) (supply : ls.sum=s.card) (sup : s.toFinset ⊆ U)
+    (dim : 128*d+16 ≤ b) (many : 8*d ≤ k) (good : cost ls ≤ 2*b*d) :
+    freeWeight k ls*Real.exp (-16*(d:ℝ)) ≤ takeClumps U ls (fun _ => 1) s := by
+  rw [ignore_ones U s ls sup supply.le]
+  have ac := active_cost ls
+  have lim : k*b+2*(active ls).sum ≤ 2*s.card := by
+    rw [sz]; nlinarith only [ac.2,good,Nat.mul_le_mul_right b many]
+  have h := clumps_lower s U (active ls) k b (b/4) kp bp ku sup lim (by omega)
+    (fun x hx => by have z := good_cap ls b d good dim x (List.mem_filter.mp hx).1; omega)
+  rw [ac.1,free_active k kp ls] at h
+  apply le_trans _ h
+  apply mul_le_mul_of_nonneg_left _ (by dsimp [freeWeight,weight]; positivity)
+  apply Real.exp_le_exp.mpr
+  apply (le_div_iff₀ (by exact_mod_cast bp : (0:ℝ)<b)).mpr
+  have c : (cost ls:ℝ) ≤ 2*(b:ℝ)*d := by exact_mod_cast good
+  linarith only [c]
+
+/-- Permutation cycles provide a relative lower bound for the independent-label normalization. -/
+theorem iid_lower_sq (μ : Row) (k b d : ℕ) (kp : 0<k) (bp : 0<b) (hd : 1 ≤ d) (dim : 128*d+16 ≤ b)
+    (many : 8*d ≤ k) (sz : μ.card=k*b) (cap : squares μ ≤ k*b*d) :
+    iid k μ ≤ (2*Real.exp (16*(d:ℝ)))*matrixWeight μ k b := by
+  let fs := sizes μ
+  let ls := shapes fs
+  let s : Row := ↑(tags b k)
+  let U := range k
+  let N := k*b
+  let A := (k:ℝ)^N
+  let W := weight k
+  let P (u : List ℕ) := takeClumps U u (fun _ => 1) s
+  let T := 2*(b:ℝ)*d
+  have kp' : (0:ℝ)<k := by exact_mod_cast kp
+  have bp' : (0:ℝ)<b := by exact_mod_cast bp
+  have dp : (0:ℝ)<d := by exact_mod_cast hd
+  have Tp : 0<T := by dsimp [T]; positivity
+  have Ap : 0<A := pow_pos kp' _
+  have fsN : fs.sum=N := (sizes_sum μ).trans sz
+  have sN : s.card=k*b := tags_length b k
+  have J : tally ls P=matrixWeight μ k b := by
+    rw [matrix_grouped μ k b sz]; exact (energy_shapes U s fs).symm
+  have each (u : List ℕ) (hu : u ∈ ls) :
+      W u ≤ (A*Real.exp (16*(d:ℝ)))*P u+(1/T)*(W u*cost u) := by
+    have size := (shape_size fs u hu).trans fsN
+    have w0 : 0 ≤ W u := by dsimp [W,weight]; positivity
+    by_cases good : cost u ≤ 2*b*d
+    · have h := good_probability_sq s U u k b d kp bp (card_range _) sN (size.trans sN.symm) (tags_support ..) dim many good
+      change W u/(k:ℝ)^u.sum*Real.exp (-16*(d:ℝ)) ≤ P u at h
+      rw [size,show -16*(d:ℝ)= -(16*(d:ℝ)) by ring,Real.exp_neg] at h
+      change W u/A*(Real.exp (16*(d:ℝ)))⁻¹ ≤ P u at h
+      have e := mul_le_mul_of_nonneg_left h (mul_nonneg Ap.le (Real.exp_pos (16*(d:ℝ))).le)
+      have eq : (A*Real.exp (16*(d:ℝ)))*(W u/A*(Real.exp (16*(d:ℝ)))⁻¹)=W u := by field_simp
+      rw [eq] at e
+      exact e.trans (le_add_of_nonneg_right (mul_nonneg (by positivity) (mul_nonneg w0 (Nat.cast_nonneg _))))
+    · have overCut : T ≤ (cost u:ℝ) := by dsimp only [T]; exact_mod_cast (Nat.le_of_not_ge good)
+      have h := mul_le_mul_of_nonneg_left ((le_div_iff₀ Tp).mpr (show 1*T ≤ (cost u:ℝ) by simpa using overCut)) w0
+      apply le_trans _ (le_add_of_nonneg_left (mul_nonneg (mul_nonneg Ap.le (Real.exp_pos (16*(d:ℝ))).le) (take_nonneg U s u)))
+      rw [mul_one] at h
+      exact h.trans_eq (by ring)
+  have sum := tally_mono ls each
+  rw [tally_add,tally_mul,tally_mul,J] at sum
+  obtain ⟨Z,Q⟩ := shape_stats k fs
+  change tally ls W=normal k fs at Z
+  rw [Z] at sum
+  have costbd : (cost fs:ℝ) ≤ d*N := (cost_sq μ).trans (by dsimp only [N]; exact_mod_cast (show squares μ ≤ d*(k*b) by nlinarith only [cap]))
+  have T2 : (cost fs:ℝ) ≤ ((k:ℝ)+1)*(T/2) := by
+    dsimp only [T,N] at *; push_cast at costbd
+    nlinarith only [costbd,mul_nonneg bp'.le dp.le]
+  have z0 : 0 ≤ normal k fs := Nat.cast_nonneg _
+  have av : tally ls (fun u => W u*cost u) ≤ normal k fs*(T/2) := by
+    apply le_of_mul_le_mul_left (a:=((k:ℝ)+1)) _ (by positivity)
+    change _ ≤ ((k:ℝ)+1)*(normal k fs*(T/2))
+    rw [Q]
+    nlinarith only [mul_le_mul_of_nonneg_left T2 z0]
+  have hi := mul_le_mul_of_nonneg_left av (by positivity : 0 ≤ 1/T)
+  have eq : (1/T)*(normal k fs*(T/2))=normal k fs/2 := by field_simp
+  rw [eq] at hi
+  have low : normal k fs ≤ (A*(2*Real.exp (16*(d:ℝ))))*matrixWeight μ k b := by linarith only [sum,hi]
+  change normal k (sizes μ) ≤ _ at low
+  rw [normal_iid μ k kp,sz] at low
+  exact le_of_mul_le_mul_left (a:=A) (by linarith only [low]) Ap
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+
+noncomputable def sat (k f : ℕ) : ℝ := (f:ℝ)/((k:ℝ)+f-1)
+
+theorem sat_den (k f : ℕ) (kp : 2 ≤ k) : 0 < (k:ℝ)+f-1 := by
+  have v : (2:ℝ) ≤ k := by exact_mod_cast kp
+  linarith [Nat.cast_nonneg (α:=ℝ) f]
+
+theorem sat_nonneg (k f : ℕ) (kp : 2 ≤ k) : 0 ≤ sat k f :=
+  div_nonneg (Nat.cast_nonneg _) (sat_den k f kp).le
+
+theorem sat_le_one (k f : ℕ) (kp : 2 ≤ k) : sat k f ≤ 1 := (div_le_one (sat_den k f kp)).mpr (by
+  have h : (2:ℝ) ≤ k := by exact_mod_cast kp
+  linarith)
+
+theorem sat_mono (k f g : ℕ) (kp : 2 ≤ k) (fg : f ≤ g) : sat k f ≤ sat k g := by
+  apply (div_le_div_iff₀ (sat_den k f kp) (sat_den k g kp)).mpr
+  have h : (f:ℝ) ≤ g := by exact_mod_cast fg
+  have d : (1:ℝ) ≤ k := by exact_mod_cast (show 1 ≤ k by omega)
+  nlinarith only [mul_nonneg (sub_nonneg.mpr h) (sub_nonneg.mpr d)]
+
+theorem sat_small (k f : ℕ) (kp : 2 ≤ k) : sat k f ≤ (f:ℝ)/k := by
+  by_cases z : f=0
+  · simp [sat,z]
+  · have fg : (1:ℝ) ≤ f := by exact_mod_cast (show 1 ≤ f by omega)
+    exact div_le_div_of_nonneg_left (Nat.cast_nonneg _) (by exact_mod_cast (show 0<k by omega)) (by linarith)
+
+theorem iid_cons (k x : ℕ) (r : Row) : iid k (x ::ₘ r)=iid k r*(1+(r.count x:ℝ)/k) := by
+  let U := (x ::ₘ r).toFinset
+  have inc : r.toFinset ⊆ U := fun _ h => Multiset.mem_toFinset.mpr (Multiset.mem_cons_of_mem (Multiset.mem_toFinset.mp h))
+  have xu : x ∈ U := Multiset.mem_toFinset.mpr (Multiset.mem_cons_self ..)
+  rw [iid_support r k U inc,iid_support (x ::ₘ r) k U le_rfl]
+  rw [← U.prod_erase_mul (fun a => factor k ((x ::ₘ r).count a)) xu,← U.prod_erase_mul (fun a => factor k (r.count a)) xu]
+  have same : (∏ a ∈ U.erase x,factor k ((x ::ₘ r).count a))=∏ a ∈ U.erase x,factor k (r.count a) := by
+    apply prod_congr rfl; intro a ha
+    rw [Multiset.count_cons_of_ne (ne_of_mem_erase ha)]
+  rw [same,Multiset.count_cons_self]
+  simp only [factor,prod_range_succ]; ring
+
+theorem next_tilt (s : Row) (k x : ℕ) (kp : 2 ≤ k) (hx : x∈s) :
+    prob s [x]*iid k (s.erase x)=(iid k s)*((k:ℝ)/s.card)*sat k (s.count x) := by
+  have r := iid_cons k x (s.erase x)
+  rw [Multiset.cons_erase hx,Multiset.count_erase_self] at r
+  have hr : (1:ℕ) ≤ s.count x := Multiset.count_pos.mpr hx
+  rw [Nat.cast_sub hr,Nat.cast_one] at r
+  have kr : (0:ℝ)<k := by exact_mod_cast (show 0<k by omega)
+  have sr : (0:ℝ)<s.card := by exact_mod_cast hr.trans (Multiset.count_le_card x s)
+  rw [prob_one,r]; unfold sat
+  field_simp [ne_of_gt (sat_den k (s.count x) kp)]; ring
+
+theorem tilted_word (s μ : Row) (w : List ℕ) (k b : ℕ) (kp : 2 ≤ k) (_bp : 0<b) (sub : s ≤ μ)
+    (room : k*b+w.length ≤ s.card+1) :
+    prob s w*iid k (s-(↑w:Row))*(b:ℝ)^w.length ≤ iid k s*value (fun x => sat k (μ.count x)) (↑w:Row) := by
+  let f (x : ℕ) := sat k (μ.count x)
+  have f0 (x : ℕ) : 0 ≤ f x := sat_nonneg _ _ kp
+  induction w generalizing s with
+  | nil => simp [value]
+  | cons x w ih =>
+    rw [show x::w=[x]++w by rfl,prob_append]
+    have inv : s-(↑([x]++w):Row)=s.erase x-(↑w:Row) := by
+      change s-({x}+(↑w:Row))=_; rw [← tsub_tsub,Multiset.sub_singleton]
+    rw [inv,show s-(↑[x]:Row)=s.erase x by simp]
+    change _*_ * iid k (s.erase x-(↑w:Row))*(b:ℝ)^(w.length+1) ≤ iid k s*value f (x ::ₘ (↑w:Row))
+    rw [show value f (x ::ₘ (↑w:Row))=f x*value f (↑w:Row) by simp [value],pow_succ]
+    by_cases hx : x∈s
+    · have tail := ih (s.erase x) ((Multiset.erase_le ..).trans sub) (by rw [Multiset.card_erase_of_mem hx,Nat.pred_eq_sub_one]; simp at room; omega)
+      have h : (k:ℝ)/s.card*b ≤ 1 := by
+        rw [div_mul_eq_mul_div,div_le_one (by exact_mod_cast (Multiset.count_pos.mpr hx).trans_le (Multiset.count_le_card x s))]
+        exact_mod_cast (show k*b ≤ s.card by simp at room; omega)
+      have small : prob s [x]*iid k (s.erase x)*b ≤ iid k s*f x := by
+        rw [next_tilt s k x kp hx]
+        have a := mul_le_mul_of_nonneg_right h (mul_nonneg (iid_pos k s).le (sat_nonneg k (s.count x) kp))
+        have c := mul_le_mul_of_nonneg_left (sat_mono k _ _ kp (Multiset.le_iff_count.mp sub x)) (iid_pos k s).le
+        change _ ≤ iid k s*sat k (μ.count x)
+        linarith only [a,c]
+      have upper := mul_le_mul_of_nonneg_left tail (mul_nonneg (prob_nonneg s [x]) (Nat.cast_nonneg b))
+      have endpt := mul_le_mul_of_nonneg_right small (value_nonneg f f0 (↑w:Row))
+      linarith only [upper,endpt]
+    · rw [prob_one,Multiset.count_eq_zero.mpr hx,Nat.cast_zero,zero_div,zero_mul,zero_mul,zero_mul]
+      exact mul_nonneg (iid_pos k s).le (mul_nonneg (f0 _) (value_nonneg f f0 _))
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+
+theorem factorial_pairing (b : ℕ) (lb : 8 ≤ b) :
+    (b.factorial:ℝ)^2 ≤ (b:ℝ)^(2*b)*((9/16:ℝ)^2)^b := by
+  let f (i : ℕ) : ℝ := i+1
+  have F : ∏ i ∈ range b,f i=(b.factorial:ℝ) := by
+    dsimp only [f]; exact_mod_cast prod_range_add_one_eq_factorial b
+  have rev := prod_range_reflect f b
+  have p : (b.factorial:ℝ)^2=∏ i ∈ range b,(f i*f (b-1-i)) := by rw [prod_mul_distrib,rev,F,pow_two]
+  rw [p]
+  have bound (i : ℕ) (hi : i ∈ range b) : f i*f (b-1-i) ≤ (b*(9/16:ℝ))^2 := by
+    have j := mem_range.mp hi
+    have eq : f i+f (b-1-i)=b+1 := by dsimp only [f]; exact_mod_cast (show i+1+(b-1-i+1)=b+1 by omega)
+    have big : (8:ℝ) ≤ b := by exact_mod_cast lb
+    have non : 0 ≤ f i+f (b-1-i) := by dsimp [f]; positivity
+    have sq := pow_le_pow_left₀ non (by linarith only [eq,big] : f i+f (b-1-i) ≤ 2*(b*(9/16:ℝ))) 2
+    nlinarith only [sq,sq_nonneg (f i-f (b-1-i))]
+  have z := prod_le_prod (fun i _ => by dsimp [f]; positivity : ∀ i∈range b,0 ≤ f i*f (b-1-i)) bound
+  rw [prod_const,card_range,mul_pow,mul_pow,← pow_mul] at z
+  exact z
+
+theorem tilt_sample (μ : Row) (k b : ℕ) (kp : 2 ≤ k) (bp : 0<b) (sz : μ.card=(k+2)*b) :
+    (∑ B ∈ repeatable μ b,(arrangements (leftover μ B)).card*iid k (leftover μ B))*(b:ℝ)^(2*b) ≤
+      (arrangements μ).card*iid k μ*Real.exp ((squares μ:ℝ)/(k:ℝ)^2)*(2:ℝ)^b := by
+  let f (x : ℕ) := sat k (μ.count x)
+  let g (x : ℕ) := f x^2/2
+  let keys := μ.toFinset.toList
+  let S := repeatable μ b
+  have kr : (0:ℝ)<k := by exact_mod_cast (show 0<k by omega)
+  have f0 (x : ℕ) : 0 ≤ f x := sat_nonneg k (μ.count x) kp
+  have g0 (x : ℕ) : 0 ≤ g x := by dsimp [g]; positivity
+  have small (x : ℕ) : g x ≤ 1/2 := by
+    have h := pow_le_pow_left₀ (f0 x) (sat_le_one k (μ.count x) kp) 2
+    dsimp only [g]; simpa using div_le_div_of_nonneg_right h (by norm_num : (0:ℝ) ≤ 2)
+  have sub : S ⊆ Rank.choices μ.count keys := by
+    intro B h; rw [Rank.mem_choices,show (↑(colorWord μ.count keys):Row)=μ from color_inventory μ]
+    exact (mem_options.mp (mem_filter.mp h).1).1
+  have gs : 2*(keys.map g).sum ≤ (squares μ:ℝ)/(k:ℝ)^2 := by
+    dsimp only [keys]; rw [Finset.sum_map_toList,mul_sum]
+    unfold squares; push_cast; rw [sum_div]
+    apply sum_le_sum; intro x _
+    have h := pow_le_pow_left₀ (f0 x) (sat_small k (μ.count x) kp) 2
+    rw [div_pow] at h; linarith only [h]
+  have total : ∑ B ∈ S,value g B ≤ Real.exp ((squares μ:ℝ)/(k:ℝ)^2) :=
+    (sum_le_sum_of_subset_of_nonneg sub (fun B _ _ => value_nonneg g g0 B)).trans ((choice_exp μ.count g keys g0 small).trans (Real.exp_le_exp.mpr gs))
+  have point (B : Row) (mem : B ∈ S) :
+      ((arrangements (leftover μ B)).card*iid k (leftover μ B))*(b:ℝ)^(2*b) ≤
+        ((arrangements μ).card*iid k μ)*value g B*(2:ℝ)^b := by
+    obtain ⟨o,fit⟩ := mem_filter.mp mem
+    have bc := (mem_options.mp o).2
+    let w := B.toList++B.toList
+    have inv : (↑w:Row)=B+B := by change (↑B.toList:Row)+(↑B.toList:Row)=_; simp
+    have len : w.length=2*b := by simp [w,bc]; omega
+    have h := tilted_word μ μ w k b kp bp le_rfl (by rw [len,sz]; nlinarith)
+    rw [prob,inv,if_pos fit,len] at h
+    change _ ≤ iid k μ*value f (B+B) at h
+    have a : value f (B+B)=value f B^2 := by simp [value,pow_two]
+    have v := value_scale f 2 B
+    change value g B=_ at v
+    rw [bc,eq_div_iff (by positivity)] at v
+    rw [a,← v] at h
+    have A : (0:ℝ)<(arrangements μ).card := by exact_mod_cast arr_positive μ
+    dsimp only [leftover]; field_simp at h; linarith only [h]
+  have H := sum_le_sum point
+  rw [← sum_mul,← sum_mul,← mul_sum] at H
+  apply H.trans
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left total (mul_nonneg (Nat.cast_nonneg _) (iid_pos ..).le)) (by positivity)
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+
+theorem exp_small : Real.exp (3/256) ≤ (33:ℝ)/32 := by
+  have g := Real.add_one_le_exp (-(3/256:ℝ))
+  rw [Real.exp_neg] at g
+  have V := mul_le_mul_of_nonneg_right g (Real.exp_pos (3/256:ℝ)).le
+  rw [inv_mul_cancel₀ (Real.exp_pos _).ne'] at V
+  linarith only [V]
+
+theorem square_sample (μ : Row) (k b : ℕ) (kp : 2 ≤ k) (lb : 8 ≤ b) (sz : μ.card=(k+2)*b)
+    (sq : 256*squares μ ≤ k^2*b) :
+    (∑ B ∈ repeatable μ b,(arrangements (leftover μ B)).card*iid k (leftover μ B))*(b.factorial:ℝ)^2 ≤
+      (arrangements μ).card*iid (k+2) μ*(2/3:ℝ)^b := by
+  have kr : (0:ℝ)<k := by exact_mod_cast (show 0<k by omega)
+  have br : (0:ℝ)<b := by exact_mod_cast (show 0<b by omega)
+  have A0 : (0:ℝ) ≤ (arrangements μ).card := Nat.cast_nonneg _
+  let S := (∑ B ∈ repeatable μ b,(arrangements (leftover μ B)).card*iid k (leftover μ B))
+  have S0 : 0 ≤ S := sum_nonneg fun _ _ => mul_nonneg (Nat.cast_nonneg _) (iid_pos ..).le
+  let a := (squares μ:ℝ)/(k:ℝ)^2
+  let c := (((↑(k+2):ℝ)-k)/((k:ℝ)*(↑(k+2):ℝ)))*(squares μ:ℝ)
+  have comp : iid k μ ≤ iid (k+2) μ*Real.exp c := iid_ratio_sq μ k (k+2) (by omega) (by omega)
+  have sR : 256*(squares μ:ℝ) ≤ (k:ℝ)^2*b := by exact_mod_cast sq
+  have da : a ≤ (b:ℝ)/256 := by apply (div_le_iff₀ (pow_pos kr _)).mpr; linarith only [sR]
+  have dc : c ≤ 2*a := by
+    dsimp only [c,a]; push_cast
+    field_simp
+    nlinarith only [mul_nonneg (Nat.cast_nonneg (α:=ℝ) (squares μ)) kr.le]
+  have ex : Real.exp c*Real.exp a ≤ (33/32:ℝ)^b := by
+    rw [← Real.exp_add]
+    apply (Real.exp_le_exp.mpr (by linarith only [da,dc] : c+a ≤ b*(3/256:ℝ))).trans
+    rw [Real.exp_nat_mul]; exact pow_le_pow_left₀ (Real.exp_pos _).le exp_small _
+  have raw := tilt_sample μ k b kp (by omega) sz
+  have base := mul_le_mul_of_nonneg_left (factorial_pairing b lb) S0
+  let h := ((9/16:ℝ)^2)^b
+  have h0 : 0 ≤ h := by dsimp [h]; positivity
+  have final := mul_le_mul_of_nonneg_right raw h0
+  have ref := mul_le_mul_of_nonneg_right comp (mul_nonneg A0
+    (mul_nonneg (Real.exp_pos a).le (mul_nonneg (by positivity : 0 ≤ (2:ℝ)^b) h0)))
+  have final' := mul_le_mul_of_nonneg_left ex (mul_nonneg (mul_nonneg A0 (iid_pos (k+2) μ).le) (mul_nonneg (by positivity : 0 ≤ (2:ℝ)^b) h0))
+  have numeric : (33/32:ℝ)^b*(2:ℝ)^b*h ≤ (2/3:ℝ)^b := by
+    dsimp only [h]; rw [← mul_pow,← mul_pow]; exact pow_le_pow_left₀ (by norm_num) (by norm_num) _
+  have top := mul_le_mul_of_nonneg_left numeric (mul_nonneg A0 (iid_pos (k+2) μ).le)
+  change S*(b:ℝ)^(2*b) ≤ (arrangements μ).card*iid k μ*Real.exp a*2^b at raw
+  change S*(b:ℝ)^(2*b)*h ≤ (arrangements μ).card*iid k μ*Real.exp a*2^b*h at final
+  change S*(b.factorial:ℝ)^2 ≤ S*((b:ℝ)^(2*b)*h) at base
+  change S*(b.factorial:ℝ)^2 ≤ _
+  linarith only [base,final,ref,final',top]
+
+theorem poly_contract (b : ℕ) (lb : 128 ≤ b) :
+    ((b:ℝ)+2)*((b:ℝ)+1)*(2*(b:ℝ)^2)*(2/3:ℝ)^b ≤ 1 := by
+  have grow (t : ℕ) (big : 128 ≤ t) :
+      ((t:ℝ)+3)*((t:ℝ)+2)*(2*((t:ℝ)+1)^2)*(2/3) ≤
+      ((t:ℝ)+2)*((t:ℝ)+1)*(2*(t:ℝ)^2) := by
+    have t0 : (128:ℝ) ≤ t := by exact_mod_cast big
+    have h : ((t:ℝ)+3)*((t:ℝ)+1)*(2/3) ≤ (t:ℝ)^2 := by
+      nlinarith only [mul_nonneg (sub_nonneg.mpr t0) (Nat.cast_nonneg (α:=ℝ) t),t0]
+    nlinarith only [mul_le_mul_of_nonneg_right h (by positivity : 0 ≤ 2*((t:ℝ)+2)*((t:ℝ)+1))]
+  induction b,lb using Nat.le_induction with
+  | base => norm_num
+  | succ t ht ih =>
+    push_cast; rw [pow_succ (2/3:ℝ) t]
+    have v := mul_le_mul_of_nonneg_right (grow t ht) (by positivity : 0 ≤ (2/3:ℝ)^t)
+    apply le_trans _ ih; linarith only [v]
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+set_option maxHeartbeats 600000 in
+/-- Ordered-to-unordered bound in the original scale, including possible repeated rows. -/
+theorem square_step (μ : Row) (k b : ℕ) (len : μ.card=(k+2)*b) (lb : 8 ≤ b) (kp : 2 ≤ k)
+    (sq : 256*squares μ ≤ k^2*b) (C : ℝ) (non : 0 ≤ C)
+    (rem : ∀ B ∈ repeatable μ b, Double.mass (leftover μ B) k b ≤ ((arrangements (leftover μ B)).card*iid k (leftover μ B))*C) :
+    Double.mass μ (k+2) b ≤ (arrangements μ).card *
+      (matrixWeight μ (k+2) b + (iid (k+2) μ*((k:ℝ)+2)*((k:ℝ)+1)*C)*
+        (2/3:ℝ)^b) := by
+  let P := repeatable μ b
+  let J : ℝ := ((k:ℝ)+2)*((k:ℝ)+1)*(b.factorial:ℝ)^2
+  have j0 : 0 ≤ J := by unfold J; positivity
+  have link : scale (k+2) b = scale k b*J := by
+    unfold scale J; rw [Nat.factorial_succ (k+1),Nat.factorial_succ k,pow_add]; push_cast; ring
+  have sum : ((racks μ (k+2) b).card : ℝ) ≤ (fresh μ (k+2) b).card +
+      ∑ B ∈ P, ((racks (leftover μ B) k b).card:ℝ) := by exact_mod_cast repeated_step μ k b
+  have lowsum : (∑ B ∈ P, ((racks (leftover μ B) k b).card:ℝ))*scale (k+2) b ≤
+      (∑ B ∈ P, ((arrangements (leftover μ B)).card*iid k (leftover μ B)))*J*C := by
+    rw [link]
+    calc
+      _ = (∑ B ∈ P, Double.mass (leftover μ B) k b)*J := by
+        rw [sum_mul,sum_mul]; apply sum_congr rfl; intro B _; unfold Double.mass; ring
+      _ ≤ (∑ B ∈ P, ((arrangements (leftover μ B)).card*iid k (leftover μ B))*C)*J :=
+        mul_le_mul_of_nonneg_right (sum_le_sum rem) j0
+      _ = _ := by rw [← sum_mul]; ring
+  have sample := square_sample μ k b kp lb len sq
+  have bound : (∑ B ∈ P, ((arrangements (leftover μ B)).card*iid k (leftover μ B)))*J ≤
+      (arrangements μ).card*iid (k+2) μ*((k:ℝ)+2)*((k:ℝ)+1)*(2/3:ℝ)^b := by
+    have h := mul_le_mul_of_nonneg_left sample (by positivity : 0 ≤ ((k:ℝ)+2)*((k:ℝ)+1))
+    dsimp only [J,P]; linarith only [h]
+  apply (mul_le_mul_of_nonneg_right sum (by unfold scale; positivity : (0:ℝ) ≤ scale (k+2) b)).trans
+  rw [add_mul,mul_add]
+  apply add_le_add (fresh_matrix μ _ b len)
+  apply lowsum.trans
+  apply (mul_le_mul_of_nonneg_right bound (by positivity : 0 ≤ C)).trans_eq
+  ring
+
+
+
+theorem mass_basic (μ : Row) (k b : ℕ) (len : μ.card=k*b) (kb : k ≤ b) :
+    Double.mass μ k b ≤ (arrangements μ).card*matrixWeight μ k b*(b:ℝ)^k := by
+  have l : μ.toList.length=k*b := by simpa using len
+  have e := weighted_identity μ.toList k b l
+  rw [Multiset.coe_toList] at e
+  have re : Double.mass μ k b = ∑ w ∈ arrangements μ,
+      ((denom (inventory (cut b k w))*rowDen (inventory (cut b k w)):ℕ):ℝ) := by
+    unfold Double.mass scale racks; exact_mod_cast e.symm
+  rw [re,← weight_normalization μ k b len,sum_mul]
+  apply sum_le_sum; intro w hw
+  have pp := partitions_cut μ.toList k b l (by simpa using hw)
+  obtain ⟨total,num,sz⟩ := (equal_iff ..).mp pp
+  rw [Multiset.coe_toList] at total
+  let q := inventory (cut b k w)
+  have fit (B : Row) : q.count B ≤ b := (Multiset.count_le_card B q).trans (num.trans_le kb)
+  have z := denom_cap q b fit
+  rw [num] at z
+  exact_mod_cast (by simpa [mul_comm] using Nat.mul_le_mul_right (rowDen q) z :
+    denom q*rowDen q ≤ rowDen q*b^k)
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Finset Minority Minority.Double Minority.General Minority.Rank
+
+theorem square_transfer (K k b : ℕ) (base : 128 ≤ K) (start : K ≤ k) (kb : k ≤ b)
+    (μ : Row) (sz : μ.card=k*b) (sq : 256*squares μ ≤ K^2*b) :
+    Double.mass μ k b ≤ (arrangements μ).card*iid k μ*(1+(b:ℝ)^(2*K+2-k)) := by
+  induction k using Nat.strong_induction_on generalizing μ with
+  | h k ih =>
+    have kp : 0<k := by omega
+    have bp : 0<b := by omega
+    have br : (1:ℝ) ≤ b := by exact_mod_cast bp
+    by_cases small : k < K+2
+    · apply (mass_basic μ k b sz kb).trans
+      apply mul_le_mul (mul_le_mul_of_nonneg_left (iid_upper μ k b kp sz) (by positivity)) _ (by positivity) (mul_nonneg (Nat.cast_nonneg _) (iid_pos k μ).le)
+      have h := pow_le_pow_right₀ br (show k ≤ 2*K+2-k by omega)
+      linarith only [h]
+    obtain ⟨j,rfl⟩ : ∃ j,k=j+2 := ⟨k-2,by omega⟩
+    have next : K ≤ j := by omega
+    have jl : 2 ≤ j := by omega
+    let B := 1+(b:ℝ)^(2*K+2-j)
+    let T := (b:ℝ)^(2*K+2-(j+2))
+    have rem (a : Row) (ha : a∈repeatable μ b) :
+        Double.mass (leftover μ a) j b ≤ (arrangements (leftover μ a)).card*iid j (leftover μ a)*B := by
+      obtain ⟨opt,fit⟩ := mem_filter.mp ha
+      have len : (leftover μ a).card=j*b := by rw [leftover,Multiset.card_sub fit,Multiset.card_add,(mem_options.mp opt).2,sz,Nat.add_mul]; omega
+      exact ih j (by omega) next (by omega) _ len ((Nat.mul_le_mul_left _ (squares_mono (tsub_le_self : leftover μ a ≤ μ))).trans sq)
+    have S := square_step μ j b sz (by omega) jl (sq.trans (Nat.mul_le_mul_right b (Nat.pow_le_pow_left next 2))) B (by dsimp [B]; positivity) rem
+    have v := poly_contract b (by omega)
+    let x := (((j:ℝ)+2)*((j:ℝ)+1))*(2/3:ℝ)^b
+    have x0 : 0 ≤ x := by dsimp [x]; positivity
+    have contract : x*(2*(b:ℝ)^2) ≤ 1 := by
+      have sb : (j:ℝ) ≤ b := by exact_mod_cast (show j ≤ b by omega)
+      have P : ((j:ℝ)+2)*((j:ℝ)+1) ≤ ((b:ℝ)+2)*((b:ℝ)+1) := by gcongr
+      have f := mul_le_mul_of_nonneg_right P (by positivity : 0 ≤ (2*(b:ℝ)^2)*(2/3:ℝ)^b)
+      dsimp only [x]; linarith only [v,f]
+    have a := absorb_tail b K j bp
+    have c : x*B ≤ T := calc
+      _ ≤ x*(2*(b:ℝ)^2*T) := mul_le_mul_of_nonneg_left a x0
+      _ = (x*(2*(b:ℝ)^2))*T := (mul_assoc ..).symm
+      _ ≤ 1*T := mul_le_mul_of_nonneg_right contract (by dsimp [T]; positivity)
+      _ = T := one_mul _
+    apply S.trans
+    rw [mul_assoc ((arrangements μ).card:ℝ) (iid (j+2) μ)]
+    apply mul_le_mul_of_nonneg_left _ (by positivity)
+    have J := iid_upper μ (j+2) b (by omega) sz
+    have r := mul_le_mul_of_nonneg_left c (iid_pos (j+2) μ).le
+    dsimp only [x,T] at r; linarith only [J,r]
+
+end Minority.Cycles
+
+namespace Minority.Cycles
+open Minority Minority.Double Minority.General Minority.Rank OMA.S_mo_295408
+
+/-- The maximum frequency can be replaced by the mean frequency seen by a random entry. -/
+theorem square_all (d n m : ℕ) (xs : List ℕ) (hd : 1 ≤ d) (big : 512+2048*d ≤ n)
+    (lt : n < m) (len : xs.length=n*m) (sq : squares (↑xs:Row) ≤ n*m*d) :
+    countPartitions xs n m ≤ countPartitions xs m n := by
+  let μ : Row := ↑xs
+  have sz : μ.card=n*m := len
+  have rev : μ.card=m*n := by rw [sz,Nat.mul_comm]
+  have np : (0:ℝ) < n := by exact_mod_cast (show 0<n by omega)
+  have mp : (0:ℝ) < m := by exact_mod_cast (show 0 < m by omega)
+  let K := (n-2)/2
+  have kb : 128 ≤ K := by dsimp only [K]; omega
+  have kn : K ≤ n := by dsimp only [K]; omega
+  have rest : 2*K+2-n=0 := by dsimp only [K]; omega
+  have nk : n ≤ 3*K := by dsimp only [K]; omega
+  have kd : 768*d ≤ K := by dsimp only [K]; omega
+  have cap : 256*squares μ ≤ K^2*m := by
+    have p := Nat.mul_le_mul nk kd
+    have u : 256*n*d ≤ K^2 := by nlinarith only [p]
+    nlinarith only [Nat.mul_le_mul_right m u,sq]
+  have up := square_transfer K n m kb kn lt.le μ sz cap
+  rw [rest,pow_zero] at up
+  have so : squares μ ≤ m*n*d := by simpa only [Nat.mul_comm n m] using sq
+  have lo := iid_lower_sq μ m n d (by omega) (by omega) hd (by omega) (by omega) rev so
+  have adj := iid_ratio_sq μ n m (by omega) lt.le
+  have rate : (((m:ℝ)-n)/((n:ℝ)*m))*(squares μ:ℝ) ≤ ((m:ℝ)-n)*d := by
+    have h : (squares μ:ℝ) ≤ (n:ℝ)*m*d := by exact_mod_cast sq
+    rw [div_mul_eq_mul_div,div_le_iff₀ (mul_pos np mp)]
+    nlinarith only [mul_le_mul_of_nonneg_left h (sub_nonneg.mpr (by exact_mod_cast lt.le : (n:ℝ) ≤ m))]
+  have switch := adj.trans (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr rate) (iid_pos m μ).le)
+  have R := linear_ratio n m d lt (by omega)
+  rw [Real.exp_add] at R
+  have scale := (mass_bounds μ m n μ.card rev (by omega) (fun x => Multiset.count_le_card x μ)).1
+  have r0 : 0 ≤ factRatio n m := by unfold factRatio; positivity
+  have A0 : (0:ℝ) ≤ (arrangements μ).card := Nat.cast_nonneg _
+  have J0 : 0 ≤ matrixWeight μ m n := by unfold matrixWeight; positivity
+  have source : Double.mass μ n m ≤ Double.mass μ m n*factRatio n m := by
+    apply le_trans _ (mul_le_mul_of_nonneg_right scale r0)
+    have h := mul_le_mul_of_nonneg_right lo (Real.exp_pos (((m:ℝ)-n)*d)).le
+    have step := mul_le_mul_of_nonneg_left (switch.trans h) A0
+    have rhs := mul_le_mul_of_nonneg_left R (mul_nonneg A0 J0)
+    linarith only [up,step,rhs]
+  have orig (a b : ℕ) : countPartitions xs a b=(racks μ a b).card := by
+    unfold countPartitions; congr 1; ext q; rw [equal_iff,mem_racks]
+  rw [orig,orig]
+  exact transpose_relative μ n m (by omega) lt source
+
+end Minority.Cycles
+
 theorem OMA.solution : OMA.R_mo_295408_R1_H2_R2.H1 := by
-  intro d n m xs hd lt len cap range
-  rcases range with large | ⟨hn,far⟩ | test
+  intro d n m xs hd lt len range
+  rcases range with ⟨cap,large|⟨hn,far⟩⟩ | ⟨sq,large⟩ | test
   · exact Minority.Cycles.linear_all d n m xs hd large lt len cap
   · exact Minority.General.bounded_far xs n m d hn lt hd len cap far
+  · exact Minority.Cycles.square_all d n m xs hd large lt len (by simpa [Minority.Cycles.squares] using sq)
   · exact Minority.General.profile_criterion xs n m len (by omega) (by simpa [Minority.Double.denom] using test)
