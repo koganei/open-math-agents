@@ -1,0 +1,107 @@
+statement.lean: OK
+reductions/mo-464686.R1.H2.R1.lean: OK
+reductions/mo-464686.R1.lean: OK
+proofs/mo-464686.R1.H1.lean: OK
+proofs/mo-464686.R1.H2.R1.H1.lean: OK
+proofs/mo-464686.R1.H2.R1.H2.lean: OK
+proofs/mo-464686.R1.H2.R1.H3.lean: OK
+proofs/mo-464686.R1.H3.lean: OK
+proofs/mo-464686.R1.H4.lean: OK
+Checking OMAStatements/S_mo_464686
+/tmp/tmp.uwci1Too0o/OMAStatements/S_mo_464686.lean:90:8: warning: declaration uses `sorry`
+Checking OMAReductions/R_mo_464686_R1
+Checking OMAReductions/R_mo_464686_R1_H2_R1
+Checking CookSource
+Checking ColorTable
+Checking SwapCorrect
+Checking Verifier
+Checking Clock
+Checking Routing
+Checking Conclusion
+'SwapsCheck.formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.table' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.routing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.sourceHard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.member' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.clock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SwapsCheck.npComplete' depends on axioms: [propext, Classical.choice, Quot.sound]
+SwapsCheck.npComplete : OMA.S_mo_464686.NPComplete OMA.S_mo_464686.swapLanguage
+Checking Efficient
+'SwapsCheck.efficient_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+SwapsCheck.efficient_iff : EfficientlySolvable ↔ ∀ (L : OMA.S_mo_464686.Language), InP L ↔ OMA.S_mo_464686.InNP L
+The complete registered theorem checks with the three standard axioms.
+12 feasible and 29 infeasible cubic tables, including 9 rejections with valid row seeds.
+41 table inputs, 46189 optional-switch output bits, 18101714 compulsory output bits with complete verified schedules.
+Lean matched all 46189 optional-switch output bits for 41 cubic tables.
+ThreeAction.lean: OK
+ThreeBlocks.lean: OK
+ThreeBoard.lean: OK
+ThreeConclusion.lean: OK
+ThreeCost.lean: OK
+ThreeCycle.lean: OK
+ThreeDegree.lean: OK
+ThreeEdges.lean: OK
+ThreeIff.lean: OK
+ThreeLayout.lean: OK
+ThreeNumeric.lean: OK
+ThreePorts.lean: OK
+ThreeRun.lean: OK
+ThreeStage.lean: OK
+ThreeTests.lean: OK
+ThreeVerify.lean: OK
+Private.lean: OK
+PrivateLift.lean: OK
+PrivateWords.lean: OK
+PrivateCost.lean: OK
+TwoColors.lean: OK
+BiVerify.lean: OK
+BiConclusion.lean: OK
+BiTests.lean: OK
+bi_cases.py: OK
+Checking ThreeStage
+Checking ThreeAction
+Checking ThreeRun
+Checking ThreeEdges
+Checking ThreeCycle
+Checking ThreeIff
+Checking ThreeLayout
+Checking ThreeNumeric
+Checking ThreeCost
+Checking ThreePorts
+Checking ThreeDegree
+Checking ThreeBoard
+Checking ThreeVerify
+Checking ThreeConclusion
+'OrderedSwaps.Network.compress' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Network.typed3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Network.local_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Network.written_sparse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Cost.Layout.sizes' depends on axioms: [propext, Quot.sound]
+'OrderedSwaps.Words.correct3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Subcubic.member' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Subcubic.hard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Subcubic.npComplete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Subcubic.efficient_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+OrderedSwaps.Subcubic.npComplete : NPComplete simpleLanguage
+Checking Private
+Checking PrivateLift
+Checking PrivateWords
+Checking PrivateCost
+Checking TwoColors
+Checking BiVerify
+Checking BiConclusion
+'OrderedSwaps.Private.equivalence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Private.extend_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Private.bipartite_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Private.output_bi' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Private.hard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Bipartite.check_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Bipartite.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Bipartite.member' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Bipartite.npComplete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OrderedSwaps.Bipartite.efficient_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+OrderedSwaps.Bipartite.npComplete : NPComplete language
+Lean matched 564 private-switch outputs and 11128964 final bits.
+Lean matched 197 accepting and 1162 rejecting two-color witness tests.
+NP-completeness verified for simple bipartite graphs of maximum degree three.

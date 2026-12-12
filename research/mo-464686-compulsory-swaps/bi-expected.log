@@ -1,0 +1,3 @@
+Python exhausted the optional choices in both encodings for 137 yes and 427 no instances.
+Lean matched 564 private-switch outputs and 11128964 final bits.
+Lean matched 197 accepting and 1162 rejecting two-color witness tests.

@@ -4,6 +4,8 @@
 
 The order condition is important. In the known optional-switch problem a solver selects a subsequence and must respect the given order. Here the solver must use the entire list and chooses its order. [Garey, Johnson, Miller and Papadimitriou, p. 224](https://www.cs.cmu.edu/~glmiller/Publications/Papers/GJMP80.pdf) proved hardness of the optional problem. See also [Aaronson, Bouland, Kuperberg and Mehraban, Appendix H](https://arxiv.org/abs/1610.06646). This proof derives optional hardness inside Lean so neither paper enters the proof as an assumption.
 
+**Bounded degree.** [The stronger result and replay](SUBCUBIC.md) prove NP-completeness in Lean even for simple bipartite swap graphs of maximum degree three. The same note gives an elementary algorithm for maximum degree two.
+
 ## Reproduce the complete result
 
 From this directory with Lean 4.33.1 and the project’s matching Mathlib cache, run both commands. If the cache lives outside the initialized checkout, set `OMA_FC` to the directory containing the Lean project.
