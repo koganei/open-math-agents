@@ -1,0 +1,6 @@
+2 2 uniform 6 {'deeper': 0, 'long': 1, 'quiet': 0, 'quiet_deeper': 0, 'rules': 16, 'scaling': 16, 'yes': 13}
+2 3 uniform 5 {'deeper': 0, 'long': 6, 'quiet': 0, 'quiet_deeper': 0, 'rules': 64, 'scaling': 64, 'yes': 54}
+3 2 uniform 6 {'deeper': 0, 'long': 36, 'quiet': 0, 'quiet_deeper': 0, 'rules': 729, 'scaling': 729, 'yes': 576}
+2 3 at most 5 {'deeper': 0, 'long': 7, 'quiet': 29, 'quiet_deeper': 0, 'rules': 225, 'scaling': 131, 'yes': 102}
+3 2 at most 6 {'deeper': 0, 'long': 43, 'quiet': 395, 'quiet_deeper': 0, 'rules': 2197, 'scaling': 1399, 'yes': 1049}
+4 2 at most 5 {'deeper': 0, 'long': 3505, 'quiet': 24435, 'quiet_deeper': 0, 'rules': 194481, 'scaling': 104517, 'yes': 79232}
