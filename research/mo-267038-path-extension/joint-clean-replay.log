@@ -1,0 +1,22 @@
+patching file CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/AndOr.lean
+patching file CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition.lean
+patching file CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CircuitSAT.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorTransitionDispatchMuxInvocationLabelSourceRows.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorValidityRowIndices.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Tableau.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/InputShapeController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/Stack.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/SuffixOr.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/TransitionController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveInput.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveOutput.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveRows.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveSimulation.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/VerifierTailController.lean
+patching file CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/SatTo3CNFSat.lean
+17 compatibility diffs checked against the pinned sources.
+695 required modules
+695 compiled, 0 failed, 0 downstream
+'PathExtension.project_np_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.project_hardness' depends on axioms: [propext, Classical.choice, Quot.sound]

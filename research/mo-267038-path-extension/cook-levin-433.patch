@@ -1,0 +1,343 @@
+--- a/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/AndOr.lean
++++ b/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/AndOr.lean
+@@ -427,5 +427,5 @@
+     cases l
+     · simp [TM2.step] at h
+-      exact h rfl
++
+     · cases hcl
+   · intro hcl
+@@ -443,5 +443,5 @@
+     cases l
+     · simp [TM2.step] at h
+-      exact h rfl
++
+     · cases hcl
+   · intro hcl
+@@ -461,5 +461,5 @@
+       exact hc₁ rfl
+   | some l₁ =>
+-      simp [FinTM2.step, TM2.step, mapCfg₁]
++
+       change some (TM2.stepAux (mapStmt₁ M₁ M₂ (M₁.tm.m l₁)) (v, M₂.tm.initialState, AndOrSt.initial)
+           (stk M₁ M₂ S₁ S₂)) =
+@@ -477,5 +477,5 @@
+       exact hc₂ rfl
+   | some l₂ =>
+-      simp [FinTM2.step, TM2.step, mapCfg₂]
++
+       change some (TM2.stepAux (mapStmt₂ M₁ M₂ (M₂.tm.m l₂)) (M₁.tm.initialState, v, AndOrSt.initial)
+           (stk M₁ M₂ S₁ S₂)) =
+@@ -540,5 +540,5 @@
+         rw [update_self M₁ M₂ tmpK T ht]
+       simp [andOrMachine, andOrProgram, extraProgram, flip, hhead, htail]
+-      rw [hcollapse]
++      exact ht
+   | cons a x' ih =>
+       have hhead : (S inK).head? = some (M₁.inputAlphabet.invFun a) := by rw [h]; simp
+--- a/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition.lean
++++ b/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition.lean
+@@ -412,5 +412,5 @@
+       by_cases h : k = (h2.tm).k₀
+       · subst k
+-        simp [stk₂]
++        simp [Turing.TM2.stepAux, stk₂]
+         rw [← List.map_cons]
+         exact (congrArg
+@@ -418,5 +418,5 @@
+           (update_stk₂_inl h1 h2 S (f v :: S (h2.tm).k₀))).trans
+           (ih v (Function.update S (h2.tm).k₀ (f v :: S (h2.tm).k₀)))
+-      · simp [stk₂, h]
++      · simp [Turing.TM2.stepAux, stk₂, h]
+         rw [update_stk₂_inr h1 h2 S k h (f v :: S k)]
+         exact ih v (Function.update S k (f v :: S k))
+@@ -426,7 +426,7 @@
+       by_cases h : k = (h2.tm).k₀
+       · subst k
+-        simp [stk₂, list_head?_map, convIn_convOut]
++        simp [Turing.TM2.stepAux, stk₂, list_head?_map, convIn_convOut]
+         exact ih (f v (S (h2.tm).k₀).head?) S
+-      · simp [stk₂, h]
++      · simp [Turing.TM2.stepAux, stk₂, h]
+         exact ih (f v (S k).head?) S
+   | pop k f q ih =>
+@@ -435,5 +435,5 @@
+       by_cases h : k = (h2.tm).k₀
+       · subst k
+-        simp [stk₂, list_head?_map, convIn_convOut]
++        simp [Turing.TM2.stepAux, stk₂, list_head?_map, convIn_convOut]
+         have htail : (List.map (convOut h1 h2) (S (h2.tm).k₀)).tail =
+             List.map (convOut h1 h2) ((S (h2.tm).k₀).tail) :=
+@@ -448,5 +448,5 @@
+           hstack).trans
+           (ih (f v (S (h2.tm).k₀).head?) (Function.update S (h2.tm).k₀ ((S (h2.tm).k₀).tail)))
+-      · simp [stk₂, h]
++      · simp [Turing.TM2.stepAux, stk₂, h]
+         rw [update_stk₂_inr h1 h2 S k h (S k).tail]
+         exact ih (f v (S k).head?) (Function.update S k (S k).tail)
+@@ -496,5 +496,5 @@
+     cases l
+     · exact (hcl rfl).elim
+-    · simp [Turing.TM2.step]
++    · simp [Turing.TM2.step] <;> exact Option.some_ne_none _
+ 
+ /-- `h2`'s step is non-`none` exactly on non-halted configurations. -/
+@@ -512,5 +512,5 @@
+     cases l
+     · exact (hcl rfl).elim
+-    · simp [Turing.TM2.step]
++    · simp [Turing.TM2.step] <;> exact Option.some_ne_none _
+ 
+ /-- The combined step simulates `h1` on every non-halted configuration. -/
+@@ -821,5 +821,5 @@
+         by_cases h : k' = (h1.tm).k₀
+         · subst k'
+-          simp [mapCfg₁, stk₁, compk₀, compInputAlphabet, initList]
++          simp [mapCfg₁, stk₁, compk₀, compInputAlphabet, initList] <;> rfl
+         · have hl : (initList (h1.tm) (List.map h1.inputAlphabet.invFun (eα a))).stk k' = [] :=
+             initList_stk_of_ne (h1.tm) h (List.map h1.inputAlphabet.invFun (eα a))
+@@ -903,5 +903,11 @@
+           · subst k'
+             simp [mapCfg₂, stk₂, compk₁, h, haltList]
++            have transport : CompΓ h1 h2 (compk₁ h1 h2) = (h1.tm).Γ (h1.tm).k₁ := by simp [compk₁,h]
++            change _ = cast (congrArg List transport) (List.map (compOutputAlphabet h1 h2).invFun (eγ (g (f a))))
++            rw [cast_congrArg_List_map,List.map_map]
++            apply List.map_congr_left
+             intro a₁ _
++            change convOut h1 h2 (cast (congrArg (h2.tm).Γ h.symm) (h2.outputAlphabet.invFun a₁)) = cast transport ((compOutputAlphabet h1 h2).invFun a₁)
++            rw [cast_congrArg_eq_ndrec]
+             exact (compOutputAlphabet_invFun_reuse h1 h2 h a₁).symm
+           · simp [mapCfg₂, stk₂, compk₁, h, hk, haltList]
+@@ -925,4 +931,8 @@
+               exact fun h₀ => h h₀.symm
+             simp [mapCfg₂, stk₂, compk₁, h, hk0, haltList]
++            have transport : CompΓ h1 h2 (compk₁ h1 h2) = (h2.tm).Γ (h2.tm).k₁ := by simp [compk₁,h]
++            change _ = cast (congrArg List transport) (List.map (compOutputAlphabet h1 h2).invFun (eγ (g (f a))))
++            rw [cast_congrArg_List_map,List.map_map]
++            apply List.map_congr_left
+             intro a₁ _
+             exact (compOutputAlphabet_invFun_no_reuse h1 h2 h a₁)
+--- a/CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean
++++ b/CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean
+@@ -203,5 +203,5 @@
+           · simp [Function.update, h1, h2]
+       simp [Sstep, prjMachine, prog, flip, hhead, htail]
+-      rw [hcollapse]
++
+   | cons a ys' ih =>
+       have hhead : (S PrjK.input).head? = some (some a) := by
+@@ -260,5 +260,5 @@
+           · simp [Function.update, h1, h2]
+       simp [Sstep, prjMachine, prog, flip, hhead, htail]
+-      rw [hcollapse]
++
+   | cons a ys' ih =>
+       have hhead : (S PrjK.temp).head? = some a := by
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CircuitSAT.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CircuitSAT.lean
+@@ -2151,5 +2151,5 @@
+   rw [htot]
+   rw [htop]
+-  rfl
++
+ 
+ -- one gate `const b` at index `i`: emit `lit b` and bump the counter
+@@ -2215,5 +2215,5 @@
+   rw [htot]
+   rw [htop]
+-  rfl
++
+ 
+ -- one gate `not` at index `i`: emit `not (wire i+1)` and bump the counter
+@@ -2299,5 +2299,5 @@
+   rw [htot]
+   rw [htop]
+-  rfl
++
+ 
+ -- one gate `and` at index `i`: emit `(wire i+1) ∧ (wire i)` and bump the counter
+@@ -2404,5 +2404,5 @@
+   rw [htot]
+   rw [htop]
+-  rfl
++
+ 
+ -- one gate `or` at index `i`: emit `(wire i+1) ∨ (wire i)` and bump the counter
+@@ -2509,5 +2509,5 @@
+   rw [htot]
+   rw [htop]
+-  rfl
++
+ 
+ -- the reversed gate-formula list for a cons splits into the suffix and this gate
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorTransitionDispatchMuxInvocationLabelSourceRows.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorTransitionDispatchMuxInvocationLabelSourceRows.lean
+@@ -57,5 +57,5 @@
+     affineUnaryTripleProgressionRowsFrom,
+     affineUnaryTripleRowValues]
+-  rfl
++
+ 
+ private theorem affineMuxInvocationSingletonSegments_tail_sourceFrames
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorValidityRowIndices.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorValidityRowIndices.lean
+@@ -51,5 +51,5 @@
+       (verifierValidityRowFramesByLength W input.length).length =
+         tableauRowCount ((verifierHorizon W).eval input.length) := by
+-    simp [verifierValidityRowFramesByLength, arithmeticValidityRowFrames]
++    simp [verifierValidityRowFramesByLength, arithmeticValidityRowFrames, tableauRowCount]
+   rw [hlength]
+   simp [verifierValidityRowIndexFrames, exactPolynomialUnaryIndexFrames]
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Tableau.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Tableau.lean
+@@ -200,5 +200,5 @@
+       cfgStackBitOffset tm H k + (cfgStackLocalEquivFin tm H k i).val := by
+   simp [cfgStacksEquivFin, cfgStackBitOffset, finSigmaFinEquiv_apply]
+-  congr
++
+ 
+ /-- Canonical finite numbering of all row coordinates.
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/InputShapeController.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/InputShapeController.lean
+@@ -394,5 +394,5 @@
+             have hlabels := congrArg (fun cfg => cfg.label) hdb
+             simp [hdlabel, hb] at hlabels
+-            exact htarget (Option.some.inj hlabels.symm)
++            exact htarget hlabels.symm
+         | succ n =>
+             rw [Function.iterate_succ_apply, hstep] at h
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/Stack.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/Stack.lean
+@@ -742,5 +742,5 @@
+       List.map_replicate, List.map_nil, List.nil_append, Option.map_some,
+       Option.map_none]
+-    rfl
++
+   have htargetLift : liftMaskCfg tail target =
+       affineStackMaskCoreExitCfg tail
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/SuffixOr.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/SuffixOr.lean
+@@ -58,5 +58,5 @@
+       start + count := by
+   induction count generalizing base with
+-  | zero => simp [suffixOrGateTrace]
++  | zero => rfl
+   | succ count ih =>
+       rw [List.range'_succ]
+@@ -70,5 +70,5 @@
+       [.const false] ++ AffineSuffixOr.chunksFrom start base count := by
+   induction count generalizing base with
+-  | zero => simp [suffixOrGateTrace, AffineSuffixOr.chunksFrom]
++  | zero => rfl
+   | succ count ih =>
+       rw [List.range'_succ]
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/TransitionController.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/TransitionController.lean
+@@ -617,5 +617,5 @@
+             have hlabels := congrArg (fun cfg => cfg.label) hdb
+             simp [hdlabel, hb] at hlabels
+-            exact htarget (Option.some.inj hlabels.symm)
++            exact htarget hlabels.symm
+         | succ n =>
+             rw [Function.iterate_succ_apply, hstep] at h
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveInput.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveInput.lean
+@@ -97,7 +97,7 @@
+       by_cases hnonempty : Nonempty Γ
+       · simp [machine, program, extraProgram, flip, hnonempty, hhead, htail]
+-        rw [hcollapse]
++        exact htemp
+       · simp [machine, program, extraProgram, flip, hnonempty, hhead, htail]
+-        rw [hcollapse]
++        exact htemp
+   | cons symbol rest ih =>
+       have hhead : (values (inputK M₁ M₂)).head? =
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveOutput.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveOutput.lean
+@@ -52,6 +52,5 @@
+       values := update_self M₁ M₂ _ _ hleft
+   simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail]
+-  rw [hcollapse]
+-  rfl
++  exact hleft
+ 
+ /-- The reverse scratch is moved onto the real output stack, one symbol per
+@@ -88,6 +87,5 @@
+       simp [mergeCfg, restoredCfg, machine, program, extraProgram, flip,
+         hhead, htail]
+-      rw [hcollapse]
+-      rfl
++      exact houtput
+   | cons symbol rest ih =>
+       have hhead : (values (outputTempK M₁ M₂)).head? = some symbol := by
+@@ -108,5 +106,5 @@
+         simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail,
+           houtput]
+-        rfl
++
+       rw [show (symbol :: rest).length + 1 =
+           (rest.length + 1) + 1 by simp,
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveRows.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveRows.lean
+@@ -67,5 +67,5 @@
+       simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail,
+         htemp]
+-      rfl
++
+   | cons symbol rest ih =>
+       have hsymbol : symbol ≠ UnaryFrameSym.frameEnd :=
+@@ -96,5 +96,5 @@
+         simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail,
+           htemp, hsymbol]
+-        rfl
++
+       rw [show (symbol :: rest).length + 1 =
+           (rest.length + 1) + 1 by simp,
+@@ -171,5 +171,5 @@
+       simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail,
+         htemp]
+-      rfl
++
+   | cons symbol rest ih =>
+       have hsymbol : symbol ≠ UnaryFrameSym.frameEnd :=
+@@ -200,5 +200,5 @@
+         simp [mergeCfg, machine, program, extraProgram, flip, hhead, htail,
+           htemp, hsymbol]
+-        rfl
++
+       rw [show (symbol :: rest).length + 1 =
+           (rest.length + 1) + 1 by simp,
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveSimulation.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveSimulation.lean
+@@ -190,5 +190,5 @@
+   | none => exact False.elim (hcfg rfl)
+   | some label =>
+-      simp [_root_.Turing.FinTM2.step, _root_.Turing.TM2.step, mapCfg₁]
++
+       change some (_root_.Turing.TM2.stepAux
+           (mapStmt₁ M₁ M₂ (M₁.tm.m label))
+@@ -211,5 +211,5 @@
+   | none => exact False.elim (hcfg rfl)
+   | some label =>
+-      simp [_root_.Turing.FinTM2.step, _root_.Turing.TM2.step, mapCfg₂]
++
+       change some (_root_.Turing.TM2.stepAux
+           (mapStmt₂ M₁ M₂ (M₂.tm.m label))
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/VerifierTailController.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/VerifierTailController.lean
+@@ -417,5 +417,5 @@
+             have hlabels := congrArg (fun cfg => cfg.label) hdb
+             simp [hdlabel, hb] at hlabels
+-            exact htarget (Option.some.inj hlabels.symm)
++            exact htarget hlabels.symm
+         | succ n =>
+             rw [Function.iterate_succ_apply, hbadStep] at h
+--- a/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/SatTo3CNFSat.lean
++++ b/CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/SatTo3CNFSat.lean
+@@ -984,5 +984,5 @@
+       rw [hne, hiy]
+       simp [Formula.eval, numVars]
+-      rfl
++
+   | and f g ihf ihg =>
+       have hfnext : next ≥ numVars f := by simp [numVars] at hnext; omega

@@ -1,0 +1,70 @@
+{
+  "CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/AndOr.lean": [
+    "42317244ab6bb951a77feb5293eacd28865f85d8a82b79b6a276e19d127cfa18",
+    "2a11d498d7f537371ee6f14241855555896a73c1371e4d92b1f6fa67ea815485"
+  ],
+  "CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition.lean": [
+    "36252866e79e14ea4b23799afa86b66a03ad8136e964ac94b840b4e02830cbb2",
+    "4a18870763f46783750bffdf03c827df931986068c03a34aa7a3ed09af48d865"
+  ],
+  "CLRSLean/Chapter_34/Section_34_2_Polynomial_Time_Verification/PairProjection.lean": [
+    "33e4fed8ffd5827fbd79f777634b1da4e41dd42afdecbc978100018c1f07e6f3",
+    "eaab9dd5a8afb803e2e1a1e56b2d71696bc6cfd83555c25213b2c7b04839fbbc"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CircuitSAT.lean": [
+    "725c6a54906c91d551ba88083c8dde57118c7e084d53cc304ff2969e46c4f742",
+    "6794d73054c064b47755ac7989c60ecaa972266967de2d4c8f2fe43879e79281"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorTransitionDispatchMuxInvocationLabelSourceRows.lean": [
+    "ace742bdc4599ea44fac5bfbe9366f47efe4429c117b297b05be82ac0d4b04b7",
+    "0b6e3d77dc68a209d4d02ea0c2ef47fcc63eca1941a5c217ce46be1144d2b90c"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Circuitization/GeneratorValidityRowIndices.lean": [
+    "cf5d23c4ad6946cdc478c9fe9001094bdb04866c0abc43127ccc01d615960ee0",
+    "875266f8ee6eb4d051acb658bc3a3890084d2dcc5cd05b298ef4ddf2e9fc27d2"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/CookLevin/Tableau.lean": [
+    "113e4a10ba41b4ab3a881b6083489deec34e1e05e15dd627defc57d4ba6c5845",
+    "980c9587c7a3bf3e17f39c089e3a6d0b5b3e70184a390e522d404157f9398e3f"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/InputShapeController.lean": [
+    "36468938c1889efd887d44103436ab6ed57d2eb030f2a5e6231b87d7189250d2",
+    "b1928c401a6a832032ef1b9a8247e58b6a17b53c6a53068239a7631c50f2cf62"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/Stack.lean": [
+    "6a7788a0aaa6b5d193ea2874f339edd5aa5b5f8d0112c37f6ce36a2a92876db1",
+    "e4148ee88daac3c342613b04603e697d6a49bcd8a25b9479e69be515a7e85151"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/SuffixOr.lean": [
+    "1323ad5cbdae927c5af7a64609aadcf49424c647805299ed783e655de8e70fc8",
+    "4eae361f916f9e5a7a4fffb547fa3cfb18635201252cc95310d66d18176e3347"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/TransitionController.lean": [
+    "311ebe74fcc6879d590a198f025936a6782b8d4e9fe4c6c928cee643030dc802",
+    "0fe7a2faf534a7379ac6dbd0b86e7b0327c606c345c12732df282d1f2c438ad3"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveInput.lean": [
+    "a4403771034683572fd5e2a3f032b4fce73c3b8ecc2ebbfbbc7b1591fc590900",
+    "88a593777e52edb050484b302ac0e4ae607c914cfd18f011b8c33b7669122a96"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveOutput.lean": [
+    "e3a936e864234143a5e42d0d7398533f1e3d759790e32c4ab10dd29ba68c1a0a",
+    "5efead4b99a3b43071a5c85954398548aea293ab9a66b87662a822e6f407e85b"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveRows.lean": [
+    "b697bf0f698bf37f2cbeff8d4f8d77370c333539a1dd9eaea648f5e6558ae032",
+    "ddb47047c6e9b7c59eb380c7c7a92270559c0479bd69004290d8494429f1fc25"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/UnaryFrameMarkedRowParallelInterleaveSimulation.lean": [
+    "1a473c5ce3f21ea4c42d5d8187f34859c332a7aeb2c09e7771f1d2b48346c2d0",
+    "07a25479c45143ebc898558b17ddfda5bafa1309b3660a35c88d44b395b2da0a"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/PolyBuilder/VerifierTailController.lean": [
+    "4c3153f781ecc7fe0edcbb7aaf40294c81b00037d94eb38522e7a3021e1e6c8e",
+    "a470c79d56ca67913103c4cd941bb8b9ddae01dbeb5088333de1a9106dad5521"
+  ],
+  "CLRSLean/Chapter_34/Section_34_4_NP_Completeness_Proofs/SatTo3CNFSat.lean": [
+    "6820cec617ca2945243f8b177d6ea358952ae160d92ccfb500d4b1a839f9cf43",
+    "a4ebe164d642c1944b912d5ae8e27c6de2639bf0130f99c3ae2fa8c570f292de"
+  ]
+}

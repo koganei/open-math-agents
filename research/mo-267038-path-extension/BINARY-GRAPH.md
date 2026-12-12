@@ -17,3 +17,5 @@ The two checks share the source files defining the binary language. One proves `
 
 The graph-side replay compares Lean with an independent regular-expression grammar and truth tables on 65,835 binary words, including every word of length at most 15. Of these, 58,598 are malformed and 6,321 are satisfiable. It also compares every one of 488,912 entries across 115 Fiala tables with an independent constructor. [Independent binary tests](canonical_source_cases.py) · [Lean checks](CanonicalSourceCases.lean)
 
+
+The two parts now also compose directly in the project’s Lean 4.33.1 kernel. [Combined proof and reproduction](PROJECT-KERNEL.md)
