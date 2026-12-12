@@ -58,8 +58,7 @@ def cover_count(adj,prescribed):
         return sum(bits[min(u,v),max(u,v)] for u,v in zip(path,path[1:]))
     triples={triple((a,b,c,d)) for b,c in pairs for a in adj[b]-{c} for d in adj[c]-{b} if a!=d}
     active=(1<<len(pairs))-1
-    for path in set(map(tuple,prescribed)):
-        t=triple(path)
+    for t in {triple(path) for path in prescribed}:
         assert t in triples
         if active&t!=t:
             return 0
@@ -123,11 +122,37 @@ def case(n,edges,marks):
     return actual
 
 
+def samples():
+    rnd=random.Random(267038)
+    all3={(i,j) for i in range(3) for j in range(3)}
+    yield (3,all3,{})
+    for e in sorted(all3):
+        for c in range(3):yield (3,all3,{e:c})
+    for e,f in itertools.combinations(sorted(all3),2):
+        for a,b in itertools.product(range(3),repeat=2):yield (3,all3,{e:a,f:b})
+    for _ in range(60):
+        size=rnd.randrange(3,10)
+        mark=rnd.sample(sorted(all3),size)
+        yield (3,all3,{e:rnd.randrange(3) for e in mark})
+    for perm in itertools.permutations(range(4)):
+        edges={(i,j) for i in range(4) for j in range(4) if j!=perm[i]}
+        for size in [0,1,2,4,7]:
+            mark=rnd.sample(sorted(edges),size)
+            yield (4,edges,{e:rnd.randrange(3) for e in mark})
+    for n in [5,6]:
+        edges={(i,(i+j)%n) for i in range(n) for j in (0,1,3)}
+        for size in [0,1,2,4,n,2*n]:
+            mark=rnd.sample(sorted(edges),size)
+            yield (n,edges,{e:rnd.randrange(3) for e in mark})
+
+
 def main():
     small=graft.reduce_precoloring(0,[],{})
     assert from_bits(small.bits())==([],[]) and cover_count([],[])==1
+    adj = [set(range(4))-{i} for i in range(4)]
+    p = (0,1,2,3)
+    assert cover_count(adj,[p,p[::-1],p])==cover_count(adj,[p])==1
     tests=positive=negative=multiple=0
-    rnd=random.Random(267038)
     def check(n,edges,marked):
         nonlocal tests,positive,negative,multiple
         num=case(n,edges,marked)
@@ -135,26 +160,9 @@ def main():
         positive+=num>0
         negative+=num==0
         multiple+=num>1
+    for sample in samples():
+        check(*sample)
     all3={(i,j) for i in range(3) for j in range(3)}
-    check(3,all3,{})
-    for e in sorted(all3):
-        for c in range(3):check(3,all3,{e:c})
-    for e,f in itertools.combinations(sorted(all3),2):
-        for a,b in itertools.product(range(3),repeat=2):check(3,all3,{e:a,f:b})
-    for _ in range(60):
-        size=rnd.randrange(3,10)
-        mark=rnd.sample(sorted(all3),size)
-        check(3,all3,{e:rnd.randrange(3) for e in mark})
-    for perm in itertools.permutations(range(4)):
-        edges={(i,j) for i in range(4) for j in range(4) if j!=perm[i]}
-        for size in [0,1,2,4,7]:
-            mark=rnd.sample(sorted(edges),size)
-            check(4,edges,{e:rnd.randrange(3) for e in mark})
-    for n in [5,6]:
-        edges={(i,(i+j)%n) for i in range(n) for j in (0,1,3)}
-        for size in [0,1,2,4,n,2*n]:
-            mark=rnd.sample(sorted(edges),size)
-            check(n,edges,{e:rnd.randrange(3) for e in mark})
     print(f"Parsed the project bit encoding and exhaustively compared {tests} source/target pairs, with {positive} yes and {negative} no.")
     print(f"The entire solution count agreed in every case, including {multiple} instances with more than one solution.")
     print("Every marked edge adds 6 vertices, 9 net edges and one prescribed P4. Direct deletion checks found no bridges.")

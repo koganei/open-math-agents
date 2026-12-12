@@ -20,6 +20,8 @@ The registered statement by @leyanpan uses a unary vertex count, a Boolean adjac
 
 For a source with \(n\) vertices per side, Lean bounds the encoded target length by \(1+20n+640n^2\). The proof permits the marks to appear in any order.
 
+The executable Lean verifier now checks the exact transcript relation on every pair of raw words. The executable raw-word reduction has a proved linear output bound and always produces a well-formed cubic instance, including a fixed rejecting graph for malformed inputs. [Implementation, remaining work and tests](IMPLEMENTATION.md)
+
 The full NP-completeness theorem still has two open Lean obligations. H1 asks for a finite-alphabet polynomial-time TM2 implementing the stated transcript check. H2 asks for the polynomial-time machine reductions from arbitrary NP languages to the colored-triple instances. Fiala's source theorem and the usual polynomial algorithms establish those points mathematically. The project proof files do not assume Fiala through an axiom. CLRS-Lean has separate machine-level developments for composition, Cook–Levin and graph verifiers. Its encodings and stack-alphabet requirements need an explicit comparison with the registered definitions. [CLRS-Lean chapter 34](https://tanktechnology.github.io/CLRS-Lean/CLRSLean/FourthEdition/Chapter_34/) · [Verified composition](https://tanktechnology.github.io/CLRS-Lean/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition/)
 
 ## Reproduce

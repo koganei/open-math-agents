@@ -1341,6 +1341,382 @@ end
 end PathExtension
 
 
+namespace PathExtension
+open OMA.S_mo_267038
+
+def readHeader : List Bool → Option (ℕ × List Bool)
+  | [] => none
+  | false::tail => some (0,tail)
+  | true::tail => (readHeader tail).map fun (n,rest) => (n+1,rest)
+
+theorem read_header (n : ℕ) (tail : List Bool) :
+    readHeader (List.replicate n true++false::tail)=some (n,tail) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ,readHeader,ih]
+
+def blocks {α : Type} (width : ℕ) : ℕ → List α → List (List α)
+  | 0,_ => []
+  | k+1,word => word.take width :: blocks width k (word.drop width)
+
+theorem blocks_flat {α β : Type} (l : List α) (f : α → List β) (k : ℕ) (size : ∀ a,(f a).length=k)
+    (tail : List β) : blocks k l.length (l.flatMap f++tail)=l.map f := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp only [List.length_cons,List.flatMap_cons,List.append_assoc,blocks,
+      List.take_left' (size a),List.drop_left' (size a),ih,List.map_cons]
+
+def findLabel (n : ℕ) (word : List Bool) : Option (Fin n) :=
+  (List.finRange n).find? fun i => ((List.finRange n).map fun j => decide (j=i)) == word
+
+theorem find_label {n} (v : Fin n) : findLabel n (bitLabel v)=some v := by
+  let test (i : Fin n) := bitLabel i == bitLabel v
+  change (List.finRange n).find? test=some v
+  have ok : ((List.finRange n).find? test).isSome :=
+    List.find?_isSome.mpr ⟨v,by simp,by simp [test]⟩
+  cases h : (List.finRange n).find? test with
+  | none => simp [h] at ok
+  | some w =>
+    have found : test w := List.find?_some h
+    have hv : w=v := label_inj (beq_iff_eq.mp found)
+    rw [hv]
+
+def parsePath (n : ℕ) (word : List Bool) : Option (Fin 4 → Fin n) := do
+  let [x,y,z,t] ← (blocks n 4 word).mapM (findLabel n) | none
+  return ![x,y,z,t]
+
+theorem parse_path {n} (p : Fin 4 → Fin n) : parsePath n (bitPath p)=some p := by
+  have split : blocks n 4 (bitPath p)=(List.finRange 4).map (fun i => bitLabel (p i)) := by
+    simpa [bitPath] using blocks_flat (List.finRange 4) (fun i => bitLabel (p i)) n (by simp [bitLabel]) []
+  have four : List.finRange 4=[0,1,2,3] := rfl
+  simp [parsePath,split,four,find_label,List.mapM_cons,List.mapM_nil]
+  funext i
+  fin_cases i <;> rfl
+
+def rowBits (n : ℕ) (word : List Bool) := blocks n n word
+
+theorem matrix_rows {n} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (tail : List Bool) :
+    rowBits n (matrix G++tail)=(List.finRange n).map (fun u => (List.finRange n).map fun v => decide (G.Adj u v)) := by
+  classical
+  unfold rowBits matrix
+  have dec (u v : Fin n) : @decide (G.Adj u v) (Classical.propDecidable _) = decide (G.Adj u v) := by simp
+  simp_rw [dec]
+  simpa using blocks_flat (List.finRange n) (fun u => (List.finRange n).map fun v => decide (G.Adj u v)) n (by simp) tail
+end PathExtension
+
+namespace PathExtension
+open Finset OMA.S_mo_267038
+
+def markIndex {n} (xs : List (Edge n)) (nd : xs.Nodup) : (↥xs.toFinset) ≃ Fin xs.length where
+  toFun s := ⟨xs.idxOf s.val,List.idxOf_lt_length_iff.mpr (List.mem_toFinset.mp s.prop)⟩
+  invFun i := ⟨xs.get i,List.mem_toFinset.mpr (List.get_mem _ _)⟩
+  left_inv _ := Subtype.ext (List.idxOf_get _)
+  right_inv i := Fin.ext (List.get_idxOf nd i)
+
+def coordinates {n} (xs : List (Edge n)) (nd : xs.Nodup) :
+    Node xs.toFinset ≃ Fin (n+xs.length*3) :=
+  (Equiv.sumCongr (Equiv.refl _) (((markIndex xs nd).prodCongr (Equiv.refl (Fin 3))).trans finProdFinEquiv)).trans finSumFinEquiv
+
+def listedMarks {n} (xs : List (Edge n)) (nd : xs.Nodup) : List (↥xs.toFinset) :=
+  (List.finRange xs.length).map (markIndex xs nd).symm
+
+theorem all_listed {n} (xs : List (Edge n)) (nd : xs.Nodup) (s : ↥xs.toFinset) : s∈listedMarks xs nd := by
+  exact List.mem_map.mpr ⟨markIndex xs nd s,by simp,Equiv.symm_apply_apply _ _⟩
+
+theorem listed_nodup {n} (xs : List (Edge n)) (nd : xs.Nodup) : (listedMarks xs nd).Nodup := by
+  exact List.Nodup.map (Equiv.injective _) (List.nodup_finRange _)
+
+instance {n} (G M : Board n) : DecidableRel (connected G M) := by
+  intro u v
+  cases u <;> cases v <;> simp only [connected] <;> infer_instance
+
+def crossBit {N} (edge : Fin N → Fin N → Bool) (u v : Fin (N+N)) : Bool :=
+  match finSumFinEquiv.symm u,finSumFinEquiv.symm v with
+  | .inl i,.inr j | .inr j,.inl i => edge i j
+  | _,_ => false
+
+theorem cross_bit {N} (E : Board N) (edge : Fin N → Fin N → Bool)
+    (he : ∀ i j,edge i j=true ↔ (i,j)∈E) (u v : Fin (N+N)) :
+    crossBit edge u v=true ↔ (graph (halves N) E).Adj u v := by
+  obtain ⟨i,rfl⟩ := finSumFinEquiv.surjective u
+  obtain ⟨j,rfl⟩ := finSumFinEquiv.surjective v
+  have le (i : Fin N) : (halves N).L i=finSumFinEquiv (Sum.inl i) := rfl
+  have ri (i : Fin N) : (halves N).R i=finSumFinEquiv (Sum.inr i) := rfl
+  cases i <;> cases j <;> simp only [crossBit,Equiv.symm_apply_apply,graph,le,ri,Equiv.apply_eq_iff_eq]
+  all_goals simp [he]
+
+def compiledWord {n} (G : Board n) (xs : List (Edge n)) (nd : xs.Nodup) (paint : Edge n → Fin 3) : List Bool :=
+  let N := n+xs.length*3
+  let f := coordinates xs nd
+  let edge := fun i j => decide (connected G xs.toFinset (f.symm i) (f.symm j))
+  let labels := (listedMarks xs nd).map (fun s => vertices (halves N) (markTile f s (paint s.val)))
+  List.replicate (N+N) true ++ false::((List.finRange (N+N)).flatMap (fun u =>
+    (List.finRange (N+N)).map (fun v => crossBit edge u v)) ++ labels.flatMap bitPath)
+
+theorem compiled_word {n} (G : Board n) (xs : List (Edge n)) (nd : xs.Nodup) (paint : Edge n → Fin 3) :
+    let f := coordinates xs nd
+    let N := n+xs.length*3
+    let E := indexed f (connected G xs.toFinset)
+    let ts := (listedMarks xs nd).map (fun s => markTile f s (paint s.val))
+    compiledWord G xs nd paint=encode (graph (halves N) E) (ts.map (vertices (halves N))) := by
+  classical
+  dsimp only
+  rw [dissect]
+  unfold compiledWord matrix
+  dsimp only
+  rw [List.map_map]
+  congr 3
+  congr 1
+  funext u
+  apply List.map_congr_left
+  intro v _
+  apply Bool.eq_iff_iff.mpr
+  rw [decide_eq_true_eq]
+  exact cross_bit _ _ (fun i j => by simp [indexed_mem]) u v
+
+theorem compile_correct {n} (G : Board n) (xs : List (Edge n)) (nd : xs.Nodup) (paint : Edge n → Fin 3)
+    (sub : xs.toFinset⊆G) (hg : cubic G) : Recognition (compiledWord G xs nd paint) ↔
+    ∃ c,latin G c ∧ ∀ s : ↥xs.toFinset,c s.val=paint s.val := by
+  rw [compiled_word]
+  exact ordered_bits G xs.toFinset sub hg _ _ _ (all_listed xs nd)
+
+theorem compile_size {n} (G : Board n) (xs : List (Edge n)) (nd : xs.Nodup) (paint : Edge n → Fin 3)
+    (sub : xs.toFinset⊆G) (hg : cubic G) : (compiledWord G xs nd paint).length≤1+20*n+640*n^2 := by
+  rw [compiled_word]
+  exact binary_size G xs.toFinset sub hg _ _ _ (all_listed xs nd) (listed_nodup xs nd)
+end PathExtension
+
+namespace PathExtension
+open Finset OMA.S_mo_267038
+
+/-- An absent edge, a free edge, or one of three prescribed colors. -/
+abbrev Symbol := Option (Option (Fin 3))
+
+def symbolBits : Symbol → List Bool
+  | none => [false,false,false]
+  | some none => [true,false,false]
+  | some (some c) => [true,c≠0,c≠1]
+
+def readSymbol : List Bool → Option Symbol
+  | [false,false,false] => some none
+  | [true,false,false] => some (some none)
+  | [true,false,true] => some (some (some 0))
+  | [true,true,false] => some (some (some 1))
+  | [true,true,true] => some (some (some 2))
+  | _ => none
+
+theorem read_symbol (s : Symbol) : readSymbol (symbolBits s)=some s := by
+  rcases s with _|(_|c)
+  · rfl
+  · rfl
+  · fin_cases c <;> rfl
+
+theorem symbol_length (s : Symbol) : (symbolBits s).length=3 := by rcases s with _|(_|c) <;> rfl
+
+def pairs (n : ℕ) : List (Edge n) := (List.finRange (n*n)).map finProdFinEquiv.symm
+
+theorem pairs_mem {n} (e : Edge n) : e∈pairs n :=
+  List.mem_map.mpr ⟨finProdFinEquiv e,by simp,Equiv.symm_apply_apply _ _⟩
+
+def sourceWord {n} (table : Edge n → Symbol) : List Bool :=
+  List.replicate n true ++ false::((pairs n).flatMap fun e => symbolBits (table e))
+
+def sourceBoard {n} (table : Edge n → Symbol) : Board n :=
+  univ.filter (fun e => (table e).isSome)
+
+def marks {n} (table : Edge n → Symbol) : List (Edge n) :=
+  (pairs n).filter (fun e => (table e).join.isSome)
+
+theorem marks_nodup {n} (t : Edge n → Symbol) : (marks t).Nodup :=
+  ((List.nodup_finRange _).map (Equiv.injective _)).filter _
+
+theorem is_mark {n} (t : Edge n → Symbol) (e : Edge n) :
+    e∈(marks t).toFinset ↔ (t e).join.isSome := by simp [marks,pairs_mem]
+
+theorem marks_subset {n} (t : Edge n → Symbol) : (marks t).toFinset⊆sourceBoard t := by
+  intro e h
+  have := (is_mark t e).mp h
+  simp only [sourceBoard,mem_filter,mem_univ,true_and]
+  cases q : t e <;> simp_all
+
+def givenColor {n} (t : Edge n → Symbol) (e : Edge n) := (t e).join.getD 0
+
+def compatible {n} (table : Edge n → Symbol) :=
+  ∃ c,latin (sourceBoard table) c ∧ ∀ e k,table e=some (some k) → c e=k
+
+theorem marked_iff {n} (t : Edge n → Symbol) :
+    (∃ c,latin (sourceBoard t) c ∧ ∀ s : ↥(marks t).toFinset,c s.val=givenColor t s.val) ↔ compatible t := by
+  apply exists_congr fun c => and_congr_right fun _ => ?_
+  constructor
+  · intro h e k hk
+    have m : e∈(marks t).toFinset := (is_mark t e).mpr (by simp [hk])
+    simpa [givenColor,hk] using h ⟨e,m⟩
+  · intro h ⟨e,hm⟩
+    have := (is_mark t e).mp hm
+    rcases eq : t e with _|(_|k) <;> simp_all [givenColor]
+
+def compileTable {n} (t : Edge n → Symbol) :=
+  compiledWord (sourceBoard t) (marks t) (marks_nodup t) (givenColor t)
+
+theorem table_correct {n} (t : Edge n → Symbol) (h : cubic (sourceBoard t)) :
+    Recognition (compileTable t) ↔ compatible t :=
+  (compile_correct _ _ _ _ (marks_subset t) h).trans (marked_iff t)
+
+theorem table_size {n} (t : Edge n → Symbol) (h : cubic (sourceBoard t)) :
+    (compileTable t).length≤1+20*n+640*n^2 := compile_size _ _ _ _ (marks_subset t) h
+
+def sourcePayload (n : ℕ) (bits : List Bool) : Option (Edge n → Symbol) := do
+  let cells ← (blocks 3 (n*n) bits).mapM readSymbol
+  return fun e => cells.getD (finProdFinEquiv e).val none
+
+theorem source_payload {n} (t : Edge n → Symbol) :
+    sourcePayload n ((pairs n).flatMap fun e => symbolBits (t e))=some t := by
+  have b := blocks_flat (pairs n) (fun e => symbolBits (t e)) 3 (fun e => symbol_length _) []
+  simp only [List.append_nil] at b
+  have len : (pairs n).length=n*n := by simp [pairs]
+  rw [len] at b
+  have read (es : List (Edge n)) :
+      (es.map fun e => symbolBits (t e)).mapM readSymbol=some (es.map t) := by
+    induction es with
+    | nil => rfl
+    | cons e es ih => simp only [List.map_cons,List.mapM_cons,read_symbol,ih]; rfl
+  unfold sourcePayload
+  rw [b,read]
+  change some (fun e => ((pairs n).map t).getD (finProdFinEquiv e).val none)=some t
+  congr 1
+  funext e
+  unfold pairs
+  rw [List.map_map,List.getD_eq_getElem _ _ (by simpa only [List.length_map,List.length_finRange] using (finProdFinEquiv e).isLt)]
+  simp only [List.getElem_map,List.getElem_finRange,Function.comp_apply]
+  exact congrArg t (finProdFinEquiv.symm_apply_apply e)
+
+def cubicCheck {n} (G : Board n) := decide ((∀ v,(row G v).card=3) ∧ ∀ v,(col G v).card=3)
+
+theorem cubic_check {n} (G : Board n) : cubicCheck G=true ↔ cubic G := by rw [cubicCheck,decide_eq_true_eq]; rfl
+
+/-- A fixed cubic no-instance: two adjacent edges in K3,3 demand the same color. -/
+def conflict (e : Edge 3) : Symbol :=
+  if e=(0,0) ∨ e=(0,1) then some (some 0) else some none
+
+theorem conflict_cubic : cubic (sourceBoard conflict) := (cubic_check _).mp (by decide)
+
+theorem conflict_impossible : ¬ compatible conflict := by
+  rintro ⟨c,latinRule,h⟩
+  have first := h (0,0) 0 (by decide)
+  have second := h (0,1) 0 (by decide)
+  have eq := (latinRule.1 0 0).unique ⟨by decide,first⟩ ⟨by decide,second⟩
+  exact (by decide : ((0,0) : Edge 3)≠(0,1)) eq
+
+theorem conflict_rejected : ¬ Recognition (compileTable conflict) :=
+  fun h => conflict_impossible ((table_correct _ conflict_cubic).mp h)
+
+def reduceWord (x : List Bool) : List Bool :=
+  match readHeader x with
+  | none => compileTable conflict
+  | some (n,bits) =>
+    match sourcePayload n bits with
+    | none => compileTable conflict
+    | some table =>
+      if sourceWord table == x && cubicCheck (sourceBoard table) then compileTable table else compileTable conflict
+
+def sourceLanguage (x : List Bool) :=
+  ∃ (n : ℕ) (t : Edge n → Symbol),sourceWord t=x ∧ cubic (sourceBoard t) ∧ compatible t
+
+theorem reduce_table {n} (t : Edge n → Symbol) (h : cubic (sourceBoard t)) :
+    reduceWord (sourceWord t)=compileTable t := by
+  unfold reduceWord
+  rw [show readHeader (sourceWord t)=some (n,(pairs n).flatMap (fun e => symbolBits (t e))) from read_header _ _]
+  simp [source_payload,(cubic_check _).mpr h]
+
+theorem reduce_exact (x : List Bool) : sourceLanguage x ↔ Recognition (reduceWord x) := by
+  constructor
+  · rintro ⟨n,t,rfl,reg,ok⟩
+    rw [reduce_table t reg,table_correct t reg]
+    exact ok
+  · intro accepted
+    unfold reduceWord at accepted
+    split at accepted
+    · exact (conflict_rejected accepted).elim
+    · next n bits hd =>
+        split at accepted
+        · exact (conflict_rejected accepted).elim
+        · next t hp =>
+            split at accepted
+            · next yes =>
+                obtain ⟨word,reg⟩ := Bool.and_eq_true_iff.mp yes
+                have cub := (cubic_check _).mp reg
+                exact ⟨n,t,beq_iff_eq.mp word,cub,(table_correct t cub).mp accepted⟩
+            · exact (conflict_rejected accepted).elim
+end PathExtension
+
+namespace PathExtension
+open OMA.S_mo_267038
+
+/-- The exact input family required by the registered hardness child. -/
+def coloredTarget (word : List Bool) :=
+  ∃ (N : ℕ) (E : Board N) (qs : List (Quad N)),
+    cubic E ∧ word=encode (rawGraph E) (qs.map rawVertices)
+
+theorem compiled_target {n} (t : Edge n → Symbol) (reg : cubic (sourceBoard t)) :
+    coloredTarget (compileTable t) := by
+  let xs := marks t
+  let f := coordinates xs (marks_nodup t)
+  let E := indexed f (connected (sourceBoard t) xs.toFinset)
+  let ts := (listedMarks xs (marks_nodup t)).map (fun s => markTile f s (givenColor t s.val))
+  refine ⟨_,E,ts.map pack,graft_cubic _ _ (marks_subset t) reg f,?_⟩
+  rw [raw_graph_eq,List.map_map]
+  exact compiled_word _ _ _ _
+
+theorem source_length {n} (t : Edge n → Symbol) : (sourceWord t).length=n+1+3*n^2 := by
+  rw [sourceWord,List.length_append,List.length_cons,List.length_replicate,flat_length (pairs n) _ 3 (fun e => symbol_length (t e))]
+  simp only [pairs,List.length_map,List.length_finRange]
+  ring
+
+theorem conflict_size : (compileTable conflict).length=487 := by
+  rw [compileTable,compiled_word,code_length]
+  have len : (marks conflict).length=2 := by decide
+  simp [listedMarks,len]
+
+theorem reduce_target (x : List Bool) : coloredTarget (reduceWord x) ∧ (reduceWord x).length≤487+214*x.length := by
+  have fail : coloredTarget (compileTable conflict) ∧ (compileTable conflict).length≤487+214*x.length :=
+    ⟨compiled_target _ conflict_cubic,by rw [conflict_size]; omega⟩
+  unfold reduceWord
+  split
+  · exact fail
+  · split
+    · exact fail
+    · next n bits hd t ht =>
+        split
+        · next ok =>
+            obtain ⟨word,reg⟩ := Bool.and_eq_true_iff.mp ok
+            have cub := (cubic_check _).mp reg
+            refine ⟨compiled_target t cub,?_⟩
+            have size := table_size t cub
+            rw [←beq_iff_eq.mp word,source_length]
+            nlinarith only [size]
+        · exact fail
+
+theorem reduce_colored (x : List Bool) :
+    ∃ (N : ℕ) (E : Board N) (qs : List (Quad N)),cubic E ∧
+      reduceWord x=encode (rawGraph E) (qs.map rawVertices) ∧ (sourceLanguage x ↔ rawColorable E qs) := by
+  obtain ⟨N,E,qs,cub,word⟩ := (reduce_target x).1
+  refine ⟨N,E,qs,cub,word,(reduce_exact x).trans ?_⟩
+  rw [word,canonical _ _ cub]
+end PathExtension
+
+/-- Once machine hardness for the explicit source and the cost of postcomposition are
+provided, the checked finite reduction satisfies every field of the original hardness child. -/
+theorem PathExtension.lift_source
+    (hard : OMA.S_mo_267038.NPHard PathExtension.sourceLanguage)
+    (implement : ∀ f : List Bool → List Bool, OMA.S_mo_267038.PolyTime id id f →
+      OMA.S_mo_267038.PolyTime id id (PathExtension.reduceWord ∘ f)) : OMA.R_mo_267038_R2.H2 := by
+  intro A hp
+  obtain ⟨f,cost,equiv⟩ := hard A hp
+  refine ⟨_,implement f cost,?_⟩
+  intro x
+  obtain ⟨N,E,qs,reg,word,meaning⟩ := PathExtension.reduce_colored (f x)
+  exact ⟨N,E,qs,fun v => ⟨reg.1 v,reg.2 v⟩,word,(equiv x).trans meaning⟩
+
 theorem OMA.solution : OMA.R_mo_267038_R2.H3 := by
   intro n E xs hg
   exact PathExtension.canonical E xs ⟨fun v => (hg v).1,fun v => (hg v).2⟩

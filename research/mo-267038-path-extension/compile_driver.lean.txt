@@ -1,0 +1,14 @@
+def main (args : List String) : IO Unit := do
+  let [input] := args | throw (IO.userError "pass the source vectors")
+  let data ← IO.FS.readFile input
+  let mut total := 0
+  let mut ok := 0
+  for row in data.splitOn "\n" do
+    unless row.isEmpty do
+      let [valid,x,out] := row.splitOn "," | throw (IO.userError "invalid vector")
+      let actual := PathExtension.reduceWord (x.toList.map (· == '1'))
+      unless actual == out.toList.map (· == '1') do
+        throw (IO.userError s!"reduction disagrees at row {total+1}")
+      total := total+1
+      if valid == "1" then ok := ok+1
+  IO.println s!"Lean and Python emitted identical target bits for {ok} cubic inputs and {total-ok} malformed or noncubic inputs."
