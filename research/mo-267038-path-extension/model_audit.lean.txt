@@ -1,0 +1,18 @@
+import BinarySource
+
+#print axioms PathExtension.FiniteAlphabet.restrict_step
+#print axioms PathExtension.FiniteAlphabet.forget_iterate
+#print axioms PathExtension.FiniteAlphabet.compactRun
+#print axioms PathExtension.FiniteAlphabet.normalize_finite
+#print axioms PathExtension.FiniteAlphabet.poly_iff
+#print axioms PathExtension.Frame.ToSeparator.run
+#print axioms PathExtension.Frame.FromSeparator.run
+#print axioms PathExtension.Interop.ordinary_binary
+#print axioms PathExtension.Interop.np_iff
+#print axioms PathExtension.Interop.reductions_iff
+#print axioms PathExtension.Interop.transport_hardness
+#print axioms PathExtension.BlockCode.length_word
+#print axioms PathExtension.BlockCode.injective_word
+#print axioms PathExtension.BlockCode.run
+#print axioms PathExtension.BlockCode.word_mem
+#print axioms PathExtension.BlockCode.binary_hard

@@ -1,0 +1,34 @@
+import Unframe
+
+namespace PathExtension.FrameTest
+open Turing OMA.S_mo_267038 PathExtension.Frame Tape
+
+def words : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => [] :: (words n).flatMap (fun w => [false::w,true::w])
+
+def advance (m : FinTM2) : Nat → m.Cfg → Option m.Cfg
+  | 0, c => some c
+  | n+1, c => (m.step c).bind (advance m n)
+
+def testPair (x w : List Bool) : Bool := Id.run do
+  let original := encodePair (x,w)
+  let split := w.map some ++ [none] ++ x.map some
+  let steps := 3*x.length+2*w.length+5
+  let some a := advance ToSeparator.machine steps (initList ToSeparator.machine original) | return false
+  let some b := advance FromSeparator.machine steps (initList FromSeparator.machine split) | return false
+  return a.l.isNone && a.var.isNone && (a.stk input).isEmpty && (a.stk marks).isEmpty && (a.stk buffer).isEmpty &&
+    a.stk output == split && b.l.isNone && b.var.isNone && (b.stk input).isEmpty && (b.stk marks).isEmpty &&
+    (b.stk buffer).isEmpty && b.stk output == original
+
+end PathExtension.FrameTest
+
+def main : IO Unit := do
+  let samples := PathExtension.FrameTest.words 5
+  let mut pairs := 0
+  for x in samples do
+    for w in samples do
+      unless PathExtension.FrameTest.testPair x w do
+        throw (IO.userError s!"Encoding machine mismatch on {(x,w)}")
+      pairs := pairs+1
+  IO.println s!"Both encoding machines halted with the expected output and empty work stacks on {pairs} pairs, after exactly 3|x|+2|w|+5 steps each."
