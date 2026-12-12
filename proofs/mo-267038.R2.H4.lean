@@ -1253,6 +1253,572 @@ theorem linear_witness (x : List Bool) :
 end
 end PathTranscript
 
+namespace PathTranscript.Records
+open Turing TM2 StateTransition
+
+/-- Every record ends in a delimiter, including an empty record. -/
+def pack {A : Type} (xs : List (List A)) : List (Option A) :=
+  xs.flatMap (fun x => x.map some ++ [none])
+
+theorem pack_length {A : Type} (xs : List (List A)) : (pack xs).length = (xs.map List.length).sum+xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change ((x.map some ++ [none]) ++ pack xs).length=_
+    simp [ih]; omega
+
+inductive Tape | input | buffer | archive | output deriving DecidableEq
+instance : Fintype Tape := ⟨{.input,.buffer,.archive,.output},fun x => by cases x <;> decide⟩
+inductive Stage | scan | loadRecord | collect | reverseOutput deriving DecidableEq
+instance : Fintype Stage := ⟨{.scan,.loadRecord,.collect,.reverseOutput},fun x => by cases x <;> decide⟩
+
+section
+variable (m : FinTM2)
+abbrev A := m.Γ m.k₀
+abbrev B := m.Γ m.k₁
+abbrev K := m.K ⊕ Tape
+abbrev Label := m.Λ ⊕ Stage
+abbrev alphabet : K m → Type
+  | .inl k => m.Γ k
+  | .inr .input => Option (A m)
+  | .inr .buffer => A m
+  | .inr .archive | .inr .output => Option (B m)
+
+structure Mem where
+  inner : m.σ
+  readInput : Option (Option (A m)) := none
+  readA : Option (A m) := none
+  readB : Option (B m) := none
+  readOutput : Option (Option (B m)) := none
+
+local instance innerState : Fintype m.σ := m.σFin
+local instance inputFintype : Fintype (A m) := m.Γk₀Fin
+local instance labels : Fintype m.Λ := m.ΛFin
+local instance stackKeys : Fintype m.K := m.kFin
+
+instance [Fintype (B m)] : Fintype (Mem m) :=
+  Fintype.ofEquiv (m.σ × Option (Option (A m)) × Option (A m) × Option (B m) × Option (Option (B m)))
+    ⟨fun x => ⟨x.1,x.2.1,x.2.2.1,x.2.2.2.1,x.2.2.2.2⟩,
+     fun x => (x.inner,x.readInput,x.readA,x.readB,x.readOutput),fun _ => rfl,fun _ => rfl⟩
+
+abbrev Cmd := TM2.Stmt (alphabet m) (Label m) (Mem m)
+def resetMem (s : m.σ) : Mem m := {inner := s}
+def jump (dest : Label m) : Cmd m := .load (fun _ => resetMem m m.initialState) (.goto (fun _ => dest))
+
+/-- The caller leaves its input suffix and accumulated output on disjoint stackStore. -/
+def call : m.Stmt → Cmd m
+  | .push k f q => .push (.inl k) (fun s => f s.inner) (call q)
+  | .peek k f q => .peek (.inl k) (fun s a => {s with inner := f s.inner a}) (call q)
+  | .pop k f q => .pop (.inl k) (fun s a => {s with inner := f s.inner a}) (call q)
+  | .load f q => .load (fun s => {s with inner := f s.inner}) (call q)
+  | .branch f p q => .branch (fun s => f s.inner) (call p) (call q)
+  | .goto f => .goto (fun s => .inl (f s.inner))
+  | .halt => .goto (fun _ => .inr .collect)
+
+def program [Inhabited (A m)] : Label m → Cmd m
+  | .inl l => call m (m.m l)
+  | .inr .scan =>
+    .pop (.inr .input) (fun s t => {s with readInput := t})
+      (.branch (fun s => s.readInput.isSome)
+        (.branch (fun s => s.readInput.join.isSome)
+          (.push (.inr .buffer) (fun s => s.readInput.join.getD default) (jump m (.inr .scan)))
+          (jump m (.inr .loadRecord)))
+        (jump m (.inr .reverseOutput)))
+  | .inr .loadRecord =>
+    .pop (.inr .buffer) (fun s a => {s with readA := a})
+      (.branch (fun s => s.readA.isSome)
+        (.push (.inl m.k₀) (fun s => s.readA.getD default) (jump m (.inr .loadRecord)))
+        (jump m (.inl m.main)))
+  | .inr .collect =>
+    .pop (.inl m.k₁) (fun s b => {s with readB := b})
+      (.branch (fun s => s.readB.isSome)
+        (.push (.inr .archive) Mem.readB (jump m (.inr .collect)))
+        (.push (.inr .archive) (fun _ => none) (jump m (.inr .scan))))
+  | .inr .reverseOutput =>
+    .pop (.inr .archive) (fun s t => {s with readOutput := t})
+      (.branch (fun s => s.readOutput.isSome)
+        (.push (.inr .output) (fun s => s.readOutput.join) (jump m (.inr .reverseOutput)))
+        (.load (fun _ => resetMem m m.initialState) .halt))
+
+abbrev machine [Inhabited (A m)] [Fintype (B m)] : FinTM2 where
+  K := K m
+  k₀ := .inr .input
+  k₁ := .inr .output
+  Γ := alphabet m
+  Γk₀Fin := inferInstanceAs (Fintype (Option (A m)))
+  Λ := Label m
+  main := .inr .scan
+  σ := Mem m
+  initialState := resetMem m m.initialState
+  m := program m
+
+def stackStore (inner : ∀ k,List (m.Γ k)) (input : List (Option (A m))) (buffer : List (A m))
+    (archive output : List (Option (B m))) : ∀ k,List (alphabet m k)
+  | .inl k => inner k
+  | .inr .input => input
+  | .inr .buffer => buffer
+  | .inr .archive => archive
+  | .inr .output => output
+
+def cfg [Inhabited (A m)] [Fintype (B m)] (label : Option (Label m)) (v : m.σ) (inner : ∀ k,List (m.Γ k))
+    (input : List (Option (A m))) (buffer : List (A m)) (archive output : List (Option (B m))) :
+    (machine m).Cfg := ⟨label,resetMem m v,stackStore m inner input buffer archive output⟩
+
+theorem stack_update (s : ∀ k,List (m.Γ k)) (x b a y) (k : m.K) (w : List (m.Γ k)) :
+    Function.update (stackStore m s x b a y) (.inl k) w = stackStore m (Function.update s k w) x b a y := by
+  funext i
+  cases i with
+  | inl j =>
+    by_cases h : j=k
+    · subst j; simp [stackStore,Function.update]
+    · simp [Function.update,stackStore,h]
+  | inr j => cases j <;> simp [stackStore,Function.update]
+end
+end PathTranscript.Records
+
+namespace PathTranscript.Records
+open Turing TM2 StateTransition
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)]
+
+def during (input : List (Option (A m))) (archive : List (Option (B m))) (c : m.Cfg) : (machine m).Cfg :=
+  cfg m (some (c.l.elim (.inr .collect) Sum.inl)) c.var c.stk input [] archive []
+
+theorem call_aux (x : List (Option (A m))) (a : List (Option (B m))) (cmd : m.Stmt)
+    (v : m.σ) (s : ∀ k,List (m.Γ k)) :
+    TM2.stepAux (call m cmd) (resetMem m v) (stackStore m s x [] a []) = during m x a (TM2.stepAux cmd v s) := by
+  induction cmd generalizing v s with
+  | push k f q ih =>
+    exact (congrArg (TM2.stepAux (call m q) (resetMem m v)) (stack_update m s x [] a [] k (f v::s k))).trans (ih _ _)
+  | pop k f q ih =>
+    exact (congrArg (TM2.stepAux (call m q) (resetMem m (f v (s k).head?))) (stack_update m s x [] a [] k (s k).tail)).trans (ih _ _)
+  | peek k f q ih =>
+    exact ih _ _
+  | load f q ih => exact ih _ _
+  | branch f p q ip iq =>
+    cases e : f v <;> simp [call,TM2.stepAux,resetMem,e]
+    · exact iq _ _
+    · exact ip _ _
+  | goto | halt => rfl
+
+theorem call_step (x : List (Option (A m))) (a : List (Option (B m))) (c d : m.Cfg) (h : m.step c=some d) :
+    (machine m).step (during m x a c)=some (during m x a d) := by
+  obtain ⟨l,v,s⟩ := c
+  cases l with
+  | none => cases h
+  | some l =>
+    change some (TM2.stepAux (m.m l) v s)=some d at h
+    cases h
+    exact congrArg some (call_aux m x a _ v s)
+
+/-- A successful run can be embedded even when its final configuration returns to a caller. -/
+def liftRun {X Y : Type} {f : X → Option X} {g : Y → Option Y} (tr : X → Y)
+    (one : ∀ x y,f x=some y → g (tr x)=some (tr y)) {x y : X} {n : ℕ}
+    (h : EvalsToInTime f x (some y) n) : EvalsToInTime g (tr x) (some (tr y)) n := by
+  have aux (k : ℕ) (u v : X) (e : (flip Option.bind f)^[k] (some u)=some v) :
+      (flip Option.bind g)^[k] (some (tr u))=some (tr v) := by
+    induction k generalizing u v with
+    | zero => exact congrArg (Option.map tr) e
+    | succ k ih =>
+      rw [Function.iterate_succ_apply] at e ⊢
+      change (flip Option.bind f)^[k] (f u)=some v at e
+      change (flip Option.bind g)^[k] (g (tr u))=some (tr v)
+      cases z : f u with
+      | none =>
+        rw [z] at e
+        have nil : (flip Option.bind f)^[k] none=none := by
+          clear ih e
+          induction k with
+          | zero => rfl
+          | succ k hi => rw [Function.iterate_succ_apply]; exact hi
+        rw [nil] at e
+        cases e
+      | some u' =>
+        rw [one u u' z]
+        exact ih u' v (by rwa [z] at e)
+  exact ⟨⟨h.steps,aux _ _ _ h.evals_in_steps⟩,h.steps_le_m⟩
+
+def invoke (x : List (Option (A m))) (a : List (Option (B m))) (raw : List (A m)) (out : List (B m)) (n : ℕ)
+    (h : TM2OutputsInTime m raw (some out) n) :
+    EvalsToInTime (machine m).step (during m x a (initList m raw)) (some (during m x a (haltList m out))) n :=
+  liftRun (during m x a) (call_step m x a) h
+
+end PathTranscript.Records
+
+namespace PathTranscript.Records
+open Turing TM2 StateTransition
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)]
+
+def emptyInner : ∀ k,List (m.Γ k) := fun _ => []
+def onlyStack (k : m.K) (w : List (m.Γ k)) := Function.update (emptyInner m) k w
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem only_at (k : m.K) (w : List (m.Γ k)) : onlyStack m k w k=w := Function.update_self ..
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem only_empty (k : m.K) : onlyStack m k []=emptyInner m := by
+  funext j; by_cases e : j=k
+  · subst j; simp [onlyStack,Function.update,emptyInner]
+  · simp [onlyStack,Function.update,e,emptyInner]
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem buffer_update (r : ∀ k,List (m.Γ k)) (x b a y) (buf : List (A m)) :
+    Function.update (stackStore m r x b a y) (.inr .buffer) buf=stackStore m r x buf a y := by
+  funext i; rcases i with k|t
+  · rfl
+  · cases t <;> rfl
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem archive_update (r : ∀ k,List (m.Γ k)) (x b a y) (acc : List (Option (B m))) :
+    Function.update (stackStore m r x b a y) (.inr .archive) acc=stackStore m r x b acc y := by
+  funext i; rcases i with k|t
+  · rfl
+  · cases t <;> rfl
+
+def scanCfg (x : List (Option (A m))) (b : List (A m)) (a : List (Option (B m))) :=
+  cfg m (some (.inr .scan)) m.initialState (emptyInner m) x b a []
+
+def loadCfg (x : List (Option (A m))) (b w : List (A m)) (a : List (Option (B m))) :=
+  cfg m (some (.inr .loadRecord)) m.initialState (onlyStack m m.k₀ w) x b a []
+
+def collectCfg (x : List (Option (A m))) (w : List (B m)) (a : List (Option (B m))) :=
+  cfg m (some (.inr .collect)) m.initialState (onlyStack m m.k₁ w) x [] a []
+
+def drainCfg (a y : List (Option (B m))) :=
+  cfg m (some (.inr .reverseOutput)) m.initialState (emptyInner m) [] [] a y
+
+theorem cfg_ext {c d : (machine m).Cfg} (code : c.l=d.l) (memory : c.var=d.var)
+    (tapes : ∀ k,c.stk k=d.stk k) : c=d := by
+  cases c; cases d; congr; exact funext tapes
+
+theorem scan_one (s : A m) (x : List (Option (A m))) (b : List (A m)) (a : List (Option (B m))) :
+    (machine m).step (scanCfg m (some s::x) b a)=some (scanCfg m x (s::b) a) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem scan_sep (x : List (Option (A m))) (b : List (A m)) (a : List (Option (B m))) :
+    (machine m).step (scanCfg m (none::x) b a)=some (loadCfg m x b [] a) := by
+  unfold loadCfg
+  rw [only_empty]
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem scan_done (a : List (Option (B m))) :
+    (machine m).step (scanCfg m [] [] a)=some (drainCfg m a []) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem load_one (s : A m) (x : List (Option (A m))) (b w : List (A m)) (a : List (Option (B m))) :
+    (machine m).step (loadCfg m x (s::b) w a)=some (loadCfg m x b (s::w) a) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  intro k
+  let r := onlyStack m m.k₀ w
+  change (Function.update (Function.update (stackStore m r x (s::b) a []) (.inr .buffer) b)
+    (.inl m.k₀) (s::r m.k₀)) k = stackStore m (onlyStack m m.k₀ (s::w)) x b a [] k
+  rw [buffer_update,stack_update,show r m.k₀=w from only_at ..]
+  unfold r onlyStack
+  rw [Function.update_idem]
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem init_store (w : List (A m)) : (initList m w).stk=onlyStack m m.k₀ w := by
+  funext j; by_cases h : j=m.k₀
+  · subst j; simp [initList,onlyStack,Function.update]
+  · simp [initList,onlyStack,emptyInner,Function.update,h]
+
+omit [Inhabited (A m)] [Fintype (B m)] in
+theorem halt_store (w : List (B m)) : (haltList m w).stk=onlyStack m m.k₁ w := by
+  funext j; by_cases h : j=m.k₁
+  · subst j; simp [haltList,onlyStack,Function.update]
+  · simp [haltList,onlyStack,emptyInner,Function.update,h]
+
+theorem load_done (x : List (Option (A m))) (w : List (A m)) (a : List (Option (B m))) :
+    (machine m).step (loadCfg m x [] w a)=some (during m x a (initList m w)) := by
+  unfold during
+  rw [init_store]
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (j|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem returned (x : List (Option (A m))) (w : List (B m)) (a : List (Option (B m))) :
+    during m x a (haltList m w)=collectCfg m x w a := by unfold during collectCfg; rw [halt_store]; rfl
+
+theorem collect_one (s : B m) (x : List (Option (A m))) (w : List (B m)) (a : List (Option (B m))) :
+    (machine m).step (collectCfg m x (s::w) a)=some (collectCfg m x w (some s::a)) := by
+  let r := onlyStack m m.k₁ (s::w)
+  have top : stackStore m r x [] a [] (.inl m.k₁)=s::w := only_at ..
+  change some (TM2.stepAux (program m (.inr .collect)) (resetMem m m.initialState) (stackStore m r x [] a []))=_
+  simp only [program,TM2.stepAux,top,jump]
+  apply congrArg some
+  refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  intro k
+  change (Function.update (Function.update (stackStore m r x [] a []) (.inl m.k₁) w)
+    (.inr .archive) (some s::a)) k=stackStore m (onlyStack m m.k₁ w) x [] (some s::a) [] k
+  rw [stack_update,archive_update]
+  unfold r onlyStack
+  rw [Function.update_idem]
+
+theorem collect_done (x : List (Option (A m))) (a : List (Option (B m))) :
+    (machine m).step (collectCfg m x [] a)=some (scanCfg m x [] (none::a)) := by
+  unfold collectCfg
+  rw [only_empty]
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  intro k
+  change (Function.update (Function.update (stackStore m (emptyInner m) x [] a []) (.inl m.k₁) [])
+    (.inr .archive) (none::a)) k=stackStore m (emptyInner m) x [] (none::a) [] k
+  rw [stack_update,archive_update,show Function.update (emptyInner m) m.k₁ []=emptyInner m from only_empty ..]
+
+theorem drain_one (s : Option (B m)) (a y : List (Option (B m))) :
+    (machine m).step (drainCfg m (s::a) y)=some (drainCfg m a (s::y)) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (j|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem drain_done (y : List (Option (B m))) :
+    (machine m).step (drainCfg m [] y)=some (haltList (machine m) y) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (j|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem start (x : List (Option (A m))) : initList (machine m) x=scanCfg m x [] [] := by
+  refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  rintro (j|t)
+  · rfl
+  · cases t <;> rfl
+end PathTranscript.Records
+
+namespace PathTranscript.Records
+open Turing TM2 StateTransition
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)]
+
+def scanRun (w : List (A m)) (x : List (Option (A m))) (b : List (A m)) (a : List (Option (B m))) :
+    EvalsToInTime (machine m).step (scanCfg m (w.map some ++ none::x) b a)
+      (some (loadCfg m x (w.reverse++b) [] a)) (w.length+1) := by
+  induction w generalizing b with
+  | nil => exact PairMachine.oneStep (scan_sep m x b a)
+  | cons s w ih =>
+    simpa only [List.map_cons,List.cons_append,List.nil_append,List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (scan_one m s (w.map some++none::x) b a) (ih (s::b))
+
+def loadRun (b : List (A m)) (x : List (Option (A m))) (w : List (A m)) (a : List (Option (B m))) :
+    EvalsToInTime (machine m).step (loadCfg m x b w a)
+      (some (during m x a (initList m (b.reverse++w)))) (b.length+1) := by
+  induction b generalizing w with
+  | nil => exact PairMachine.oneStep (load_done m x w a)
+  | cons s b ih =>
+    simpa only [List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (load_one m s x b w a) (ih (s::w))
+
+def collectRun (w : List (B m)) (x : List (Option (A m))) (a : List (Option (B m))) :
+    EvalsToInTime (machine m).step (collectCfg m x w a)
+      (some (scanCfg m x [] (none::(w.map some).reverse++a))) (w.length+1) := by
+  induction w generalizing a with
+  | nil => exact PairMachine.oneStep (collect_done m x a)
+  | cons s w ih =>
+    simpa only [List.map_cons,List.reverse_cons,List.append_assoc,List.singleton_append,List.cons_append,List.nil_append,List.length_cons]
+      using PairMachine.prepend (collect_one m s x w a) (ih (some s::a))
+
+def drainRun (a y : List (Option (B m))) :
+    EvalsToInTime (machine m).step (drainCfg m a y)
+      (some (haltList (machine m) (a.reverse++y))) (a.length+1) := by
+  induction a generalizing y with
+  | nil => exact PairMachine.oneStep (drain_done m y)
+  | cons s a ih =>
+    simpa only [List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using PairMachine.prepend (drain_one m s a y) (ih (s::y))
+
+def recordCost (inLen outLen bound : ℕ) := 2*inLen+outLen+bound+3
+
+def recordRun (w : List (A m)) (v : List (B m)) (k : ℕ) (runs : TM2OutputsInTime m w (some v) k)
+    (x : List (Option (A m))) (a : List (Option (B m))) :
+    EvalsToInTime (machine m).step (scanCfg m ((w.map some++[none])++x) [] a)
+      (some (scanCfg m x [] (((v.map some++[none]).reverse)++a))) (recordCost w.length v.length k) := by
+  have s := scanRun m w x [] a
+  simp only [List.append_nil] at s
+  have l := loadRun m w.reverse x [] a
+  simp only [List.reverse_reverse,List.append_nil,List.length_reverse] at l
+  have t := invoke m x a w v k runs
+  rw [returned] at t
+  have startCall := EvalsToInTime.trans _ _ _ _ _ _ s l
+  have called := EvalsToInTime.trans _ _ _ _ _ _ startCall t
+  have all := EvalsToInTime.trans _ _ _ _ _ _ called (collectRun m v x a)
+  have eq : recordCost w.length v.length k = v.length+1+(k+(w.length+1+(w.length+1))) := by unfold recordCost; omega
+  rw [eq]
+  simpa [List.append_assoc] using all
+
+section
+variable {D : Type} (input : D → List (A m)) (output : D → List (B m)) (bound : D → ℕ)
+    (run : ∀ z,TM2OutputsInTime m (input z) (some (output z)) (bound z))
+
+def sumCost (ds : List D) := (ds.map (fun z => recordCost (input z).length (output z).length (bound z))).sum
+
+include run in
+def streamRun (ds : List D) (acc : List (Option (B m))) :
+    EvalsToInTime (machine m).step (scanCfg m (pack (ds.map input)) [] acc)
+      (some (drainCfg m ((pack (ds.map output)).reverse++acc) [])) (sumCost m input output bound ds+1) := by
+  induction ds generalizing acc with
+  | nil => exact PairMachine.oneStep (scan_done m acc)
+  | cons d ds ih =>
+    let block := recordRun m (input d) (output d) _ (run d) (pack (ds.map input)) acc
+    have tail := ih (((output d).map some++[none]).reverse++acc)
+    have combine := EvalsToInTime.trans _ _ _ _ _ _ block tail
+    simpa [pack,sumCost,List.append_assoc,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using combine
+
+include run in
+def fullRun (ds : List D) :
+    TM2OutputsInTime (machine m) (pack (ds.map input)) (some (pack (ds.map output)))
+      (sumCost m input output bound ds+(pack (ds.map output)).length+2) := by
+  have s := streamRun m input output bound run ds []
+  simp only [List.append_nil] at s
+  have d := drainRun m (pack (ds.map output)).reverse []
+  simp only [List.reverse_reverse,List.length_reverse,List.append_nil] at d
+  have combine := EvalsToInTime.trans _ _ _ _ _ _ s d
+  rw [← start] at combine
+  change EvalsToInTime _ _ (some _) _
+  convert combine using 1; omega
+end
+end PathTranscript.Records
+
+namespace PathTranscript.Records
+open Turing StateTransition
+
+def framed {D A : Type} (code : D → List A) (ds : List D) := pack (ds.map code)
+
+theorem framed_cons {D A : Type} (code : D → List A) (d : D) (ds : List D) :
+    framed code (d::ds) = (code d).map some ++ none::framed code ds := by
+  change (((code d).map some++[none])++pack (ds.map code))=_
+  rw [List.append_assoc]; rfl
+
+theorem framed_size {D A : Type} (code : D → List A) (d : D) (ds : List D) :
+    (framed code (d::ds)).length=(code d).length+(framed code ds).length+1 := by
+  simp [framed_cons,Nat.add_assoc]
+
+theorem count_bound {D A : Type} (code : D → List A) (ds : List D) : ds.length≤(framed code ds).length := by
+  change _≤(pack _).length
+  simp [pack_length]
+
+theorem element_bound {D A : Type} (code : D → List A) (ds : List D) (d : D) (mem : d∈ds) :
+    (code d).length≤(framed code ds).length := by
+  induction ds with
+  | nil => cases mem
+  | cons a ds ih =>
+    rw [framed_size]
+    rcases List.mem_cons.mp mem with rfl|inside
+    · omega
+    · have h := ih inside; omega
+
+theorem map_frame {D A B : Type} (code : D → List A) (f : A → B) (ds : List D) :
+    (framed code ds).map (Option.map f) = framed (fun d => (code d).map f) ds := by
+  induction ds with
+  | nil => rfl
+  | cons d ds ih => simp only [framed_cons,List.map_append,List.map_cons,Option.map_none,List.map_map,ih]; rfl
+
+theorem natEvalMono (p : Polynomial ℕ) {x y : ℕ} (h : x≤y) : p.eval x≤p.eval y := by
+  rw [Polynomial.eval_eq_sum,Polynomial.eval_eq_sum]
+  exact Finset.sum_le_sum (fun n _ => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h n))
+
+noncomputable def mapTime (p q : Polynomial ℕ) : Polynomial ℕ := Polynomial.X*(2*Polynomial.X+2*q+p+4)+2
+
+section
+variable {D : Type} (m : FinTM2) (input : D → List (A m)) (output : D → List (B m)) (time : D → ℕ)
+
+theorem uniform (ds : List D) (n t b : ℕ)
+    (inside : ∀ d∈ds,(input d).length≤n ∧ time d≤t ∧ (output d).length≤b) :
+    sumCost m input output time ds + (framed output ds).length ≤ ds.length*(2*n+2*b+t+4) := by
+  induction ds with
+  | nil => simp [sumCost,framed,pack]
+  | cons a ds ih =>
+    have ha := inside a (by simp)
+    have rest := ih (fun z hz => inside z (List.mem_cons_of_mem _ hz))
+    change recordCost _ _ _+sumCost m input output time ds + (framed output (a::ds)).length≤_
+    rw [framed_size,List.length_cons,Nat.succ_mul]
+    unfold recordCost
+    omega
+
+theorem packed_bound (ds : List D) (p q : Polynomial ℕ) (ht : ∀ d,time d≤p.eval (input d).length)
+    (hy : ∀ d,(output d).length≤q.eval (input d).length) :
+    sumCost m input output time ds+(framed output ds).length+2 ≤ (mapTime p q).eval (framed input ds).length := by
+  let n := (framed input ds).length
+  have h (d : D) (hd : d∈ds) := element_bound input ds d hd
+  have r := uniform m input output time ds n (p.eval n) (q.eval n)
+    (fun d hd => ⟨h d hd,(ht d).trans (natEvalMono p (h d hd)),(hy d).trans (natEvalMono q (h d hd))⟩)
+  have bound := r.trans (Nat.mul_le_mul_right _ (count_bound input ds))
+  simpa [mapTime,n] using Nat.add_le_add_right bound 2
+end
+
+/-- Apply a polynomial-time word machine independently to every terminated input record.
+Arbitrary encodings are supported and records can have different lengths, including zero. -/
+noncomputable def mapMachine {D E A' B' : Type} [Inhabited A'] [Fintype B']
+    {ea : D → List A'} {eb : E → List B'} {f : D → E} (M : TM2ComputableInPolyTime ea eb f)
+    (q : Polynomial ℕ) (outBound : ∀ d,(eb (f d)).length≤q.eval (ea d).length) :
+    TM2ComputableInPolyTime (framed ea) (framed eb) (List.map f) := by
+  letI : Inhabited (A M.tm) := ⟨M.inputAlphabet.symm default⟩
+  letI : Fintype (B M.tm) := Fintype.ofEquiv B' M.outputAlphabet.symm
+  let inp (d : D) := (ea d).map M.inputAlphabet.invFun
+  let out (d : D) := (eb (f d)).map M.outputAlphabet.invFun
+  let time (d : D) := M.time.eval (ea d).length
+  refine { tm := machine M.tm, inputAlphabet := M.inputAlphabet.optionCongr, outputAlphabet := M.outputAlphabet.optionCongr,
+           time := mapTime M.time q, outputsFun := ?_ }
+  intro ds
+  have r := fullRun M.tm inp out time M.outputsFun ds
+  have limit := packed_bound M.tm inp out time ds M.time q (by intro d; simp [time,inp])
+    (by intro d; simpa [out,inp] using outBound d)
+  change TM2OutputsInTime (machine M.tm) ((framed ea ds).map (Option.map M.inputAlphabet.invFun))
+    (some ((framed eb (ds.map f)).map (Option.map M.outputAlphabet.invFun))) _
+  rw [map_frame,map_frame]
+  have o : framed (fun d => (eb d).map M.outputAlphabet.invFun) (ds.map f)=framed out ds := by
+    simp [framed,List.map_map,out,Function.comp_def]
+  rw [o]
+  have size : (framed inp ds).length=(framed ea ds).length := by
+    rw [← map_frame ea M.inputAlphabet.invFun ds,List.length_map]
+  rw [size] at limit
+  exact {r with steps_le_m := r.steps_le_m.trans limit}
+
+end PathTranscript.Records
+
+namespace PathTranscript.Records
+open Turing OMA.S_mo_267038
+
+theorem machine_finite (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] (all : ∀ k,Finite (m.Γ k)) :
+    ∀ k,Finite ((machine m).Γ k) := by
+  rintro (k|t)
+  · exact all k
+  · cases t with
+    | input => let _ := all m.k₀; exact inferInstanceAs (Finite (Option (A m)))
+    | buffer => exact all m.k₀
+    | archive | output => exact inferInstanceAs (Finite (Option (B m)))
+
+/-- An unbounded batch of equality queries on binary labels or graph matrices. Every answer
+is returned as a separate one-bit record, including the answer for two empty inputs. -/
+noncomputable def comparisonMachine : TM2ComputableInPolyTime (framed encodePair)
+    (framed (fun b : Bool => [b])) (List.map (fun p : List Bool × List Bool => p.1==p.2)) := by
+  let cmp := Sync.scanMachine true Sync.eqStep id
+  have raw := mapMachine cmp 1 (by intro z; simp)
+  simpa only [Sync.fold_eq,Bool.true_and,id_eq] using raw
+
+theorem label_batch {n : ℕ} (xs : List (Fin n × Fin n)) :
+    (xs.map (fun z => bitLabel z.1 == bitLabel z.2)) = xs.map (fun z => decide (z.1=z.2)) := by
+  apply List.map_congr_left
+  intro p _
+  by_cases e : p.1=p.2
+  · simp [e]
+  · have ne : bitLabel p.1≠bitLabel p.2 := fun h => e (label_inj h)
+    simp [e,ne]
+
+theorem matrix_batch_exact {n : ℕ} (xs : List (SimpleGraph (Fin n) × SimpleGraph (Fin n))) :
+    (xs.map (fun z => matrix z.1 == matrix z.2)).all id=true ↔ ∀ p∈xs,p.1=p.2 := by
+  simp only [List.all_map,List.all_eq_true,Function.comp_apply,id_eq,beq_iff_eq]
+  exact forall_congr' (fun p => forall_congr' (fun _ => ⟨fun h => matrix_inj h,congrArg matrix⟩))
+
+end PathTranscript.Records
+
 /-- The entire semantic obligation for H1 is discharged by the executable verifier. -/
 theorem PathTranscript.verifier_machine
     (cost : OMA.S_mo_267038.PolyTime OMA.S_mo_267038.encodePair (fun b => [b])
