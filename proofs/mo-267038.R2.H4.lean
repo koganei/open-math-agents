@@ -2247,6 +2247,343 @@ theorem rows_positions {A : Type} (xs : List A) : rows xs=(List.finRange xs.leng
 end PathTranscript.Focus
 
 
+namespace PathTranscript.IterMachine
+open Turing TM2 StateTransition Records
+
+/-- The caller reads an initial word and a unary budget. Each delimiter requests a
+further application of the inner machine, with the previous output as the new input. -/
+def packed {X : Type} (w : List X) (n : ℕ) := w.map some++List.replicate n none
+
+section
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] (again : B m ≃ A m)
+
+def program : Label m → Cmd m
+  | .inl l => call m (m.m l)
+  | .inr .scan => Records.program m (.inr .scan)
+  | .inr .loadRecord => Records.program m (.inr .loadRecord)
+  | .inr .collect =>
+    .peek (.inr .input) (fun s x => {s with readInput := x})
+      (.branch (fun s => s.readInput.isSome)
+        (.pop (.inl m.k₁) (fun s b => {s with readB := b})
+          (.branch (fun s => s.readB.isSome)
+            (.push (.inr .buffer) (fun s => again (s.readB.getD (again.symm default))) (jump m (.inr .collect)))
+            (.pop (.inr .input) (fun s _ => s) (jump m (.inr .loadRecord)))))
+        (.load (fun _ => resetMem m m.initialState) .halt))
+  | .inr .reverseOutput =>
+    .pop (.inr .buffer) (fun s b => {s with readA := b})
+      (.branch (fun s => s.readA.isSome)
+        (.push (.inl m.k₁) (fun s => again.symm (s.readA.getD default)) (jump m (.inr .reverseOutput)))
+        (.load (fun _ => resetMem m m.initialState) .halt))
+
+abbrev machine : FinTM2 := {Records.machine m with k₁ := .inl m.k₁, m := program m again}
+
+def returnCfg (x : List (Option (A m))) (w : List (B m)) (acc : List (A m)) :=
+  cfg m (some (.inr .collect)) m.initialState (onlyStack m m.k₁ w) x acc [] []
+
+def copyCfg (b : List (A m)) (w : List (B m)) :=
+  cfg m (some (.inr .reverseOutput)) m.initialState (onlyStack m m.k₁ w) [] b [] []
+
+theorem start (x : List (Option (A m))) : initList (machine m again) x=scanCfg m x [] [] := by
+  apply cfg_ext m <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem finish (w : List (B m)) : cfg m none m.initialState (onlyStack m m.k₁ w) [] [] [] []=
+    haltList (machine m again) w := by
+  apply cfg_ext m <;> try rfl
+  rintro (k|t)
+  · by_cases h : k=m.k₁
+    · subst k; simp [cfg,stackStore,onlyStack,haltList,Function.update]
+    · simp [cfg,stackStore,onlyStack,haltList,Function.update,h,emptyInner]
+  · cases t <;> rfl
+
+theorem scan_letter (a : A m) (x : List (Option (A m))) (b : List (A m)) :
+    (machine m again).step (scanCfg m (some a::x) b [])=some (scanCfg m x (a::b) []) := Records.scan_one m a x b []
+
+theorem scan_mark (x : List (Option (A m))) (b : List (A m)) :
+    (machine m again).step (scanCfg m (none::x) b [])=some (loadCfg m x b [] []) := Records.scan_sep m x b []
+
+theorem scan_empty (b : List (A m)) : (machine m again).step (scanCfg m [] b [])=some (copyCfg m b []) := by
+  unfold copyCfg
+  rw [only_empty]
+  apply congrArg some; apply cfg_ext m <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+theorem load_letter (a : A m) (x : List (Option (A m))) (b w : List (A m)) :
+    (machine m again).step (loadCfg m x (a::b) w [])=some (loadCfg m x b (a::w) []) := Records.load_one m a x b w []
+
+theorem begin_call (x : List (Option (A m))) (w : List (A m)) :
+    (machine m again).step (loadCfg m x [] w [])=some (during m x [] (initList m w)) := Records.load_done m x w []
+
+theorem inner_step (x : List (Option (A m))) (u v : m.Cfg) (h : m.step u=some v) :
+    (machine m again).step (during m x [] u)=some (during m x [] v) := by
+  obtain ⟨l,s,stk⟩ := u
+  cases l with
+  | none => cases h
+  | some l =>
+    change some (TM2.stepAux (m.m l) s stk)=some v at h
+    cases h
+    exact congrArg some (Records.call_aux m x [] _ s stk)
+
+def invoke (x : List (Option (A m))) (w : List (A m)) (v : List (B m)) (t : ℕ)
+    (ok : TM2OutputsInTime m w (some v) t) :
+    EvalsToInTime (machine m again).step (during m x [] (initList m w)) (some (returnCfg m x v [])) t := by
+  have h := Records.liftRun (during m x []) (inner_step m again x) ok
+  rw [Records.returned] at h
+  exact h
+
+end
+end PathTranscript.IterMachine
+
+
+namespace PathTranscript.IterMachine
+open Turing TM2 StateTransition Records
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] (again : B m ≃ A m)
+
+theorem move_letter (a : B m) (x : List (Option (A m))) (out : List (B m)) (acc : List (A m)) :
+    (machine m again).step (returnCfg m (none::x) (a::out) acc)=some (returnCfg m (none::x) out (again a::acc)) := by
+  let r := onlyStack m m.k₁ (a::out)
+  have top : stackStore m r (none::x) acc [] [] (.inl m.k₁)=a::out := only_at ..
+  change some (TM2.stepAux (program m again (.inr .collect)) (resetMem m m.initialState) (stackStore m r (none::x) acc [] []))=_
+  have inp : stackStore m r (none::x) acc [] [] (.inr .input)=none::x := rfl
+  simp only [program,TM2.stepAux,inp,top,jump]
+  apply congrArg some
+  refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  intro k
+  change (Function.update (Function.update (stackStore m r (none::x) acc [] []) (.inl m.k₁) out)
+    (.inr .buffer) (again a::acc)) k=stackStore m (onlyStack m m.k₁ out) (none::x) (again a::acc) [] [] k
+  rw [stack_update,buffer_update]
+  unfold r onlyStack
+  rw [Function.update_idem]
+
+theorem next_call (x : List (Option (A m))) (acc : List (A m)) :
+    (machine m again).step (returnCfg m (none::x) [] acc)=some (loadCfg m x acc [] []) := by
+  unfold returnCfg loadCfg
+  rw [only_empty,only_empty]
+  apply congrArg some; apply cfg_ext m <;> try rfl
+  intro k
+  change (Function.update (Function.update (stackStore m (emptyInner m) (none::x) acc [] []) (.inl m.k₁) [])
+    (.inr .input) x) k = stackStore m (emptyInner m) x acc [] [] k
+  rw [stack_update]
+  have empty : Function.update (emptyInner m) m.k₁ []=emptyInner m := only_empty m m.k₁
+  rw [empty]
+  rcases k with k|t
+  · rfl
+  · cases t <;> rfl
+
+theorem final_return (out : List (B m)) :
+    (machine m again).step (returnCfg m [] out [])=some (haltList (machine m again) out) := by
+  rw [←finish m again]
+  rfl
+
+theorem copy_letter (a : A m) (b : List (A m)) (out : List (B m)) :
+    (machine m again).step (copyCfg m (a::b) out)=some (copyCfg m b (again.symm a::out)) := by
+  apply congrArg some; refine cfg_ext m ?_ ?_ ?_ <;> try rfl
+  intro k
+  let r := onlyStack m m.k₁ out
+  change (Function.update (Function.update (stackStore m r [] (a::b) [] []) (.inr .buffer) b)
+    (.inl m.k₁) (again.symm a::r m.k₁)) k=stackStore m (onlyStack m m.k₁ (again.symm a::out)) [] b [] [] k
+  rw [buffer_update,stack_update,show r m.k₁=out from only_at ..]
+  unfold r onlyStack
+  rw [Function.update_idem]
+
+theorem copy_final (out : List (B m)) :
+    (machine m again).step (copyCfg m [] out)=some (haltList (machine m again) out) := by
+  rw [←finish m again]
+  apply congrArg some; apply cfg_ext m <;> try rfl
+  rintro (k|t)
+  · rfl
+  · cases t <;> rfl
+
+def scanRun (w : List (A m)) (suffix : List (Option (A m))) (acc : List (A m)) :
+    EvalsToInTime (machine m again).step (scanCfg m (w.map some++suffix) acc [])
+      (some (scanCfg m suffix (w.reverse++acc) [])) w.length := by
+  induction w generalizing acc with
+  | nil => exact EvalsToInTime.refl _ _
+  | cons a w ih =>
+    simpa only [List.map_cons,List.cons_append,List.reverse_cons,List.append_assoc,List.nil_append,List.length_cons]
+      using @PairMachine.prepend (machine m again).Cfg _ _ _ _ _ (scan_letter m again a (w.map some++suffix) acc) (ih (a::acc))
+
+def loadRun (b : List (A m)) (suffix : List (Option (A m))) (w : List (A m)) :
+    EvalsToInTime (machine m again).step (loadCfg m suffix b w [])
+      (some (during m suffix [] (initList m (b.reverse++w)))) (b.length+1) := by
+  induction b generalizing w with
+  | nil => exact PairMachine.oneStep (begin_call m again suffix w)
+  | cons a b ih =>
+    simpa only [List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using @PairMachine.prepend (machine m again).Cfg _ _ _ _ _ (load_letter m again a suffix b w) (ih (a::w))
+
+def copyRun (b : List (A m)) (out : List (B m)) :
+    EvalsToInTime (machine m again).step (copyCfg m b out)
+      (some (haltList (machine m again) ((b.map again.symm).reverse++out))) (b.length+1) := by
+  induction b generalizing out with
+  | nil => exact PairMachine.oneStep (copy_final m again out)
+  | cons a b ih =>
+    simpa only [List.map_cons,List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using @PairMachine.prepend (machine m again).Cfg _ _ _ _ _ (copy_letter m again a b out) (ih (again.symm a::out))
+
+def moveRun (out : List (B m)) (x : List (Option (A m))) (acc : List (A m)) :
+    EvalsToInTime (machine m again).step (returnCfg m (none::x) out acc)
+      (some (loadCfg m x ((out.map again).reverse++acc) [] [])) (out.length+1) := by
+  induction out generalizing acc with
+  | nil => exact PairMachine.oneStep (next_call m again x acc)
+  | cons a out ih =>
+    simpa only [List.map_cons,List.reverse_cons,List.append_assoc,List.singleton_append,List.length_cons]
+      using @PairMachine.prepend (machine m again).Cfg _ _ _ _ _ (move_letter m again a x out acc) (ih (again a::acc))
+
+end PathTranscript.IterMachine
+
+
+namespace PathTranscript.IterMachine
+open Turing TM2 StateTransition Records
+variable (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] (again : B m ≃ A m)
+
+def chain {X : Type} {f : X → Option X} {x y z : X} {a b : ℕ}
+    (u : EvalsToInTime f x (some y) a) (v : EvalsToInTime f y (some z) b) :
+    EvalsToInTime f x (some z) (b+a) := EvalsToInTime.trans _ _ _ _ _ _ u v
+
+def scanPositive (w : List (A m)) (suffix : List (Option (A m))) :
+    EvalsToInTime (machine m again).step (scanCfg m (w.map some++none::suffix) [] [])
+      (some (loadCfg m suffix w.reverse [] [])) (w.length+1) := by
+  let a := IterMachine.scanRun m again w (none::suffix) []
+  simp only [List.append_nil] at a
+  let result := chain a (PairMachine.oneStep (scan_mark m again suffix w.reverse))
+  simpa only [Nat.add_comm] using result
+
+def launch (w : List (A m)) (out : List (B m)) (t : ℕ) (ok : TM2OutputsInTime m w (some out) t)
+    (suffix : List (Option (A m))) :
+    EvalsToInTime (machine m again).step (loadCfg m suffix w.reverse [] [])
+      (some (returnCfg m suffix out [])) (t+(w.length+1)) := by
+  have load := IterMachine.loadRun m again w.reverse suffix []
+  simp only [List.reverse_reverse,List.append_nil,List.length_reverse] at load
+  exact chain load (IterMachine.invoke m again suffix w out t ok)
+
+def zeroRun (w : List (A m)) :
+    TM2OutputsInTime (machine m again) (packed w 0) (some (w.map again.symm)) (2*w.length+2) := by
+  have a := IterMachine.scanRun m again w [] []
+  simp only [List.append_nil] at a
+  have c := copyRun m again w.reverse []
+  simp only [List.map_reverse,List.reverse_reverse,List.append_nil,List.length_reverse] at c
+  have whole := chain a (PairMachine.prepend (scan_empty m again w.reverse) c)
+  change EvalsToInTime _ (initList _ _) _ _
+  rw [start]
+  simp only [packed,List.replicate_zero,List.append_nil]
+  exact {whole with steps_le_m := whole.steps_le_m.trans (by omega)}
+
+def cost {D : Type} (size time : D → ℕ) (f : D → D) : ℕ → D → ℕ
+  | 0, _ => 1
+  | k+1, d => 2*size d+2+time d+cost size time f k (f d)
+
+section
+variable {D : Type} (input : D → List (A m)) (out : D → List (B m)) (f : D → D) (t : D → ℕ)
+  (same : ∀ d,(out d).map again=input d)
+  (run : ∀ d,TM2OutputsInTime m (input d) (some (out (f d))) (t d))
+
+include same run in
+def remaining (k : ℕ) (d : D) :
+    EvalsToInTime (machine m again).step (returnCfg m (List.replicate k none) (out d) [])
+      (some (haltList (machine m again) (out (f^[k] d)))) (cost (fun d => (input d).length) t f k d) := by
+  induction k generalizing d with
+  | zero => exact PairMachine.oneStep (final_return m again (out d))
+  | succ k ih =>
+    let suffix : List (Option (A m)) := List.replicate k none
+    have step := moveRun m again (out d) suffix []
+    rw [same,List.append_nil] at step
+    have l := launch m again _ _ _ (run d) suffix
+    have result := chain (chain step l) (ih (f d))
+    have len : (out d).length=(input d).length := by simpa using congrArg List.length (same d)
+    rw [Function.iterate_succ_apply,List.replicate_succ]
+    exact {result with steps_le_m := result.steps_le_m.trans (by dsimp [cost]; omega)}
+
+include same run in
+def positiveRun (k : ℕ) (d : D) :
+    TM2OutputsInTime (machine m again) (packed (input d) (k+1)) (some (out (f^[k+1] d)))
+      (cost (fun d => (input d).length) t f (k+1) d) := by
+  let suffix : List (Option (A m)) := List.replicate k none
+  let initial := scanPositive m again (input d) suffix
+  let called := launch m again _ _ _ (run d) suffix
+  let more := remaining m again input out f t same run k (f d)
+  let result := chain (chain initial called) more
+  change EvalsToInTime _ (initList _ _) _ _
+  rw [start,packed,List.replicate_succ,Function.iterate_succ_apply]
+  exact {result with steps_le_m := result.steps_le_m.trans (by dsimp [cost]; omega)}
+
+end
+end PathTranscript.IterMachine
+
+
+namespace PathTranscript.IterMachine
+open Turing TM2 StateTransition Records
+
+theorem boundCost {D : Type} (size t : D → ℕ) (f : D → D) (p : Polynomial ℕ)
+    (small : ∀ d,size (f d) ≤ size d) (timed : ∀ d,t d≤p.eval (size d)) (k : ℕ) (d : D) (n : ℕ) (hd : size d≤n) :
+    cost size t f k d≤1+k*(2*n+2+p.eval n) := by
+  induction k generalizing d with
+  | zero => simp [cost]
+  | succ k ih =>
+    have more := ih (f d) ((small d).trans hd)
+    have time := (timed d).trans (natEvalMono p hd)
+    rw [cost,Nat.succ_mul k (2*n+2+p.eval n)]
+    omega
+
+noncomputable def iterationTime (p : Polynomial ℕ) :=
+  2*Polynomial.X+3+Polynomial.X*(2*Polynomial.X+2+p)
+
+def coding {D X : Type} (e : D → List X) (d : D × ℕ) := packed (e d.1) d.2
+
+/-- Unary iteration of a polynomial-time transformation whose state encoding never grows.
+The initial state is returned on zero iterations. The time bound includes the cost of
+reinitializing the entire inner machine and transferring its output at every iteration. -/
+noncomputable def compiler {D X : Type} [Fintype X] [Inhabited X] {e : D → List X} {f : D → D}
+    (M : TM2ComputableInPolyTime e e f) (small : ∀ d,(e (f d)).length≤(e d).length) :
+    TM2ComputableInPolyTime (coding e) e (fun p => f^[p.2] p.1) := by
+  letI : Inhabited (A M.tm) := ⟨M.inputAlphabet.symm default⟩
+  letI : Fintype (B M.tm) := Fintype.ofEquiv X M.outputAlphabet.symm
+  let again := M.outputAlphabet.trans M.inputAlphabet.symm
+  let input (d : D) := (e d).map M.inputAlphabet.invFun
+  let out (d : D) := (e d).map M.outputAlphabet.invFun
+  let t (d : D) := M.time.eval (e d).length
+  have same (d : D) : (out d).map again=input d := by
+    simp [out,input,again,List.map_map,Equiv.invFun_as_coe,Function.comp_def]
+  have back (d : D) : (input d).map again.symm=out d := by
+    simp [out,input,again,List.map_map,Equiv.invFun_as_coe,Function.comp_def]
+  refine {tm := machine M.tm again, inputAlphabet := M.inputAlphabet.optionCongr,
+          outputAlphabet := M.outputAlphabet, time := iterationTime M.time,outputsFun := ?_}
+  rintro ⟨d,k⟩
+  have framing : (coding e (d,k)).map (Option.map M.inputAlphabet.invFun)=packed (input d) k := by
+    simp [coding,packed,List.map_map,input,Function.comp_def]
+  change TM2OutputsInTime (machine M.tm again) ((coding e (d,k)).map (Option.map M.inputAlphabet.invFun))
+    (some (out (f^[k] d))) _
+  rw [framing]
+  have length : (coding e (d,k)).length=(e d).length+k := by simp [coding,packed]
+  rw [length]
+  have initial : (input d).length=(e d).length := List.length_map ..
+  cases k with
+  | zero =>
+    have z := zeroRun M.tm again (input d)
+    rw [back] at z
+    refine {z with steps_le_m := z.steps_le_m.trans ?_}
+    simp only [iterationTime,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_ofNat,Nat.add_zero,initial]
+    omega
+  | succ k =>
+    have result := positiveRun M.tm again input out f t same M.outputsFun k d
+    let n := (e d).length+(k+1)
+    have within : (input d).length≤n := by dsimp [n]; omega
+    have lt : k+1≤n := Nat.le_add_left _ _
+    have limit := boundCost (fun d => (input d).length) t f M.time
+      (fun d => by simpa [input] using small d) (fun d => by simp [input,t]) (k+1) d n within
+    have prod := Nat.mul_le_mul_right (2*n+2+M.time.eval n) lt
+    refine {result with steps_le_m := result.steps_le_m.trans (limit.trans ?_)}
+    change 1+(k+1)*(2*n+2+M.time.eval n)≤(iterationTime M.time).eval n
+    simp only [iterationTime,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_ofNat]
+    omega
+
+end PathTranscript.IterMachine
+
+
 /-- The entire semantic obligation for H1 is discharged by the executable verifier. -/
 theorem PathTranscript.verifier_machine
     (cost : OMA.S_mo_267038.PolyTime OMA.S_mo_267038.encodePair (fun b => [b])
