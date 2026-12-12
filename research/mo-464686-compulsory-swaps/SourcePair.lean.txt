@@ -1,0 +1,23 @@
+theorem cpt_encodePair :
+    ComputableInPolyTime (encodeProdList (id : List Bool → List Bool) (id : List Bool → List Bool))
+      OMA.S_mo_464686.encodeWords id := by
+  let enc := encodeProdList (id : List Bool → List Bool) (id : List Bool → List Bool)
+  have fst : ComputableInPolyTime enc (id : List Bool → List Bool) Prod.fst := qfst
+  have snd : ComputableInPolyTime enc (id : List Bool → List Bool) Prod.snd := qsnd
+  have len := fst.comp (computableInPolyTime_length (id : List Bool → List Bool))
+  let value := (((qfst (eb:=unaryUnit)).comp fst).prodMk qsnd).comp computableInPolyTime_list_getD
+  have bits := len.build_flatMap_bool (PaperLib.Computability.polyTime_list_append (qconst [true])
+    (value.comp computableInPolyTime_list_encodeBool_to_list))
+  have all := PaperLib.Computability.polyTime_list_append bits (PaperLib.Computability.polyTime_list_append (qconst [false]) snd)
+  apply all.of_encode_eq
+  intro p
+  have idx : (List.range p.1.length).map (fun j => p.1.getD j false)=p.1 := by
+    apply List.ext_getElem
+    · simp
+    · intro j _ hj; simp [List.getD_eq_getElem?_getD,hj]
+  change (p.1.flatMap (fun b => [true,b])++[false])++p.2 = _
+  rw [List.append_assoc]
+  apply congrArg (· ++ ([false]++p.2))
+  simpa only [List.flatMap_map,Function.comp_def,List.singleton_append,id_eq] using
+    congrArg (List.flatMap (fun b : Bool => [true,b])) idx.symm
+

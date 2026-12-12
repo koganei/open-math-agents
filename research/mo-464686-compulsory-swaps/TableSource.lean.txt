@@ -1,0 +1,46 @@
+namespace OrderedSwaps.TableSource
+open Turing PathExtension PathExtension.CanonicalNAE
+
+def data (w : List Bool) := RectGrid.asData (RectGrid.completed FialaGrid.grid) (complete w)
+def writeTable (w : List Bool) := BoardAccess.input (data w)
+
+noncomputable def serializer : TM2ComputableInPolyTime id BoardAccess.input data :=
+  RectGrid.compose (f:=complete) (h:=RectGrid.asData (RectGrid.completed FialaGrid.grid))
+    completeMachine (RectGrid.completionMachine FialaGrid.code)
+
+theorem compiled_table (w : List Bool) :
+    (fun i j => (data w).table (i,j))=Completion.number (FialaGrid.grid.table (complete w)) :=
+  RectGrid.completed_table FialaGrid.grid (complete w)
+
+theorem table_source : OMA.R_mo_464686_R1_H2_R1.H2 := by
+  refine ⟨writeTable,?_,?_⟩
+  · intro f cost
+    have old : SwapsPrecolor.Model.PolyTime id id f := cost
+    obtain ⟨M⟩ := FiniteAlphabet.poly_iff.mp old
+    let machine : TM2ComputableInPolyTime id id writeTable := {serializer with outputsFun := serializer.outputsFun}
+    exact FiniteAlphabet.poly_iff.mpr ⟨RectGrid.compose (f:=f) (h:=writeTable) M machine⟩
+  · intro w
+    let ts := complete w
+    let T := fun i j => (data w).table (i,j)
+    have reg := Completion.number_cubic (FialaGrid.grid.table ts) (FialaGrid.cubic_input ts)
+    have degree : Completion.inRange T 3 :=
+      (congrArg (fun u => Completion.inRange u 3) (compiled_table w)).mpr reg
+    refine ⟨(data w).n,T,?_,⟨?_,?_⟩,?_⟩
+    · unfold writeTable BoardAccess.input sourceWord pairs
+      rw [List.flatMap_map]
+      rfl
+    · intro a
+      exact Nat.le_antisymm (degree.1 a).2 (degree.1 a).1
+    · intro b
+      exact Nat.le_antisymm (degree.2 b).2 (degree.2 b).1
+    · change language w ↔ Completion.feasible T
+      have graph : language w ↔ SwapsPrecolor.Model.Recognition (Formula.naeGraph ts) :=
+        (complete_answer w).trans (Formula.nae_recognition ts).symm
+      rw [←FialaGrid.exact_word ts,RectGrid.path_correct FialaGrid.grid ts (FialaGrid.cubic_input ts)] at graph
+      have back : Completion.feasible T ↔ Completion.feasible (FialaGrid.grid.table ts) :=
+        (Iff.of_eq (congrArg Completion.feasible (compiled_table w))).trans (Completion.number_iff _)
+      exact graph.trans back.symm
+
+end OrderedSwaps.TableSource
+theorem OMA.solution : OMA.R_mo_464686_R1_H2_R1.H2 := OrderedSwaps.TableSource.table_source
+
