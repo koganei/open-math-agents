@@ -18,7 +18,10 @@ a two-neighbor recursion. Iteration gives exact ballot-number multiplicities
 and a union formula for the irreducible factors, with no size restriction.
 The multiplicity of 2 in even ranks is proved to be the Catalan number,
 and the corresponding odd-rank Catalan lower bound for 3 is unconditional.
-The odd-rank equality is equivalent to avoiding 3 in degrees 4a+1 with a>0,
+Theorem multiplicity_zero gives the exact nullity in odd rank.
+Theorems multiplicity_even_signs and multiplicity_odd_signs give the exact
+multiplicities of both 1 and -1 in every positive rank.
+The odd-rank equality for 3 is equivalent to avoiding 3 in degrees 4a+1 with a>0,
 where only reversal-symmetric eigenvectors can occur.
 
 SRestia (desk notes 967938 and 974375) proposed and announced the
@@ -2408,6 +2411,707 @@ theorem factor_count_lower (n : ℕ) :
     rw [hk]
     have h := ih k (by omega)
     omega
+
+/- Algebraic and geometric multiplicities coincide for matrices balanced
+   by strictly positive rational weights. -/
+section RationalRank
+open Module Module.End
+variable {ι : Type} [DecidableEq ι] [Fintype ι]
+
+lemma balanced_multiplicity (A : Matrix ι ι ℚ) (w : ι → ℚ)
+    (hw : ∀ i, 0 < w i) (hA : ∀ i j, w i * A i j = w j * A j i) (t : ℚ) :
+    rootMultiplicity t A.charpoly = finrank ℚ (eigenspace A.toLin' t) := by
+  let T : Module.End ℚ (ι → ℚ) := A.toLin' - t • 1
+  have symm (x y : ι → ℚ) :
+      ∑ i, w i * (T x) i * y i = ∑ i, w i * x i * (T y) i := by
+    simp only [T, LinearMap.sub_apply, LinearMap.smul_apply, Module.End.one_apply,
+      Matrix.toLin'_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, mul_sub, sub_mul,
+      Finset.sum_sub_distrib]
+    congr 1
+    · simp only [Matrix.mulVec,dotProduct,Finset.mul_sum, Finset.sum_mul]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+      linear_combination x i * y j * hA j i
+    · exact Finset.sum_congr rfl fun i _ => by ring
+  have kill (x : ι → ℚ) (hx : T (T x) = 0) : T x = 0 := by
+    have hz := symm x (T x)
+    simp only [hx,Pi.zero_apply,mul_zero,Finset.sum_const_zero] at hz
+    funext i
+    have he := (Finset.sum_eq_zero_iff_of_nonneg (fun j _ =>
+      show 0 ≤ w j * (T x) j * (T x) j by
+        rw [mul_assoc]; exact mul_nonneg (hw j).le (mul_self_nonneg _))).mp hz i (Finset.mem_univ _)
+    simpa [(hw i).ne'] using he
+  have hk (x : ι → ℚ) (k : ℕ) (hx : (T^k) x = 0) : T x = 0 := by
+    induction k generalizing x with
+    | zero => simp only [pow_zero,Module.End.one_apply] at hx; rw [hx,map_zero]
+    | succ k ih =>
+      rw [pow_succ,Module.End.mul_apply] at hx
+      exact kill x (ih _ hx)
+  have h : maxGenEigenspace A.toLin' t = eigenspace A.toLin' t := by
+    refine le_antisymm (fun x hx => ?_) eigenspace_le_maxGenEigenspace
+    obtain ⟨k,hk'⟩ := (mem_maxGenEigenspace _ _ _).mp hx
+    have h₁ := hk x k hk'
+    rwa [mem_eigenspace_iff,← sub_eq_zero]
+  rw [← h,LinearMap.finrank_maxGenEigenspace_eq,Matrix.charpoly_toLin']
+
+lemma symmetric_multiplicity (A : Matrix ι ι ℚ) (hA : Aᵀ = A) (t : ℚ) :
+    rootMultiplicity t A.charpoly = finrank ℚ (eigenspace A.toLin' t) :=
+  balanced_multiplicity A (fun _ => 1) (by simp)
+    (fun i j => by rw [one_mul,one_mul]; exact congrFun (congrFun hA j) i) t
+
+lemma rank_of_projection (P : Matrix ι ι ℚ) (hp : P * P = P) :
+    (P.rank : ℚ) = P.trace := by
+  have h : IsIdempotentElem P.toLin' := by
+    change P.toLin'.comp P.toLin' = _
+    rw [← Matrix.toLin'_mul,hp]
+  rw [← Matrix.trace_toLin'_eq, (LinearMap.IsIdempotentElem.isProj_range _ h).trace]
+  rfl
+
+lemma image_projection_iff (P : Matrix ι ι ℚ) (hp : P * P = P) (v : ι → ℚ) :
+    v ∈ LinearMap.range P.toLin' ↔ P *ᵥ v = v := by
+  constructor
+  · rintro ⟨x,rfl⟩
+    rw [Matrix.toLin'_apply, mulVec_mulVec,hp]
+  · exact fun h => ⟨v,h⟩
+
+lemma product_rank_nullity (X Y : Matrix ι ι ℚ) :
+    (X*Y).rank + finrank ℚ ↥(LinearMap.range Y.toLin' ⊓ LinearMap.ker X.toLin') = Y.rank := by
+  let V := LinearMap.range Y.toLin'
+  let f := X.toLin'.comp V.subtype
+  have hr : LinearMap.range f = LinearMap.range (X*Y).toLin' := by
+    rw [Matrix.toLin'_mul,LinearMap.range_comp]
+    rw [LinearMap.range_comp,Submodule.range_subtype]
+  have hk : (LinearMap.ker f).map V.subtype = V ⊓ LinearMap.ker X.toLin' := by
+    ext x
+    exact ⟨fun ⟨y,hy,e⟩ => e ▸ (show V.subtype y ∈ V ⊓ LinearMap.ker X.toLin' from
+      ⟨y.property,hy⟩), fun ⟨hv,hx⟩ => ⟨⟨x,hv⟩,hx,rfl⟩⟩
+  have h := f.finrank_range_add_finrank_ker
+  rw [hr,(Submodule.equivMapOfInjective V.subtype V.injective_subtype
+    (LinearMap.ker f)).finrank_eq,hk] at h
+  exact h
+
+end RationalRank
+
+/- The signed complement on the whole Boolean algebra.
+   In the notation W=JC, one has W²=JCᵀ and W³=(-1)^n. -/
+section BooleanSigns
+variable (J : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℚ)
+    (hj : ∀ n i j, J n i j = if i = jᶜ then (-1:ℚ)^j.card else 0)
+
+include hj in
+lemma signed_bit (n : ℕ) :
+    ∃ e : (Finset (Fin n) ⊕ Finset (Fin n)) ≃ Finset (Fin (n+1)),
+      reindexAlgEquiv ℚ ℚ e.symm (C (n+1)) = fromBlocks (C n) (C n) 0 (C n) ∧
+      reindexAlgEquiv ℚ ℚ e.symm (J (n+1)) = fromBlocks 0 (-J n) (J n) 0 := by
+  obtain ⟨e,he,hc,hl,hr⟩ := bit_reindex n
+  have hc' (i) : (e (Sum.inr i))ᶜ = e (Sum.inl iᶜ) := by
+    simpa using (congrArg Compl.compl (hc iᶜ)).symm
+  refine ⟨e,he,?_⟩
+  ext i j
+  change J (n+1) (e i) (e j) = fromBlocks 0 (-J n) (J n) 0 i j
+  rcases i with i|i <;> rcases j with j|j <;>
+    simp [hj,hc,hc',hl,hr,pow_succ]
+  split <;> simp
+
+include hj in
+lemma boolean_signed_relations (n : ℕ) :
+    C n * J n * C n = (C n)ᵀ ∧ C n * J n * (C n)ᵀ = J n ∧
+    (J n)ᵀ = ((-1:ℚ)^n) • J n ∧ J n * J n = ((-1:ℚ)^n) • (1 : Matrix _ _ ℚ) ∧
+    (J n * C n).trace = 1 ∧ (0 < n → (J n).trace = 0) := by
+  induction n with
+  | zero =>
+    have hJ : J 0 = 1 := by
+      ext i j
+      have he (k : Finset (Fin 0)) : k = ∅ := Subsingleton.elim _ _
+      simp [hj,Matrix.one_apply,he i,he j,Subsingleton.elim (∅ : Finset (Fin 0))ᶜ ∅]
+    have hC : C 0 = 1 := by
+      ext i j
+      simp [C,Matrix.one_apply,Subsingleton.elim i j]
+    simp [hJ,hC,Matrix.trace_one]
+  | succ n ih =>
+    obtain ⟨e,he,hs⟩ := signed_bit J hj n
+    let r := reindexAlgEquiv ℚ ℚ e.symm
+    have hr (A : Matrix (Finset (Fin (n+1))) (Finset (Fin (n+1))) ℚ) :
+        r Aᵀ = (r A)ᵀ := rfl
+    change r (C _) = _ at he
+    change r (J _) = _ at hs
+    obtain ⟨hu,hv,h₁,h₂,h₃,_⟩ := ih
+    refine ⟨?_,?_,?_,?_,?_,?_⟩
+    · apply r.injective
+      rw [map_mul,map_mul,hr,he,hs]
+      simp [fromBlocks_multiply,fromBlocks_transpose,hu]
+    · apply r.injective
+      rw [map_mul,map_mul,hr,he,hs]
+      simp [fromBlocks_multiply,fromBlocks_transpose,hv]
+    · apply r.injective
+      rw [hr,map_smul,hs]
+      simp [fromBlocks_transpose,fromBlocks_smul,fromBlocks_neg,h₁,pow_succ]
+    · apply r.injective
+      rw [map_mul,map_smul,map_one,hs,← fromBlocks_one,fromBlocks_smul]
+      simp [fromBlocks_multiply,h₂,pow_succ]
+    · rw [← Matrix.trace_map r,map_mul,he,hs,fromBlocks_multiply]
+      simpa [Matrix.trace,Fintype.sum_sum_type] using h₃
+    · intro _
+      rw [← Matrix.trace_map r,hs]
+      simp [Matrix.trace,Fintype.sum_sum_type]
+
+include hj in
+lemma order_six (n : ℕ) :
+    (J n * C n)^2 = J n * (C n)ᵀ ∧
+    (J n * C n)^3 = ((-1:ℚ)^n) • (1 : Matrix _ _ ℚ) ∧
+    ((J n * C n)^2).trace = (-1:ℚ)^n := by
+  obtain ⟨hu,hv,ht,hs,h₁,_⟩ := boolean_signed_relations J hj n
+  have hw : (J n * C n)^2 = J n * (C n)ᵀ := by
+    rw [sq,Matrix.mul_assoc,← Matrix.mul_assoc (C n),hu]
+  refine ⟨hw,?_,?_⟩
+  · rw [pow_succ',hw,Matrix.mul_assoc,← Matrix.mul_assoc (C n),hv,hs]
+  · rw [hw,← Matrix.trace_transpose,Matrix.transpose_mul,Matrix.transpose_transpose,ht,
+      Matrix.mul_smul,Matrix.trace_smul,Matrix.trace_mul_comm,h₁,smul_eq_mul,mul_one]
+
+end BooleanSigns
+
+lemma no_negative_shear (n : ℕ) (v : Finset (Fin n) → ℚ) (h : C n *ᵥ v = -v) :
+    v = 0 := by
+  by_contra hne
+  have hp : (Finset.univ.filter (fun j => v j ≠ 0)).Nonempty := by
+    by_contra h'
+    apply hne
+    funext j
+    by_contra h''
+    exact h' ⟨j,Finset.mem_filter.mpr ⟨Finset.mem_univ _,h''⟩⟩
+  obtain ⟨s,hs,hmax⟩ := Finset.exists_max_image _ Finset.card hp
+  have hh : (C n *ᵥ v) s = v s := by
+    rw [Matrix.mulVec,dotProduct,Finset.sum_eq_single s]
+    · simp [C]
+    · intro t ht hne
+      by_cases hst : s ⊆ t
+      · by_cases ht' : v t = 0
+        · simp [ht']
+        exact False.elim (hne (Finset.eq_of_subset_of_card_le hst
+          (hmax t (Finset.mem_filter.mpr ⟨ht,ht'⟩))).symm)
+      · simp [C,hst]
+    · simp
+  rw [h,Pi.neg_apply] at hh
+  exact (Finset.mem_filter.mp hs).2 (by linarith)
+
+lemma boolean_transpose (n : ℕ) : (M n)ᵀ = M n := by
+  simp [M,add_comm]
+
+/-- For odd ranks the (-1)-eigenspace of W is the kernel of M. -/
+lemma odd_projector {ι : Type} [Fintype ι] [DecidableEq ι]
+    (A J W : Matrix ι ι ℚ) (ha : Aᵀ=A) (hj : J*J = -1)
+    (h₁ : J*A = W + W^2) (h₂ : W^3 = -1) :
+    (rootMultiplicity (0:ℚ) A.charpoly : ℚ) =
+      ((1/3:ℚ) • (1-W+W^2)).trace := by
+  let K := (1/3:ℚ) • (1-W+W^2)
+  have hh : (1+W)*K = 0 := by
+    unfold K
+    rw [Matrix.mul_smul]
+    have e : (1+W)*(1-W+W^2) = 1+W^3 := by noncomm_ring
+    rw [e,h₂,add_neg_cancel,smul_zero]
+  have hk : A*K = 0 := by
+    have e : J*A*K = 0 := by
+      rw [h₁,show W+W^2 = W*(1+W) by noncomm_ring,Matrix.mul_assoc,hh,mul_zero]
+    have he := congrArg (fun x => J*x) e
+    change J*(J*A*K) = J*0 at he
+    rw [← Matrix.mul_assoc,← Matrix.mul_assoc,hj,neg_mul,one_mul,neg_mul,mul_zero,neg_eq_zero] at he
+    exact he
+  have hid : K-1 = (1/3:ℚ) • ((W-1-1)*(1+W)) := by
+    have t : (W-1-1)*(1+W) = (1-W+W^2)-3 • (1 : Matrix ι ι ℚ) := by
+      noncomm_ring
+    rw [t,smul_sub]
+    have r : (1/3:ℚ) • (3 • (1 : Matrix ι ι ℚ)) = 1 := by
+      rw [← Nat.cast_smul_eq_nsmul ℚ,smul_smul]
+      norm_num
+    exact congrArg (K-·) r.symm
+  have hp : LinearMap.IsProj (Module.End.eigenspace A.toLin' 0) K.toLin' := by
+    constructor
+    · intro x
+      rw [Module.End.mem_eigenspace_iff,Matrix.toLin'_apply,Matrix.toLin'_apply,
+        mulVec_mulVec,hk,zero_mulVec,zero_smul]
+    · intro x hx
+      rw [Module.End.mem_eigenspace_iff,Matrix.toLin'_apply,zero_smul] at hx
+      have hx' : (1+W) *ᵥ x = 0 := by
+        have hx₁ : (W^2*(J*A)) *ᵥ x = 0 := by
+          rw [← mulVec_mulVec,← mulVec_mulVec,hx,mulVec_zero,mulVec_zero]
+        rw [h₁,show W^2*(W+W^2) = W^3*(1+W) by noncomm_ring,h₂,neg_mul,one_mul,
+          neg_mulVec,neg_eq_zero] at hx₁
+        exact hx₁
+      rw [Matrix.toLin'_apply,←sub_eq_zero,←one_mulVec x]
+      have e : (K-1) *ᵥ x = 0 := by
+        rw [hid,smul_mulVec,←mulVec_mulVec,hx',mulVec_zero,smul_zero]
+      simpa [sub_mulVec] using e
+  rw [symmetric_multiplicity A ha,← hp.trace,Matrix.trace_toLin'_eq]
+
+theorem multiplicity_zero (n : ℕ) :
+    rootMultiplicity (0:ℚ) (M (2*n+1)).charpoly = (2^(2*n+1)-2)/3 := by
+  let J := fun d => Matrix.of fun i j : Finset (Fin d) =>
+    if i = jᶜ then (-1:ℚ)^j.card else 0
+  let d := 2*n+1
+  have he : (-1:ℚ)^d = -1 := (show Odd d from ⟨n,rfl⟩).neg_one_pow
+  obtain ⟨_,_,_,hj,hw,_⟩ := boolean_signed_relations J (fun _ _ _ => rfl) d
+  obtain ⟨h₂,h₃,h₄⟩ := order_six J (fun _ _ _ => rfl) d
+  rw [he,neg_one_smul] at hj h₃
+  rw [he] at h₄
+  have hx := odd_projector (M d) (J d) (J d * C d) (boolean_transpose d) hj
+    (by rw [M,Matrix.mul_add,h₂]) h₃
+  rw [Matrix.trace_smul,Matrix.trace_add,Matrix.trace_sub,Matrix.trace_one,hw,h₄,
+    smul_eq_mul,Fintype.card_finset,Fintype.card_fin] at hx
+  have heq : 3 * rootMultiplicity (0:ℚ) (M d).charpoly + 2 = 2^d := by
+    have hr : (3:ℚ) * (rootMultiplicity (0:ℚ) (M d).charpoly : ℚ) + 2 = ((2^d:ℕ):ℚ) :=
+      by linarith
+    exact_mod_cast hr
+  change rootMultiplicity (0:ℚ) (M d).charpoly = (2^d-2)/3
+  omega
+
+/- Complementary projectors in even rank. The order-three projection is
+   the one used by sunidhiashtekar in desk note 1978865. The equality of
+   the ranks of PQ and QP below makes its multiplicity consequences exact. -/
+section EvenProjectors
+open Module Module.End
+variable {ι : Type} [Fintype ι] [DecidableEq ι]
+    (A J : Matrix ι ι ℚ) (ha : Aᵀ = A) (hj : Jᵀ = J) (hs : J*J = 1)
+    (h : A*J*A = A+J+J)
+
+include ha hj hs h in
+lemma exceptional_eigen (t c : ℚ) (ht : t ≠ 0) (hc : c*c=1)
+    (he : t*t = c*t+2) (v : ι → ℚ) (hv : A *ᵥ v = t • v) :
+    J *ᵥ v = c • v := by
+  have hn : (J *ᵥ v) ⬝ᵥ (J *ᵥ v) = v ⬝ᵥ v := by
+    rw [dotProduct_mulVec, ← mulVec_transpose, hj, mulVec_mulVec, hs,one_mulVec]
+  have hi := congrArg (fun M => v ⬝ᵥ (M *ᵥ v)) h
+  change v ⬝ᵥ ((A * J * A) *ᵥ v) = v ⬝ᵥ ((A + J + J) *ᵥ v) at hi
+  rw [← mulVec_mulVec,← mulVec_mulVec,hv,mulVec_smul,mulVec_smul,
+    dotProduct_smul,dotProduct_mulVec,←mulVec_transpose,ha,hv,smul_dotProduct,
+    add_mulVec,add_mulVec,hv,dotProduct_add,dotProduct_add,dotProduct_smul] at hi
+  simp only [smul_eq_mul] at hi
+  have hi' : c*(v ⬝ᵥ (J *ᵥ v)) = v ⬝ᵥ v := by
+    apply mul_left_cancel₀ ht
+    linear_combination hi - (v ⬝ᵥ (J *ᵥ v)) * he
+  rw [←sub_eq_zero,←dotProduct_self_eq_zero]
+  rw [sub_dotProduct,dotProduct_sub,dotProduct_sub,hn]
+  simp only [dotProduct_smul,smul_dotProduct,smul_eq_mul,dotProduct_comm (J *ᵥ v) v]
+  linear_combination -2 * hi' + (v ⬝ᵥ v)*hc
+
+variable (P Q : Matrix ι ι ℚ) (s : ℚ) (hs₁ : s*s = 1)
+    (hp : P = (1/3:ℚ) • (1 + J*A))
+    (hq : Q = (1/2:ℚ) • (1 + s • J))
+
+include hs h hp hq hs₁ in
+lemma two_projections :
+    P*P=P ∧ Q*Q=Q := by
+  have ha' : J*A*(J*A) = J*A + 1 + 1 := by
+    rw [Matrix.mul_assoc J A,← Matrix.mul_assoc A J A,h,Matrix.mul_add,Matrix.mul_add,hs]
+  constructor
+  · rw [hp,Matrix.smul_mul,Matrix.mul_smul,smul_smul,Matrix.add_mul,Matrix.one_mul,
+      Matrix.mul_add, Matrix.mul_one,ha']
+    module
+  · rw [hq,Matrix.smul_mul,Matrix.mul_smul,smul_smul,Matrix.add_mul,Matrix.one_mul,
+      Matrix.mul_add, Matrix.mul_one,Matrix.smul_mul,Matrix.mul_smul,smul_smul,hs₁,hs,one_smul]
+    module
+
+include ha hj hs hp hq in
+lemma equal_product_ranks : (P*Q).rank = (Q*P).rank := by
+  have ht : Pᵀ = J*P*J := by
+    rw [hp,transpose_smul,transpose_add,transpose_one,transpose_mul,ha,hj,Matrix.mul_smul,
+      Matrix.smul_mul,Matrix.mul_add,Matrix.mul_one,←Matrix.mul_assoc,hs,Matrix.one_mul,
+      Matrix.add_mul,hs]
+  have hq' : Qᵀ = Q := by simp [hq,hj]
+  have hc : Q*J = J*Q := by
+    rw [hq,Matrix.smul_mul,Matrix.mul_smul,Matrix.add_mul,Matrix.mul_add,Matrix.mul_one,
+      Matrix.one_mul,Matrix.smul_mul,Matrix.mul_smul]
+  have he : (P*Q)ᵀ = J*(Q*P)*J := by
+    rw [transpose_mul,ht,hq',← Matrix.mul_assoc,← Matrix.mul_assoc,hc,Matrix.mul_assoc J Q P]
+  have hdet : IsUnit J.det := by
+    apply isUnit_iff_ne_zero.mpr
+    intro hz
+    have hh := congrArg Matrix.det hs
+    rw [Matrix.det_mul,hz,zero_mul,Matrix.det_one] at hh
+    exact zero_ne_one hh
+  rw [←Matrix.rank_transpose,he,Matrix.rank_mul_eq_left_of_isUnit_det _ _ hdet,
+    Matrix.rank_mul_eq_right_of_isUnit_det _ _ hdet]
+
+include hq hs₁ in
+lemma complement_projection (v : ι → ℚ) :
+    (Q *ᵥ v = v ↔ J *ᵥ v = s • v) ∧
+    (Q *ᵥ v = 0 ↔ J *ᵥ v = (-s) • v) := by
+  have e : Q *ᵥ v = (1/2:ℚ) • (v + s • (J *ᵥ v)) := by
+    rw [hq,smul_mulVec,add_mulVec,one_mulVec,smul_mulVec]
+  rw [e]
+  constructor
+  · constructor
+    · intro h
+      have h' := congrArg (fun x => (2*s) • x) h
+      simp only [smul_add,smul_smul] at h'
+      rw [show 2*s*(1/2*s) = 1 by linear_combination hs₁,one_smul] at h'
+      exact sub_eq_zero.mp (by linear_combination (norm := module) h')
+    · intro h
+      rw [h,smul_smul,hs₁,one_smul]
+      module
+  · constructor
+    · intro h
+      have h' := congrArg (fun x => (2*s) • x) h
+      simp only [smul_add,smul_smul,smul_zero] at h'
+      rw [show 2*s*(1/2*s) = 1 by linear_combination hs₁,one_smul] at h'
+      exact sub_eq_zero.mp (by linear_combination (norm := module) h')
+    · intro h
+      rw [h,smul_smul,mul_neg,hs₁,neg_one_smul,add_neg_cancel,smul_zero]
+
+include hp hs in
+lemma order_projection (v : ι → ℚ) :
+    (P *ᵥ v = 0 ↔ A *ᵥ v = -(J *ᵥ v)) ∧
+    (P *ᵥ v = v ↔ A *ᵥ v = (2:ℚ) • (J *ᵥ v)) := by
+  have hv : J *ᵥ (J *ᵥ v) = v := by rw [mulVec_mulVec,hs,one_mulVec]
+  have e : J *ᵥ (P *ᵥ v) = (1/3:ℚ) • (J *ᵥ v + A *ᵥ v) := by
+    rw [hp,smul_mulVec,add_mulVec,one_mulVec,←mulVec_mulVec,mulVec_smul,mulVec_add,
+      mulVec_mulVec,hs,one_mulVec]
+  have hp' : J *ᵥ (J *ᵥ (P *ᵥ v)) = P *ᵥ v := by rw [mulVec_mulVec,hs,one_mulVec]
+  constructor
+  · constructor
+    · intro hz
+      rw [hz,mulVec_zero] at e
+      linear_combination (norm := module) (-3:ℚ) • e
+    · intro h
+      rw [h,add_neg_cancel,smul_zero] at e
+      rw [← hp',e,mulVec_zero]
+  · constructor
+    · intro hz
+      rw [hz] at e
+      linear_combination (norm := module) (-3:ℚ) • e
+    · intro h
+      rw [h] at e
+      have e' : J *ᵥ (P *ᵥ v) = J *ᵥ v := by rw [e];module
+      rw [← hp',e',hv]
+
+include ha hj hs h hs₁ hp hq in
+lemma exceptional_difference :
+    (rootMultiplicity (-s) A.charpoly : ℚ) - (rootMultiplicity (-2*s) A.charpoly : ℚ) =
+      Q.trace - P.trace := by
+  obtain ⟨hpp,hqq⟩ := two_projections A J hs h P Q s hs₁ hp hq
+  have hr := equal_product_ranks A J ha hj hs P Q s hp hq
+  have hs₀ : s ≠ 0 := by intro h; rw [h,zero_mul] at hs₁; contradiction
+  have small : eigenspace A.toLin' (-s) =
+      LinearMap.range Q.toLin' ⊓ LinearMap.ker P.toLin' := by
+    ext v
+    rw [mem_eigenspace_iff,Matrix.toLin'_apply,Submodule.mem_inf,image_projection_iff _ hqq,
+      LinearMap.mem_ker,Matrix.toLin'_apply,(complement_projection J Q s hs₁ hq v).1,
+      (order_projection A J hs P hp v).1]
+    constructor
+    · intro hv
+      have he := exceptional_eigen A J ha hj hs h (-s) s (neg_ne_zero.mpr hs₀) hs₁
+        (by linear_combination 2*hs₁) v hv
+      exact ⟨he,by rw [he,hv,neg_smul]⟩
+    · rintro ⟨h₁,h₂⟩
+      rw [h₂,h₁,neg_smul]
+  have large : eigenspace A.toLin' (-2*s) =
+      LinearMap.range P.toLin' ⊓ LinearMap.ker Q.toLin' := by
+    ext v
+    rw [mem_eigenspace_iff,Matrix.toLin'_apply,Submodule.mem_inf,image_projection_iff _ hpp,
+      LinearMap.mem_ker,Matrix.toLin'_apply,(complement_projection J Q s hs₁ hq v).2,
+      (order_projection A J hs P hp v).2]
+    constructor
+    · intro hv
+      have he := exceptional_eigen A J ha hj hs h (-2*s) (-s) (by positivity)
+        (by simpa using hs₁) (by linear_combination 2*hs₁) v hv
+      exact ⟨by rw [hv,he,smul_smul,neg_mul,mul_neg],he⟩
+    · rintro ⟨h₁,h₂⟩
+      rw [h₁,h₂,smul_smul,neg_mul,mul_neg]
+  have eq := product_rank_nullity P Q
+  have ep := product_rank_nullity Q P
+  rw [← small,hr] at eq
+  rw [← large] at ep
+  rw [symmetric_multiplicity A ha,symmetric_multiplicity A ha,
+    ← rank_of_projection Q hqq,←rank_of_projection P hpp,← eq,← ep]
+  push_cast
+  ring
+
+end EvenProjectors
+
+lemma even_signed_boolean (J : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℚ)
+    (hj : ∀ n i j, J n i j = if i = jᶜ then (-1:ℚ)^j.card else 0)
+    (n : ℕ) (he : Even n) :
+    (J n)ᵀ = J n ∧ J n * J n = 1 ∧
+    M n * J n * M n = M n + J n + J n ∧ (J n * M n).trace = 2 := by
+  obtain ⟨_,_,ht,hs,hu,_⟩ := boolean_signed_relations J hj n
+  obtain ⟨h₂,h₃,h₄⟩ := order_six J hj n
+  rw [he.neg_one_pow,one_smul] at ht hs h₃
+  rw [he.neg_one_pow] at h₄
+  let W := J n * C n
+  have hm : J n * M n = W + W^2 := by
+    unfold W
+    rw [M,Matrix.mul_add,h₂]
+  refine ⟨ht,hs,?_,?_⟩
+  · have hx : J n * M n * (J n * M n) = J n * M n + 1 + 1 := by
+      have hw : W^3 = 1 := h₃
+      rw [hm,show (W + W^2)*(W + W^2) = W^2+W^3+W^3+W^3*W by noncomm_ring,
+        hw,one_mul]
+      abel
+    have hy := congrArg (fun X => J n * X) hx
+    change J n * (J n * M n * (J n * M n)) = J n * (J n * M n + 1 + 1) at hy
+    rw [← Matrix.mul_assoc,← Matrix.mul_assoc (J n) (J n),hs,one_mul,← Matrix.mul_assoc,Matrix.mul_add,
+      Matrix.mul_add,Matrix.mul_one,← Matrix.mul_assoc,hs,one_mul] at hy
+    exact hy
+  · rw [hm,Matrix.trace_add]
+    unfold W
+    rw [hu,h₄]
+    norm_num
+
+/-- In even rank -2 is never a root. -/
+theorem even_avoids_negative_two (n : ℕ) (he : Even n) :
+    rootMultiplicity (-2:ℚ) (M n).charpoly = 0 := by
+  let J := fun d => Matrix.of fun i j : Finset (Fin d) =>
+    if i = jᶜ then (-1:ℚ)^j.card else 0
+  obtain ⟨ht,hs,h,_⟩ := even_signed_boolean J (fun _ _ _ => rfl) n he
+  obtain ⟨hu,hv,_⟩ := boolean_signed_relations J (fun _ _ _ => rfl) n
+  apply rootMultiplicity_eq_zero
+  rw [Polynomial.IsRoot,Matrix.eval_charpoly,← Matrix.exists_mulVec_eq_zero_iff]
+  rintro ⟨v,hv₀,hv'⟩
+  rw [Matrix.sub_mulVec,sub_eq_zero] at hv'
+  have ha : M n *ᵥ v = (-2:ℚ) • v := by
+    rw [←hv']
+    exact funext fun i => Matrix.mulVec_diagonal _ _ _
+  have hj := exceptional_eigen (M n) (J n) (boolean_transpose n) ht hs h
+      (-2) (-1) (by norm_num) (by norm_num) (by norm_num) v ha
+  have h₁ : C n * J n * M n = (C n)ᵀ + J n := by
+    rw [M,Matrix.mul_add,hu,hv]
+  have h₂ := congrArg (fun A => A *ᵥ v) h₁
+  change (C n * J n * M n) *ᵥ v = ((C n)ᵀ + J n) *ᵥ v at h₂
+  rw [←mulVec_mulVec,ha,mulVec_smul,←mulVec_mulVec,hj,mulVec_smul,add_mulVec,hj] at h₂
+  rw [M,add_mulVec] at ha
+  apply hv₀
+  apply no_negative_shear
+  linear_combination (norm := module) (1/3:ℚ) • h₂ + (1/3:ℚ) • ha
+
+lemma signed_difference (n : ℕ) (he : Even n) (hn : 0 < n)
+    (s : ℚ) (hs₁ : s*s = 1) :
+    6*((rootMultiplicity (-s) (M n).charpoly : ℚ) -
+      (rootMultiplicity (-2*s) (M n).charpoly : ℚ)) + 4 = ((2^n : ℕ):ℚ) := by
+  let J := fun d => Matrix.of fun i j : Finset (Fin d) =>
+    if i = jᶜ then (-1:ℚ)^j.card else 0
+  obtain ⟨ht,hs,h,hm⟩ := even_signed_boolean J (fun _ _ _ => rfl) n he
+  obtain ⟨_,_,_,_,_,hj⟩ := boolean_signed_relations J (fun _ _ _ => rfl) n
+  have hd := exceptional_difference (M n) (J n) (boolean_transpose n) ht hs h
+      _ _ s hs₁ rfl rfl
+  rw [hd,Matrix.trace_smul, Matrix.trace_add,Matrix.trace_one,Matrix.trace_smul,hj hn,
+      Matrix.trace_smul,Matrix.trace_add,Matrix.trace_one,hm,Fintype.card_finset,Fintype.card_fin]
+  simp only [smul_eq_mul]
+  ring
+
+/-- The two recurring roots in positive even ranks. In particular the two
+    powers differ by the Catalan multiplicity at 2. -/
+theorem multiplicity_even_signs (n : ℕ) (hn : 0 < n) :
+    rootMultiplicity (-1:ℚ) (M (2*n)).charpoly = (2^(2*n)-4)/6 ∧
+    rootMultiplicity (1:ℚ) (M (2*n)).charpoly = (2^(2*n)-4)/6 + catalan n := by
+  have he : Even (2*n) := ⟨n, by omega⟩
+  have h₁ := signed_difference (2*n) he (by omega) 1 (by norm_num)
+  have h₂ := signed_difference (2*n) he (by omega) (-1) (by norm_num)
+  rw [mul_one,even_avoids_negative_two _ he,Nat.cast_zero,sub_zero] at h₁
+  rw [neg_neg,neg_mul_neg,mul_one,multiplicity_two] at h₂
+  have h₃ : 6 * rootMultiplicity (-1:ℚ) (M (2*n)).charpoly + 4 = 2^(2*n) := by
+    exact_mod_cast h₁
+  have h₄ : rootMultiplicity (1:ℚ) (M (2*n)).charpoly =
+      rootMultiplicity (-1:ℚ) (M (2*n)).charpoly + catalan n := by
+    have h : (rootMultiplicity (1:ℚ) (M (2*n)).charpoly : ℚ) =
+        rootMultiplicity (-1:ℚ) (M (2*n)).charpoly + (catalan n : ℚ) := by linarith
+    exact_mod_cast h
+  omega
+
+lemma even_avoids_zero (n : ℕ) (he : Even n) :
+    rootMultiplicity (0:ℚ) (M n).charpoly = 0 := by
+  let J := fun d => Matrix.of fun i j : Finset (Fin d) =>
+    if i = jᶜ then (-1:ℚ)^j.card else 0
+  obtain ⟨_,hs,h,_⟩ := even_signed_boolean J (fun _ _ _ => rfl) n he
+  apply rootMultiplicity_eq_zero
+  rw [Polynomial.IsRoot,Matrix.eval_charpoly,← Matrix.exists_mulVec_eq_zero_iff]
+  rintro ⟨v,hv,hz⟩
+  rw [map_zero,zero_sub,neg_mulVec,neg_eq_zero] at hz
+  have hh := congrArg (fun B => B *ᵥ v) h
+  change (M n * J n * M n) *ᵥ v = (M n + J n + J n) *ᵥ v at hh
+  rw [← mulVec_mulVec,hz,mulVec_zero,add_mulVec,add_mulVec,hz,zero_add] at hh
+  have hj : J n *ᵥ v = 0 := by linear_combination (norm := module) (-1/2:ℚ) • hh
+  apply hv
+  rw [← one_mulVec v, ← hs,←mulVec_mulVec,hj,mulVec_zero]
+
+lemma no_negative_pascal {n : ℕ} (U : Matrix (Fin (n+1)) (Fin (n+1)) ℚ)
+    (hu : ∀ i j, U i j = (Nat.choose j.val i.val : ℚ))
+    (v : Fin (n+1) → ℚ) (h : U *ᵥ v = -v) : v = 0 := by
+  by_contra hne
+  have hp : (Finset.univ.filter (fun j => v j ≠ 0)).Nonempty := by
+    by_contra h'
+    apply hne
+    funext j
+    by_contra h''
+    exact h' ⟨j,Finset.mem_filter.mpr ⟨Finset.mem_univ _,h''⟩⟩
+  obtain ⟨i,hi,hmax⟩ := Finset.exists_max_image _ Fin.val hp
+  have hh : (U *ᵥ v) i = v i := by
+    rw [Matrix.mulVec,dotProduct,Finset.sum_eq_single i]
+    · simp [hu]
+    · intro j hj hne
+      by_cases h' : v j = 0
+      · simp [h']
+      have hlt : j.val < i.val := by
+        have := hmax j (Finset.mem_filter.mpr ⟨hj,h'⟩)
+        omega
+      rw [hu,Nat.choose_eq_zero_of_lt hlt,Nat.cast_zero,zero_mul]
+    · simp
+  rw [h,Pi.neg_apply] at hh
+  exact (Finset.mem_filter.mp hi).2 (by linarith)
+
+/-- On every odd Pascal block, 1 occurs exactly once and -1 is absent.
+    The map v ↦ v ± Jv takes these eigenspaces into those of U. -/
+lemma odd_block_signs (n : ℕ) (hn : Odd n) :
+    let A := Matrix.of fun i k : Fin (n+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val
+    rootMultiplicity (1:ℚ) A.charpoly = 1 ∧ rootMultiplicity (-1:ℚ) A.charpoly = 0 := by
+  let U := fun d : ℕ => Matrix.of fun i j : Fin d => (Nat.choose j.val i.val : ℚ)
+  let D := fun d : ℕ => Matrix.of fun i j : Fin d =>
+    (Nat.choose j.rev.val i.rev.val : ℚ)
+  let J := fun d : ℕ => Matrix.of fun i j : Fin d =>
+    if i = j.rev then (-1:ℚ)^j.val else 0
+  let A := U (n+1) + D (n+1)
+  let S := J (n+1)
+  have hj (i j) : S i j = if i = j.rev then (-1:ℚ)^j.val else 0 := rfl
+  obtain ⟨a,b,c,_⟩ := signed_relations U D J
+    (fun _ i j => if i = j.succ then 1 else 0)
+    (fun _ i j => if i = j.castSucc then 1 else 0)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) n
+  have hs (v : Fin (n+1) → ℚ) : S *ᵥ (S *ᵥ v) = -v := by
+    funext i
+    rw [signed_action S hj,signed_action S hj,Fin.rev_rev,←mul_assoc,←pow_add,
+      show i.rev.val + i.val = n by simp [Fin.val_rev];omega,hn.neg_one_pow,neg_one_mul]
+    rfl
+  have hm (t : ℚ) : rootMultiplicity t A.charpoly =
+      Module.finrank ℚ (Module.End.eigenspace A.toLin' t) := by
+    apply balanced_multiplicity A (fun i => (n.choose i.val : ℚ)⁻¹)
+      (fun i => inv_pos.mpr (binom_weight_pos i))
+    intro i j
+    rw [inv_mul_eq_div,inv_mul_eq_div,div_eq_div_iff (binom_weight_pos i).ne'
+      (binom_weight_pos j).ne',mul_comm (A j i)]
+    exact weighted_entries A (fun _ _ => rfl) i j
+  have h₁ (v : Fin (n+1) → ℚ) :
+      U (n+1) *ᵥ (S *ᵥ (A *ᵥ v)) = D (n+1) *ᵥ v + S *ᵥ v := by
+    have h' : U (n+1) * J (n+1) * A = D (n+1) + J (n+1) := by
+      unfold A
+      rw [Matrix.mul_add,a,b]
+    unfold S
+    rw [mulVec_mulVec,mulVec_mulVec,h',add_mulVec]
+  change rootMultiplicity (1:ℚ) A.charpoly = 1 ∧ rootMultiplicity (-1:ℚ) A.charpoly = 0
+  rw [hm,hm]
+  constructor
+  · let e : Fin (n+1) → ℚ := Pi.single 0 1
+    have he : U (n+1) *ᵥ e = e := by
+      funext i
+      simp [Matrix.mulVec,dotProduct,e,Pi.single_apply,U]
+      split
+      · subst i; simp
+      · rw [Nat.choose_eq_zero_of_lt (show 0 < i.val by have hz : (0:Fin (n+1)).val = 0 := rfl; omega)]
+        simp
+    let w := e - S *ᵥ e
+    have hw : A *ᵥ w = w := by
+      have hx : U (n+1) *ᵥ (S *ᵥ e) = D (n+1) *ᵥ e := by
+        have hh := congrArg (fun M => M *ᵥ e) a
+        change (U (n+1)*J (n+1)*U (n+1)) *ᵥ e = D (n+1) *ᵥ e at hh
+        rw [←mulVec_mulVec,←mulVec_mulVec,he] at hh
+        exact hh
+      have hy : D (n+1) *ᵥ (S *ᵥ e) = S *ᵥ e := by
+        have hh := congrArg (fun M => M *ᵥ e) c
+        change (D (n+1)*J (n+1)*U (n+1)) *ᵥ e = _ at hh
+        rw [←mulVec_mulVec,←mulVec_mulVec,he] at hh
+        exact hh
+      unfold A w
+      rw [add_mulVec,mulVec_sub,mulVec_sub,hx,hy,he]
+      abel
+    have hw₀ : w ≠ 0 := by
+      intro h
+      have he' := (sub_eq_zero.mp h).symm
+      have hh := hs e
+      rw [he',he'] at hh
+      have h0 := congrFun hh 0
+      norm_num [e] at h0
+    have hy : Module.End.eigenspace A.toLin' 1 = Submodule.span ℚ {w} := by
+      ext v
+      rw [Module.End.mem_eigenspace_iff,Matrix.toLin'_apply,one_smul,
+        Submodule.mem_span_singleton]
+      constructor
+      · intro hv
+        have hx := h₁ v
+        rw [hv] at hx
+        have hu : U (n+1) *ᵥ (v+S *ᵥ v) = v+S *ᵥ v := by
+          unfold A at hv
+          rw [add_mulVec] at hv
+          rw [mulVec_add,hx,←add_assoc,hv]
+        let d := (v+S *ᵥ v) 0
+        have hd : v+S *ᵥ v = d • e := by
+          funext i
+          by_cases hi : i = 0
+          · subst i; simp [e,d]
+          · rw [fixed_pascal _ (fun _ _ => rfl) _ hu i hi]
+            simp [e,hi]
+        have hh := congrArg (fun x => x - S *ᵥ x) hd
+        change v + S *ᵥ v - S *ᵥ (v + S *ᵥ v) = d • e - S *ᵥ (d • e) at hh
+        rw [mulVec_add,hs,mulVec_smul] at hh
+        refine ⟨d/2,?_⟩
+        unfold w
+        linear_combination (norm := module) (-1/2:ℚ) • hh
+      · rintro ⟨d,rfl⟩
+        rw [mulVec_smul,hw]
+    rw [hy,finrank_span_singleton hw₀]
+  · have hb : Module.End.eigenspace A.toLin' (-1) = ⊥ := by
+      ext v
+      rw [Module.End.mem_eigenspace_iff,Matrix.toLin'_apply,neg_one_smul,Submodule.mem_bot]
+      constructor
+      · intro hv
+        have hx := h₁ v
+        rw [hv,mulVec_neg,mulVec_neg] at hx
+        have hu : U (n+1) *ᵥ (v-S *ᵥ v) = -(v-S *ᵥ v) := by
+          unfold A at hv
+          rw [add_mulVec] at hv
+          rw [mulVec_sub,sub_eq_add_neg,hx,←add_assoc,hv]
+          abel
+        have he := sub_eq_zero.mp (no_negative_pascal _ (fun _ _ => rfl) _ hu)
+        have hh := hs v
+        rw [←he,←he] at hh
+        linear_combination (norm := module) (1/2:ℚ) • hh
+      · rintro rfl
+        simp
+    rw [hb]
+    simp
+
+lemma ballot_telescope (m n : ℕ) (h : 2*n ≤ m) :
+    (∑ j ∈ Finset.range (n+1), (m.choose j - m.choose (m+1-j))) = m.choose n := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.sum_range_succ,ih (by omega)]
+    have ht := ballot_ge m (k+1) (by omega)
+    rw [Nat.succ_sub_succ_eq_sub,Nat.choose_symm (show k ≤ m by omega)] at ht ⊢
+    omega
+
+/-- The root 1 in odd ranks has the central binomial multiplicity.
+    In these ranks -1 is never a root. -/
+theorem multiplicity_odd_signs (n : ℕ) :
+    rootMultiplicity (1:ℚ) (M (2*n+1)).charpoly = (2*n+1).choose n ∧
+    rootMultiplicity (-1:ℚ) (M (2*n+1)).charpoly = 0 := by
+  let Q := fun d : ℕ => (Matrix.of fun i k : Fin d =>
+     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  have ht (t : ℚ) (m : ℕ) (h : ∀ k : ℕ, rootMultiplicity t (Q (2*k+1+1)) = m) :
+      rootMultiplicity t (M (2*n+1)).charpoly = (2*n+1).choose n * m := by
+    rw [pascal_root_order Q (fun _ => rfl),←ballot_telescope _ n (by omega),Finset.sum_mul]
+    have he : Finset.range (n+1) ⊆ Finset.range (2*n+1+1) :=
+      Finset.range_mono (by omega)
+    refine Eq.trans (Finset.sum_subset he ?_).symm ?_
+    · intro j _ hj
+      have h₁ : Q 0 = 1 := Matrix.charpoly_isEmpty
+      have h₂ : n+1 ≤ j := not_lt.mp (fun h => hj (Finset.mem_range.mpr h))
+      simp [show 2*n+1+1-2*j = 0 by omega,h₁]
+    · apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      rw [show 2*n+1+1-2*j = 2*(n-j)+1+1 by omega,h]
+  have ho (k : ℕ) := odd_block_signs (2*k+1) ⟨k,rfl⟩
+  exact ⟨by simpa using ht 1 1 (fun k => (ho k).1),
+    by simpa using ht (-1) 0 (fun k => (ho k).2)⟩
 
 /-- Even Pascal blocks. Discard 1 and -1, both present in degree 4. -/
 def H1 : Prop :=
