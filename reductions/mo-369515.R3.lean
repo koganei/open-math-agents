@@ -19,14 +19,18 @@ and a union formula for the irreducible factors, with no size restriction.
 The multiplicity of 2 in even ranks is proved to be the Catalan number,
 and the corresponding odd-rank Catalan lower bound for 3 is unconditional.
 The odd-rank equality is equivalent to avoiding 3 in degrees 4a+1 with a>0,
-where only reversal-symmetric eigenvectors can occur. In particular H2 alone
-implies the odd-rank equality.
+where only reversal-symmetric eigenvectors can occur.
 
-The reduction isolates factorization of one (d+1)-square rational matrix
-and collisions between two such matrices. It includes the base degrees
-0 to 4 and proves that the two exceptional factors allowed in each parity
-already occur in the appropriate earlier layers.
+SRestia (desk notes 967938 and 974375) proposed and announced the
+unconditional lower bound via two trial tensors in opposite complement
+sectors. Here the disjointness matrix gives an explicit spectral bound.
+The two new factors are distinguished by the rational odd projection.
+This proves the lower bound and removes the need for a separate hypothesis
+on collisions between blocks. Only local upper bounds for even and odd Pascal
+blocks remain. The odd case alone would imply the odd-rank multiplicity
+conjecture.
 -/
+
 namespace OMA.R_mo_369515_R3
 
 open OMA.S_mo_369515
@@ -259,9 +263,12 @@ lemma tensor_triangular (P : Matrix (α ⊕ β) γ ℚ) (S : Matrix γ (α ⊕ �
 end Tensor
 
 /-- Separate the fresh bit of a subset. The reindexing is the same for both shears. -/
-lemma boolean_reindex (n : ℕ) :
+lemma bit_reindex (n : ℕ) :
     ∃ e : (Finset (Fin n) ⊕ Finset (Fin n)) ≃ Finset (Fin (n+1)),
-      reindex e.symm e.symm (C (n+1)) = fromBlocks (C n) (C n) 0 (C n) := by
+      reindex e.symm e.symm (C (n+1)) = fromBlocks (C n) (C n) 0 (C n) ∧
+      (∀ i, (e (Sum.inl i))ᶜ = e (Sum.inr iᶜ)) ∧
+      (∀ i, (e (Sum.inl i)).card = i.card) ∧
+      (∀ i, (e (Sum.inr i)).card = i.card+1) := by
   let f : Finset (Fin n) → Finset (Fin (n+1)) := fun s => s.map (Fin.succEmb n)
   have hz (s : Finset (Fin n)) : (0 : Fin (n+1)) ∉ f s := by simp [f]
   have h₁ (s t : Finset (Fin n)) : f s ⊆ f t ↔ s ⊆ t := Finset.map_subset_map
@@ -286,7 +293,21 @@ lemma boolean_reindex (n : ℕ) :
   have hc : Fintype.card (Finset (Fin n) ⊕ Finset (Fin n)) =
       Fintype.card (Finset (Fin (n+1))) := by simp [pow_succ, mul_two]
   let e := Equiv.ofBijective g ((Fintype.bijective_iff_injective_and_card _).mpr ⟨hi,hc⟩)
-  refine ⟨e, ?_⟩
+  refine ⟨e, ?_, ?_, ?_, ?_⟩
+  case refine_2 =>
+    intro i
+    change (f i)ᶜ = insert 0 (f iᶜ)
+    ext j
+    cases j using Fin.cases with
+    | zero => simp [hz]
+    | succ k => simp [f]
+  case refine_3 =>
+    intro i
+    exact Finset.card_map _
+  case refine_4 =>
+    intro i
+    change (insert 0 (f i)).card = i.card+1
+    rw [Finset.card_insert_of_notMem (hz i), Finset.card_map]
   ext i j
   rcases i with s | s <;> rcases j with t | t
   · change (if f s ⊆ f t then (1:ℚ) else 0) = C n s t
@@ -297,6 +318,12 @@ lemma boolean_reindex (n : ℕ) :
     simp [Finset.insert_subset_iff, hz]
   · change (if insert 0 (f s) ⊆ insert 0 (f t) then (1:ℚ) else 0) = C n s t
     simp [C,Finset.insert_subset_iff,h₂]
+
+lemma boolean_reindex (n : ℕ) :
+    ∃ e : (Finset (Fin n) ⊕ Finset (Fin n)) ≃ Finset (Fin (n+1)),
+      reindex e.symm e.symm (C (n+1)) = fromBlocks (C n) (C n) 0 (C n) := by
+  obtain ⟨e,he,_⟩ := bit_reindex n
+  exact ⟨e,he⟩
 
 lemma add_bit {ι : Type} [Fintype ι] [DecidableEq ι] (n : ℕ) (U D : Matrix ι ι ℚ) :
     ((C (n+1)) ⊗ₖ U + (C (n+1))ᵀ ⊗ₖ D).charpoly =
@@ -1630,50 +1657,6 @@ theorem multiplicity_three_iff :
     · have ho : Q 0 = 1 := Matrix.charpoly_isEmpty
       simp [show 2*n+1+1-2*j = 0 by omega, ho]
 
-
-/-- A degree d Pascal block contributes two distinct irreducibles after discarding
-    the exceptional linear factors that occur in earlier blocks. -/
-def H1 : Prop :=
-  ∀ d : ℕ, 5 ≤ d →
-    let P := (Matrix.of fun i k : Fin (d+1) =>
-      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
-    let E : Finset ℚ[X] := {X - Polynomial.C 1,
-      if d % 2 = 0 then X - Polynomial.C (-1) else X}
-    ((normalizedFactors P).toFinset \ E).card = 2
-
-/-- Two different block degrees of like parity can only share the indicated
-    linear factors. The second degree includes the small initial blocks. -/
-def H2 : Prop :=
-  ∀ d e : ℕ, 5 ≤ d → e < d → d % 2 = e % 2 →
-    let P := fun a : ℕ => (Matrix.of fun i k : Fin (a+1) =>
-      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
-    let E : Finset ℚ[X] := {X - Polynomial.C 1,
-      if d % 2 = 0 then X - Polynomial.C (-1) else X}
-    (normalizedFactors (P d)).toFinset ∩ (normalizedFactors (P e)).toFinset ⊆ E
-
-/-- Separation alone suffices for Question 3, even without an irreducibility
-    count for the residual polynomials. -/
-theorem multiplicity_three_of_separation (h : H2) (n : ℕ) :
-    rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) := by
-  suffices t : ∀ n : ℕ, rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) from t n
-  apply multiplicity_three_iff.mpr
-  intro a ha hz
-  let P := fun d : ℕ => (Matrix.of fun i k : Fin (d+1) =>
-     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
-  have hf (d : ℕ) (hroot : (P d).IsRoot 3) :
-      X - Polynomial.C 3 ∈ (normalizedFactors (P d)).toFinset := by
-    rw [Multiset.mem_toFinset, mem_normalizedFactors_iff' (Matrix.charpoly_monic _).ne_zero]
-    exact ⟨irreducible_X_sub_C _, (monic_X_sub_C _).normalize_eq_self,
-      dvd_iff_isRoot.mpr hroot⟩
-  have h₁ : (P 1).IsRoot 3 := by
-    rw [pascal_one P (fun _ => rfl)]
-    simp [Polynomial.IsRoot]
-  have hb := h (4*a+1) 1 (by omega) (by omega) (by omega)
-    (Finset.mem_inter.mpr ⟨hf _ hz,hf _ h₁⟩)
-  simp only [show (4*a+1)%2 ≠ 0 by omega, if_false, Finset.mem_insert,
-    Finset.mem_singleton] at hb
-  rcases hb with hx|hx <;> have t := congrArg (eval (3:ℚ)) hx <;> norm_num at t
-
 lemma support_step (P : ℕ → ℚ[X])
     (hp : ∀ n, P n = (Matrix.of fun i k : Fin (n+1) =>
        (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly)
@@ -1745,30 +1728,726 @@ lemma small_seed_counts (P : ℕ → ℚ[X])
     all_goals first | rfl | simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
     all_goals repeat' first | constructor | apply ne; norm_num
 
-lemma count_step (h₁ : H1) (h₂ : H2)
-    (P : ℕ → ℚ[X])
+/- Variation of the Rayleigh quotient for real symmetric matrices,
+   and translation back to rational irreducible factors. -/
+section Spectral
+variable {ι : Type} [Fintype ι] [DecidableEq ι]
+
+omit [DecidableEq ι] in
+lemma self_product_positive (v : ι → ℝ) (hv : v ≠ 0) : 0 < v ⬝ᵥ v := by
+  obtain ⟨i,hi⟩ : ∃ i, v i ≠ 0 := by
+    by_contra! h
+    exact hv (funext h)
+  exact Finset.sum_pos' (fun i _ => mul_self_nonneg (v i))
+    ⟨i, Finset.mem_univ _, mul_self_pos.mpr hi⟩
+
+lemma real_eigenvalue (A : Matrix ι ι ℝ) (t : ℝ) :
+    A.charpoly.IsRoot t ↔ ∃ v : ι → ℝ, v ≠ 0 ∧ A *ᵥ v = t • v := by
+  rw [Polynomial.IsRoot, Matrix.eval_charpoly, ← Matrix.exists_mulVec_eq_zero_iff]
+  refine exists_congr fun v => and_congr_right fun _ => ?_
+  have h : scalar ι t *ᵥ v = t • v :=
+    funext fun i => Matrix.mulVec_diagonal _ _ _
+  rw [Matrix.sub_mulVec, sub_eq_zero, h, eq_comm]
+
+lemma rational_eigenvalue (A : Matrix ι ι ℚ) (t : ℝ) :
+    aeval t A.charpoly = 0 ↔ ∃ v : ι → ℝ, v ≠ 0 ∧
+      (A.map (algebraMap ℚ ℝ)) *ᵥ v = t • v := by
+  rw [← real_eigenvalue, Matrix.charpoly_map, Polynomial.IsRoot, eval_map, aeval_def]
+
+lemma minimum_form [Nonempty ι] (A : Matrix ι ι ℝ) (h : A.IsHermitian) :
+    ∃ (t : ℝ) (v : ι → ℝ), v ≠ 0 ∧ A *ᵥ v = t • v ∧
+      ∀ u : ι → ℝ, t * (u ⬝ᵥ u) ≤ u ⬝ᵥ A *ᵥ u := by
+  obtain ⟨i,_,hi⟩ := Finset.exists_min_image Finset.univ h.eigenvalues Finset.univ_nonempty
+  let t := h.eigenvalues i
+  obtain ⟨v,hv,ht⟩ := (real_eigenvalue A t).mp
+    (Matrix.mem_spectrum_iff_isRoot_charpoly.mp (h.eigenvalues_mem_spectrum_real i))
+  refine ⟨t,v,hv,ht,?_⟩
+  let B := A - t • (1 : Matrix ι ι ℝ)
+  have hB : B.IsHermitian := h.sub (Matrix.isHermitian_one.smul (by simp [IsSelfAdjoint]))
+  have hp : B.PosSemidef := by
+    apply hB.posSemidef_iff_eigenvalues_nonneg.mpr
+    intro j
+    let r := hB.eigenvalues j
+    obtain ⟨w,hw,hr⟩ := (real_eigenvalue B r).mp
+      (Matrix.mem_spectrum_iff_isRoot_charpoly.mp (hB.eigenvalues_mem_spectrum_real j))
+    have hz : r + t ∈ spectrum ℝ A := by
+      rw [Matrix.mem_spectrum_iff_isRoot_charpoly, real_eigenvalue]
+      refine ⟨w,hw,?_⟩
+      unfold B at hr
+      rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, sub_eq_iff_eq_add] at hr
+      rwa [add_smul]
+    rw [h.spectrum_real_eq_range_eigenvalues] at hz
+    obtain ⟨k,hk⟩ := hz
+    have hm : t ≤ r+t := hk ▸ hi k (Finset.mem_univ _)
+    change 0 ≤ r
+    linarith
+  intro u
+  have hx := hp.dotProduct_mulVec_nonneg u
+  unfold B at hx
+  rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, star_trivial, dotProduct_sub,
+    dotProduct_smul, smul_eq_mul] at hx
+  exact sub_nonneg.mp hx
+
+lemma maximum_form [Nonempty ι] (A : Matrix ι ι ℝ) (h : A.IsHermitian) :
+    ∃ (t : ℝ) (v : ι → ℝ), v ≠ 0 ∧ A *ᵥ v = t • v ∧
+      ∀ u : ι → ℝ, u ⬝ᵥ A *ᵥ u ≤ t * (u ⬝ᵥ u) := by
+  obtain ⟨r,v,hv,hr,hm⟩ := minimum_form (-A) h.neg
+  refine ⟨-r,v,hv,?_,?_⟩
+  · rw [neg_smul, ← hr, neg_mulVec, neg_neg]
+  · intro u
+    have h' := hm u
+    rw [neg_mulVec, dotProduct_neg] at h'
+    linarith
+
+end Spectral
+
+section Bit
+variable {n : ℕ}
+  (e : (Finset (Fin n) ⊕ Finset (Fin n)) ≃ Finset (Fin (n+1)))
+  (he : reindex e.symm e.symm (C (n+1)) = fromBlocks (C n) (C n) 0 (C n))
+  (hc : ∀ i, (e (Sum.inl i))ᶜ = e (Sum.inr iᶜ))
+
+include hc in
+lemma complement_right (i : Finset (Fin n)) : (e (Sum.inr i))ᶜ = e (Sum.inl iᶜ) := by
+  simpa using (congrArg Compl.compl (hc iᶜ)).symm
+
+lemma dot_bit (x y : Finset (Fin (n+1)) → ℝ) :
+    x ⬝ᵥ y =
+      (fun i => x (e (Sum.inl i))) ⬝ᵥ (fun i => y (e (Sum.inl i))) +
+      (fun i => x (e (Sum.inr i))) ⬝ᵥ (fun i => y (e (Sum.inr i))) := by
+  rw [dotProduct, ← Equiv.sum_comp e, Fintype.sum_sum_type]
+  rfl
+
+variable (D : ∀ k : ℕ, Matrix (Finset (Fin k)) (Finset (Fin k)) ℝ)
+  (hd : ∀ k i j, D k i j = (C k i jᶜ : ℝ))
+
+include he hc hd in
+lemma disjoint_bit (x y : Finset (Fin (n+1)) → ℝ) :
+    x ⬝ᵥ (D (n+1) *ᵥ y) =
+      (fun i => x (e (Sum.inl i))) ⬝ᵥ (D n *ᵥ (fun i => y (e (Sum.inl i)))) +
+      (fun i => x (e (Sum.inl i))) ⬝ᵥ (D n *ᵥ (fun i => y (e (Sum.inr i)))) +
+      (fun i => x (e (Sum.inr i))) ⬝ᵥ (D n *ᵥ (fun i => y (e (Sum.inl i)))) := by
+  have h (i j) : C (n+1) (e i) (e j) = fromBlocks (C n) (C n) 0 (C n) i j :=
+    congrFun (congrFun he i) j
+  have l (i) : (D (n+1) *ᵥ y) (e (Sum.inl i)) =
+      (D n *ᵥ (fun j => y (e (Sum.inl j)))) i + (D n *ᵥ (fun j => y (e (Sum.inr j)))) i := by
+    rw [Matrix.mulVec, dotProduct, ← Equiv.sum_comp e, Fintype.sum_sum_type]
+    simp [Matrix.mulVec,dotProduct,hd,hc,complement_right e hc,h]
+  have r (i) : (D (n+1) *ᵥ y) (e (Sum.inr i)) =
+      (D n *ᵥ (fun j => y (e (Sum.inl j)))) i := by
+    rw [Matrix.mulVec, dotProduct, ← Equiv.sum_comp e, Fintype.sum_sum_type]
+    simp [Matrix.mulVec,dotProduct,hd,hc,complement_right e hc,h]
+  rw [dot_bit e]
+  simp only [dotProduct,l,r,mul_add,Finset.sum_add_distrib]
+
+end Bit
+
+section Disjoint
+variable (D : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+  (hd : ∀ n i j, D n i j = (C n i jᶜ : ℝ))
+
+/- Test tensors. Each bit has weight a if absent and b if present. -/
+include hd in
+lemma power_forms (T : ∀ n : ℕ, ℝ → ℝ → Finset (Fin n) → ℝ)
+    (ht : ∀ n a b i, T n a b i = a ^ iᶜ.card * b ^ i.card)
+    (a b c d : ℝ) (n : ℕ) :
+    T n a b ⬝ᵥ T n c d = (a*c+b*d)^n ∧
+    T n a b ⬝ᵥ (D n *ᵥ T n c d) = (a*c+a*d+b*c)^n := by
+  induction n with
+  | zero =>
+    simp [Matrix.mulVec,dotProduct,ht,hd,C,Finset.card_compl,show (default : Finset (Fin 0)) = ∅ from Subsingleton.elim _ _]
+  | succ n ih =>
+    obtain ⟨e,he,hc,hl,hr⟩ := bit_reindex n
+    have l (x y : ℝ) : (fun i => T (n+1) x y (e (Sum.inl i))) = x • T n x y := by
+      funext i
+      simp [ht,hc,hl,hr,pow_succ]
+      ring
+    have r (x y : ℝ) : (fun i => T (n+1) x y (e (Sum.inr i))) = y • T n x y := by
+      funext i
+      simp [ht,complement_right e hc,hl,hr,pow_succ]
+      ring
+    rw [dot_bit e, disjoint_bit e he hc D hd]
+    simp only [l,r,mulVec_smul,smul_dotProduct,dotProduct_smul,smul_eq_mul,ih.1,ih.2,pow_succ]
+    constructor <;> ring
+
+include hd in
+lemma lift_odd (n : ℕ) (x : Finset (Fin n) → ℝ) (hx : ∀ i, x iᶜ = -x i) :
+    ∃ y : Finset (Fin (n+1)) → ℝ, (∀ i, y iᶜ = -y i) ∧
+      y ⬝ᵥ y = 2 * (x ⬝ᵥ x) ∧ y ⬝ᵥ (D (n+1) *ᵥ y) = 3 * (x ⬝ᵥ (D n *ᵥ x)) := by
+  obtain ⟨e,he,hc,_,_⟩ := bit_reindex n
+  let y := (Sum.elim x x) ∘ e.symm
+  have l : (fun i => y (e (Sum.inl i))) = x := by ext i; simp [y]
+  have r : (fun i => y (e (Sum.inr i))) = x := by ext i; simp [y]
+  refine ⟨y,?_,?_,?_⟩
+  · intro i
+    obtain ⟨j,rfl⟩ := e.surjective i
+    cases j <;> simp [hc,complement_right e hc,y,hx]
+  · rw [dot_bit e,l,r,two_mul]
+  · rw [disjoint_bit e he hc D hd,l,r]
+    ring
+
+end Disjoint
+
+/- The disjointness matrix is a tensor power of [[1,1],[1,0]].
+   Write its two eigenvalues as p=a+1 and -a, with a²+a=1. -/
+lemma golden_step {ι : Type} [Fintype ι] (L : Matrix ι ι ℝ) (x y : ι → ℝ)
+    (a r : ℝ) (ha : 0 < a) (he : a^2+a=1) (hr : 0 ≤ r)
+    (hl : ∀ z, -(a^2*r)*(z ⬝ᵥ z) ≤ z ⬝ᵥ (L *ᵥ z) ∧ z ⬝ᵥ (L *ᵥ z) ≤ r*(z ⬝ᵥ z)) :
+    let q := x ⬝ᵥ (L *ᵥ x) + x ⬝ᵥ (L *ᵥ y) + y ⬝ᵥ (L *ᵥ x)
+    let s := x ⬝ᵥ x + y ⬝ᵥ y
+    (-(a^2*(r*(a+1)))*s ≤ q) ∧ q ≤ (r*(a+1))*s := by
+  let z := x+a•y
+  let w := a•x-y
+  have hs : z ⬝ᵥ z + w ⬝ᵥ w = (1+a^2)*(x ⬝ᵥ x + y ⬝ᵥ y) := by
+    simp only [z,w,add_dotProduct,sub_dotProduct,dotProduct_add,dotProduct_sub,
+      smul_dotProduct,dotProduct_smul,smul_eq_mul]
+    ring
+  have hq : (a+1)*(z ⬝ᵥ (L *ᵥ z)) - a*(w ⬝ᵥ (L *ᵥ w)) =
+      (1+a^2)*(x ⬝ᵥ (L *ᵥ x) + x ⬝ᵥ (L *ᵥ y) + y ⬝ᵥ (L *ᵥ x)) := by
+    simp only [z,w,mulVec_add,mulVec_sub,mulVec_smul,add_dotProduct,sub_dotProduct,
+      dotProduct_add,dotProduct_sub,smul_dotProduct,dotProduct_smul,smul_eq_mul]
+    linear_combination (-a*(x ⬝ᵥ (L *ᵥ x)) + x ⬝ᵥ (L *ᵥ y) +
+      y ⬝ᵥ (L *ᵥ x) + a*(y ⬝ᵥ (L *ᵥ y))) * he
+  have hw : 0 ≤ w ⬝ᵥ w := Finset.sum_nonneg fun _ _ => mul_self_nonneg _
+  have hk : 0 < 1+a^2 := by positivity
+  have hu : (a+1)*a^2 = a := by linear_combination a * he
+  have hv : a*a^2 ≤ a+1 := by nlinarith [congrArg (a * ·) he]
+  dsimp only
+  constructor
+  · apply le_of_mul_le_mul_left _ hk
+    rw [← hq]
+    calc
+      _ = (a+1)*(-(a^2*r)*(z ⬝ᵥ z)) - a*(r*(w ⬝ᵥ w)) := by
+        rw [mul_left_comm (1+a^2),← hs]
+        linear_combination -r*(w ⬝ᵥ w) * hu
+      _ ≤ _ := sub_le_sub (mul_le_mul_of_nonneg_left (hl z).1 (by positivity))
+        (mul_le_mul_of_nonneg_left (hl w).2 ha.le)
+  · apply le_of_mul_le_mul_left _ hk
+    rw [← hq]
+    calc
+      _ ≤ (a+1)*(r*(z ⬝ᵥ z)) - a*(-(a^2*r)*(w ⬝ᵥ w)) :=
+        sub_le_sub (mul_le_mul_of_nonneg_left (hl z).2 (by positivity))
+          (mul_le_mul_of_nonneg_left (hl w).1 ha.le)
+      _ ≤ _ := by
+        rw [mul_left_comm (1+a^2),← hs]
+        linarith only [mul_le_mul_of_nonneg_right hv (mul_nonneg hr hw)]
+
+lemma disjoint_bounds (D : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+    (hd : ∀ n i j, D n i j = (C n i jᶜ : ℝ))
+    (a : ℝ) (ha : 0 < a) (he : a^2+a=1) (n : ℕ) (x : Finset (Fin n) → ℝ) :
+    -(a^2*(a+1)^n)*(x ⬝ᵥ x) ≤ x ⬝ᵥ (D n *ᵥ x) ∧
+      x ⬝ᵥ (D n *ᵥ x) ≤ (a+1)^n*(x ⬝ᵥ x) := by
+  induction n with
+  | zero =>
+    have h : D 0 = 1 := by
+      ext i j
+      simp [hd,C,Matrix.one_apply,Subsingleton.elim i j, Subsingleton.elim jᶜ j]
+    rw [h,one_mulVec,pow_zero,mul_one,one_mul]
+    have hpos : 0 ≤ x ⬝ᵥ x := Finset.sum_nonneg fun _ _ => mul_self_nonneg _
+    exact ⟨le_trans (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (sq_nonneg a)) hpos) hpos,
+      le_rfl⟩
+  | succ n ih =>
+    obtain ⟨e,he',hc,_,_⟩ := bit_reindex n
+    rw [dot_bit e,disjoint_bit e he' hc D hd,pow_succ]
+    exact golden_step (D n) _ _ a ((a+1)^n) ha he (by positivity) ih
+
+/- Scalar estimates for the two trial vectors. -/
+lemma minus_power_gap (a : ℝ) (ha : 0 < a) (he : a^2+a=1)
+    (n : ℕ) (hn : 5 ≤ n) :
+    let p := a+1
+    let b := if n < 7 then (1:ℝ)/2 else a^4*p^n
+    (p^2+2*p)^n + (1+2*p)^n - 2*(p^2+p+1)^n >
+      2*b*((p^2+1)^n-(2*p)^n) := by
+  have h₁ : (61803:ℝ)/100000 ≤ a := by nlinarith
+  have h₂ : a ≤ (61804:ℝ)/100000 := by nlinarith
+  have h₃ : (161803:ℝ)/100000 ≤ a+1 := by linarith
+  have h₄ : a+1 ≤ (161804:ℝ)/100000 := by linarith
+  have h₅ : a^4 < 1/6 := by
+    calc
+      _ ≤ ((61804:ℝ)/100000)^4 := by gcongr
+      _ < _ := by norm_num
+  let p := a+1
+  let A := p^2+1
+  let B := 2*p
+  have hAB : B ≤ A := by dsimp [A,B]; nlinarith [sq_nonneg (p-1)]
+  have hB : 0 < B := by unfold B p; positivity
+  have hpp : 0 < p := by unfold p; positivity
+  have hb : 0 ≤ 1-2*a^4 := by linarith
+  have sub : 0 ≤ A^n-B^n := sub_nonneg.mpr (by gcongr)
+  have hprec (n : ℕ) (hn : 8 ≤ n) :
+      (2-2*a^4)*B^n < (1-2*a^4)*A^n := by
+    induction n, hn using Nat.le_induction with
+    | base =>
+      unfold A B p
+      calc
+        _ ≤ (2-2*((61803:ℝ)/100000)^4)*(2*((161804:ℝ)/100000))^8 := by gcongr
+        _ < (1-2*((61804:ℝ)/100000)^4)*(((161803:ℝ)/100000)^2+1)^8 := by norm_num
+        _ ≤ _ := by gcongr
+    | succ n _ ih =>
+      rw [pow_succ B n,pow_succ A n,←mul_assoc _ (B^n),←mul_assoc _ (A^n)]
+      exact lt_of_lt_of_le (mul_lt_mul_of_pos_right ih hB)
+        (mul_le_mul_of_nonneg_left hAB (mul_nonneg hb (pow_nonneg (hB.le.trans hAB) _)))
+  dsimp only
+  by_cases h8 : 8 ≤ n
+  · rw [if_neg (by omega)]
+    have e : p^2+2*p = p*A := by unfold A p; linear_combination -(a+1)*he
+    have g : p^2+p+1 = p*B := by unfold B p; linear_combination -he
+    change (p^2+2*p)^n + (1+2*p)^n - 2*(p^2+p+1)^n >
+        2*(a^4*p^n)*(A^n - B^n)
+    rw [e,g,mul_pow,mul_pow]
+    have h := mul_lt_mul_of_pos_left (hprec n h8) (pow_pos hpp n)
+    linarith only [h, show 0 < (1+2*p)^n by positivity]
+  ·
+    have r₂ : A^n-B^n ≤ ((161804/100000:ℝ)^2+1)^n - (2*(161803/100000:ℝ))^n := by
+      unfold A B p
+      gcongr
+    have r₃ :
+        ((161803/100000:ℝ)^2+2*(161803/100000:ℝ))^n+(1+2*(161803/100000:ℝ))^n -
+          2*((161804/100000:ℝ)^2+161804/100000+1)^n ≤
+        ((a+1)^2+2*(a+1))^n + (1+2*(a+1))^n - 2*((a+1)^2+(a+1)+1)^n := by
+      gcongr
+    apply lt_of_lt_of_le _ r₃
+    have t : (if n < 7 then (1:ℝ)/2 else a^4*(a+1)^n) ≤
+        if n < 7 then (1:ℝ)/2 else (61804/100000:ℝ)^4*(161804/100000:ℝ)^n := by
+      split <;> gcongr
+    apply lt_of_le_of_lt (mul_le_mul (mul_le_mul_of_nonneg_left t (by norm_num)) r₂ sub
+      (by split <;> positivity))
+    interval_cases n <;> norm_num
+
+lemma plus_power_gap (a : ℝ) (ha : 0 < a) (he : a^2+a=1) (n : ℕ) :
+    let p := a+1
+    (p^2+2*p)^n + (1+2*p)^n + 2*(p^2+p+1)^n >
+      2*(a^2*p^n)*((p^2+1)^n+(2*p)^n) := by
+  let p := a+1
+  have e : p^2+2*p = p*(p^2+1) := by unfold p; linear_combination -(a+1)*he
+  have g : p^2+p+1 = p*(2*p) := by unfold p; linear_combination -he
+  have hl : a^2 < 1/2 := by nlinarith
+  have hp : 0 < p := by unfold p; positivity
+  change (p^2+2*p)^n + (1+2*p)^n + 2*(p^2+p+1)^n >
+      2*(a^2*p^n)*((p^2+1)^n+(2*p)^n)
+  rw [e,g,mul_pow,mul_pow]
+  have h := mul_lt_mul_of_pos_right hl
+    (show 0 < p^n*((p^2+1)^n+(2*p)^n) by positivity)
+  linarith only [h,show 0 < (1+2*p)^n by positivity,show 0 < p^n*(2*p)^n by positivity]
+
+lemma trial_pair (D : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+    (hd : ∀ n i j, D n i j = (C n i jᶜ : ℝ))
+    (a : ℝ) (ha : 0 < a) (he : a^2+a=1) (n : ℕ) (hn : 5 ≤ n) :
+    (∃ x : Finset (Fin n) → ℝ, (∀ i, x iᶜ = x i) ∧
+      a^2*(a+1)^n*(x ⬝ᵥ x) < x ⬝ᵥ (D n *ᵥ x)) ∧
+    (∃ y : Finset (Fin n) → ℝ, (∀ i, y iᶜ = -y i) ∧
+      (if n < 7 then (1:ℝ)/2 else a^4*(a+1)^n)*(y ⬝ᵥ y) < y ⬝ᵥ (D n *ᵥ y)) := by
+  let T := fun (n : ℕ) (a b : ℝ) (i : Finset (Fin n)) => a ^ iᶜ.card * b ^ i.card
+  let p := a+1
+  let x := T n p 1
+  let y := T n 1 p
+  have h₁ (i) : x iᶜ = y i := by simp [x,y,T]
+  have h₂ (i) : y iᶜ = x i := by simp [x,y,T]
+  have hxx : x ⬝ᵥ x = (p^2+1)^n ∧ x ⬝ᵥ (D n *ᵥ x) = (p^2+2*p)^n := by
+    rw [show p^2+1=p*p+1*1 by ring,show p^2+2*p=p*p+p*1+1*p by ring]
+    exact power_forms D hd T (fun _ _ _ _ => rfl) p 1 p 1 n
+  have hyy : y ⬝ᵥ y = (p^2+1)^n ∧ y ⬝ᵥ (D n *ᵥ y) = (1+2*p)^n := by
+    rw [show p^2+1=1*1+p*p by ring,show 1+2*p=1*1+1*p+p*1 by ring]
+    exact power_forms D hd T (fun _ _ _ _ => rfl) 1 p 1 p n
+  have hxy : x ⬝ᵥ y = (2*p)^n ∧ x ⬝ᵥ (D n *ᵥ y) = (p^2+p+1)^n := by
+    rw [show 2*p = p*1+1*p by ring,show p^2+p+1=p*1+p*p+1*1 by ring]
+    exact power_forms D hd T (fun _ _ _ _ => rfl) p 1 1 p n
+  have hyx : y ⬝ᵥ x = (2*p)^n ∧ y ⬝ᵥ (D n *ᵥ x) = (p^2+p+1)^n := by
+    rw [show 2*p = 1*p+p*1 by ring,show p^2+p+1=1*p+1*1+p*p by ring]
+    exact power_forms D hd T (fun _ _ _ _ => rfl) 1 p p 1 n
+  refine ⟨⟨x+y,fun i => by simp [h₁,h₂,add_comm],?_⟩,
+    ⟨x-y,fun i => by simp [h₁,h₂],?_⟩⟩
+  · simp only [mulVec_add,add_dotProduct,dotProduct_add,hxx.1,hxx.2,hyy.1,hyy.2,hxy.1,hxy.2,
+      hyx.1,hyx.2]
+    unfold p
+    linarith only [plus_power_gap a ha he n]
+  · simp only [mulVec_sub,sub_dotProduct,dotProduct_sub,hxx.1,hxx.2,hyy.1,hyy.2,hxy.1,hxy.2,
+      hyx.1,hyx.2]
+    unfold p
+    linarith only [minus_power_gap a ha he n hn]
+
+/- Project onto the odd eigenspace of complementation. This projection
+   is rational, so its nonzero eigenvalues occur in full Galois orbits. -/
+section Sector
+variable {n : ℕ} (A B D : Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+  (ha : ∀ i j, A i j = (M n i j : ℝ))
+  (hb : ∀ i j, B i j = (A i j - A iᶜ j)/2)
+  (hd : ∀ i j, D i j = (C n i jᶜ : ℝ))
+
+include ha in
+lemma boolean_symmetric (i j) : A i j = A j i := by
+  simp [ha,M,add_comm]
+
+include ha in
+lemma flip_boolean (i j) : A iᶜ j = A i jᶜ := by
+  have hc (i j : Finset (Fin n)) : C n iᶜ j = C n jᶜ i := by
+    have he : iᶜ ⊆ j ↔ jᶜ ⊆ i := by
+      exact compl_le_iff_compl_le
+    simp [C,he]
+  have hd (i j : Finset (Fin n)) : C n i jᶜ = C n j iᶜ := by
+    simp [C,Finset.subset_compl_iff_disjoint_right,disjoint_comm]
+  rw [ha,ha]
+  simp only [M,Matrix.add_apply,Matrix.transpose_apply]
+  rw [hc i j,hd i j,add_comm]
+
+include ha hb in
+lemma boolean_hermitian : A.IsHermitian ∧ B.IsHermitian := by
+  rw [Matrix.isHermitian_iff_isSymm,Matrix.isHermitian_iff_isSymm]
+  constructor
+  · ext i j
+    exact boolean_symmetric A ha j i
+  · ext i j
+    simp only [Matrix.transpose_apply,hb]
+    rw [boolean_symmetric A ha j i,flip_boolean A ha j i,boolean_symmetric A ha j iᶜ]
+
+include ha in
+lemma commute_complement (v : Finset (Fin n) → ℝ) (i) :
+    (A *ᵥ v) iᶜ = (A *ᵥ (fun j => v jᶜ)) i := by
+  let r : Equiv.Perm (Finset (Fin n)) := ⟨Compl.compl,Compl.compl,compl_compl,compl_compl⟩
+  change (∑ j, A iᶜ j * v j) = ∑ j, A i j * v jᶜ
+  rw [← Equiv.sum_comp r (fun j => A iᶜ j * v j)]
+  simp [r,flip_boolean A ha]
+
+include ha hd in
+lemma signed_form (v : Finset (Fin n) → ℝ) (s : ℝ) (h : ∀ i, v iᶜ = s * v i) :
+    v ⬝ᵥ (A *ᵥ v) = 2*s*(v ⬝ᵥ (D *ᵥ v)) := by
+  let r : Equiv.Perm (Finset (Fin n)) := ⟨Compl.compl,Compl.compl,compl_compl,compl_compl⟩
+  let L := (C n).map (algebraMap ℚ ℝ)
+  have ht : A = L+Lᵀ := by
+    ext i j
+    simp [ha,M,L]
+  have hu : L *ᵥ v = s • (D *ᵥ v) := by
+    funext i
+    rw [Matrix.mulVec,dotProduct,←Equiv.sum_comp r]
+    simp only [r,Equiv.coe_fn_mk,h,Pi.smul_apply,smul_eq_mul,Matrix.mulVec,dotProduct,hd,
+      L,Matrix.map_apply, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    simp
+    ring
+  have ht' : v ⬝ᵥ (Lᵀ *ᵥ v) = v ⬝ᵥ (L *ᵥ v) := by
+    simp only [Matrix.mulVec,dotProduct,Finset.mul_sum,Matrix.transpose_apply]
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro i _
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  rw [ht,Matrix.add_mulVec,dotProduct_add,ht',hu,dotProduct_smul,smul_eq_mul]
+  ring
+
+include ha hb in
+lemma odd_projection (v : Finset (Fin n) → ℝ) (h : ∀ i, v iᶜ = -v i) :
+    B *ᵥ v = A *ᵥ v := by
+  funext i
+  have eq : (A *ᵥ v) iᶜ = -(A *ᵥ v) i := by
+    rw [commute_complement A ha v, show (fun j => v jᶜ) = -v from funext h,mulVec_neg]
+    rfl
+  have hx : (B *ᵥ v) i = ((A *ᵥ v) i - (A *ᵥ v) iᶜ)/2 := by
+    simp only [Matrix.mulVec,dotProduct,hb,div_mul_eq_mul_div,sub_mul,← Finset.sum_div,
+      Finset.sum_sub_distrib]
+  rw [hx,eq]
+  ring
+
+include ha hb in
+lemma odd_nonzero_eigen (v : Finset (Fin n) → ℝ) (t : ℝ) (ht : t ≠ 0)
+    (h : B *ᵥ v = t • v) :
+    (∀ i, v iᶜ = -v i) ∧ A *ᵥ v = t • v := by
+  have ho (i) : v iᶜ = -v i := by
+    apply mul_left_cancel₀ ht
+    rw [mul_neg, ← show (B *ᵥ v) i = t * v i from congrFun h i,
+      ← show (B *ᵥ v) iᶜ = t * v iᶜ from congrFun h iᶜ]
+    simp only [Matrix.mulVec,dotProduct,hb,compl_compl,← Finset.sum_neg_distrib]
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  exact ⟨ho, (odd_projection A B ha hb v ho).symm.trans h⟩
+
+include ha in
+lemma signed_eigen (t : ℝ) (v : Finset (Fin n) → ℝ) (hv : v ≠ 0)
+    (h : A *ᵥ v = t • v) :
+    ∃ w : Finset (Fin n) → ℝ, w ≠ 0 ∧ A *ᵥ w = t • w ∧
+      ((∀ i, w iᶜ = w i) ∨ (∀ i, w iᶜ = -w i)) := by
+  by_cases h₀ : ∀ i, v iᶜ = v i
+  · exact ⟨v,hv,h,Or.inl h₀⟩
+  let u := fun i : Finset (Fin n) => v iᶜ
+  have hu : A *ᵥ u = t • u := by
+    funext i
+    rw [show (A *ᵥ u) i = (A *ᵥ v) iᶜ from (commute_complement A ha v i).symm,h]
+    rfl
+  refine ⟨u-v,fun hx => h₀ (fun i => congrFun (sub_eq_zero.mp hx) i),?_,Or.inr ?_⟩
+  · rw [mulVec_sub,hu,h,smul_sub]
+  · intro i
+    simp [u]
+
+end Sector
+
+open UniqueFactorizationMonoid
+
+lemma minimal_support {p : ℚ[X]} (hp : p.Monic) (t : ℝ) :
+    minpoly ℚ t ∈ normalizedFactors p → aeval t p = 0 := by
+  intro h
+  obtain ⟨g,hg⟩ := ((mem_normalizedFactors_iff' hp.ne_zero).mp h).2.2
+  rw [hg,map_mul,minpoly.aeval,zero_mul]
+
+lemma root_support {p : ℚ[X]} (hp : p.Monic) (t : ℝ) (h : aeval t p = 0) :
+    minpoly ℚ t ∈ normalizedFactors p := by
+  have ht : IsIntegral ℚ t := ⟨p,hp,h⟩
+  exact (mem_normalizedFactors_iff' hp.ne_zero).mpr
+    ⟨minpoly.irreducible ht,(minpoly.monic ht).normalize_eq_self,minpoly.dvd ℚ t h⟩
+
+lemma initial_lower (n : ℕ) (hn : n ≤ 4) (t : ℝ) (h : aeval t (M n).charpoly = 0) :
+    -1 ≤ t := by
+  let P := fun d : ℕ => (Matrix.of fun i k : Fin (d+1) =>
+     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  have h₁ := root_support (Matrix.charpoly_monic _) t h
+  obtain ⟨d,hd,_,hm⟩ := (pascal_support P (fun _ => rfl) n _).mp h₁
+  have hr : aeval t (P d) = 0 := minimal_support (Matrix.charpoly_monic _) t hm
+  have h₄ := hd.trans hn
+  by_contra! hneg
+  interval_cases d
+  · rw [pascal_zero P (fun _ => rfl)] at hr
+    norm_num at hr
+    linarith
+  · rw [pascal_one P (fun _ => rfl)] at hr
+    norm_num at hr
+    rcases hr with hr|hr <;> linarith
+  · rw [pascal_two P (fun _ => rfl)] at hr
+    norm_num at hr
+    rcases hr with hr|hr <;> nlinarith
+  · rw [pascal_three P (fun _ => rfl)] at hr
+    norm_num at hr
+    rcases hr with (hr|hr)|hr <;> nlinarith
+  · rw [pascal_four P (fun _ => rfl)] at hr
+    norm_num at hr
+    rcases hr with (hr|hr)|hr <;> nlinarith
+
+section Extremes
+variable (A B D : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+  (hA : ∀ n i j, A n i j = (M n i j : ℝ))
+  (hB : ∀ n i j, B n i j = (A n i j - A n iᶜ j)/2)
+  (hD : ∀ n i j, D n i j = (C n i jᶜ : ℝ))
+  (a : ℝ) (ha : 0 < a) (he : a^2+a=1)
+
+include hA hD ha he in
+lemma signed_bounds (n : ℕ) (t : ℝ) (v : Finset (Fin n) → ℝ) (hv : v ≠ 0)
+    (h : A n *ᵥ v = t • v) :
+    ((∀ i, v iᶜ = v i) → -(2*a^2*(a+1)^n) ≤ t ∧ t ≤ 2*(a+1)^n) ∧
+    ((∀ i, v iᶜ = -v i) → t ≤ 2*a^2*(a+1)^n) := by
+  have hp := self_product_positive v hv
+  have ⟨h₁,h₂⟩ := disjoint_bounds D hD a ha he n v
+  constructor
+  · intro hs
+    have hx := signed_form (A n) (D n) (hA n) (hD n) v 1 (by simpa)
+    rw [h,dotProduct_smul,smul_eq_mul] at hx
+    constructor <;> apply le_of_mul_le_mul_right _ hp <;> linarith only [h₁,h₂,hx]
+  · intro hs
+    have hx := signed_form (A n) (D n) (hA n) (hD n) v (-1) (by simpa)
+    rw [h,dotProduct_smul,smul_eq_mul] at hx
+    apply le_of_mul_le_mul_right _ hp
+    linarith only [h₁,hx]
+
+include hA hB hD ha he in
+lemma separated_extremes (n : ℕ) (hn : 5 ≤ n) :
+    ∃ t u : ℝ, (A n).charpoly.IsRoot t ∧ (A n).charpoly.IsRoot u ∧
+      (B n).charpoly.IsRoot u ∧ ¬ (B n).charpoly.IsRoot t ∧
+      2*a^2*(a+1)^n < t ∧
+      u < -2*(if n < 7 then (1:ℝ)/2 else a^4*(a+1)^n) ∧
+      ∀ x : Finset (Fin n) → ℝ, (∀ i, x iᶜ = -x i) →
+        u*(x ⬝ᵥ x) ≤ -2*(x ⬝ᵥ (D n *ᵥ x)) := by
+  obtain ⟨h₁,h₂⟩ := boolean_hermitian (A n) (B n) (hA n) (hB n)
+  obtain ⟨t,v,hv,ht,hmax⟩ := maximum_form (A n) h₁
+  obtain ⟨u,w,hw,hu,hmin⟩ := minimum_form (B n) h₂
+  obtain ⟨⟨x,hx,hl⟩,y,hy,hr⟩ := trial_pair D hD a ha he n hn
+  have hm (z : Finset (Fin n) → ℝ) (hz : ∀ i, z iᶜ = -z i) :
+      u*(z ⬝ᵥ z) ≤ -2*(z ⬝ᵥ (D n *ᵥ z)) := by
+    have hh := hmin z
+    rw [odd_projection (A n) (B n) (hA n) (hB n) z hz,
+      signed_form (A n) (D n) (hA n) (hD n) z (-1) (by simpa)] at hh
+    linarith
+  have ht' : 2*a^2*(a+1)^n < t := by
+    have hh := hmax x
+    rw [signed_form (A n) (D n) (hA n) (hD n) x 1 (by simpa)] at hh
+    apply lt_of_mul_lt_mul_right _ (show 0 ≤ x ⬝ᵥ x from Finset.sum_nonneg fun _ _ =>
+      mul_self_nonneg _)
+    linarith only [hh,hl]
+  have hu' : u < -2*(if n < 7 then (1:ℝ)/2 else a^4*(a+1)^n) := by
+    apply lt_of_mul_lt_mul_right _ (show 0 ≤ y ⬝ᵥ y from Finset.sum_nonneg fun _ _ =>
+      mul_self_nonneg _)
+    linarith only [hm y hy,hr]
+  have hu₀ : u < 0 := lt_trans hu' (by split <;> exact mul_neg_of_neg_of_pos (by norm_num) (by positivity))
+  have ht₀ : 0 < t := lt_trans (by positivity) ht'
+  refine ⟨t,u,(real_eigenvalue _ _).mpr ⟨v,hv,ht⟩,
+    (real_eigenvalue _ _).mpr ⟨w,hw,(odd_nonzero_eigen (A n) (B n) (hA n) (hB n)
+      w u hu₀.ne hu).2⟩,(real_eigenvalue _ _).mpr ⟨w,hw,hu⟩,?_,ht',hu',hm⟩
+  intro hh
+  obtain ⟨z,hz,hzt⟩ := (real_eigenvalue _ _).mp hh
+  obtain ⟨ho,hz'⟩ := odd_nonzero_eigen (A n) (B n) (hA n) (hB n) z t ht₀.ne' hzt
+  exact ht'.not_ge ((signed_bounds A D hA hD a ha he n t z hz hz').2 ho)
+
+end Extremes
+
+section NewPair
+variable (A D : ∀ n : ℕ, Matrix (Finset (Fin n)) (Finset (Fin n)) ℝ)
+  (hA : ∀ n i j, A n i j = (M n i j : ℝ))
+  (hD : ∀ n i j, D n i j = (C n i jᶜ : ℝ))
+  (a : ℝ) (ha : 0 < a) (he : a^2+a=1)
+
+include hA hD ha he in
+lemma between_extremes (n : ℕ) (t u : ℝ)
+    (ht : 2*a^2*(a+1)^(n+2) < t)
+    (hu : u < -2*(if n+2 < 7 then (1:ℝ)/2 else a^4*(a+1)^(n+2)))
+    (hm : ∀ x : Finset (Fin (n+2)) → ℝ, (∀ i, x iᶜ = -x i) →
+        u*(x ⬝ᵥ x) ≤ -2*(x ⬝ᵥ (D (n+2) *ᵥ x)))
+    (r : ℝ) (hr : aeval r (M n).charpoly = 0) :
+    u < r ∧ r < t := by
+  have hp : a^2*(a+1)^(n+2) = (a+1)^n := by
+    have h : a*(a+1)=1 := by nlinarith
+    rw [pow_add, mul_comm ((a+1)^n), ← mul_assoc, ← mul_pow,h,one_pow,one_mul]
+  have hh : 2*(a+1)^n < t := by rwa [mul_assoc,hp] at ht
+  have hu₀ : u < 0 := lt_trans hu (by split <;> exact mul_neg_of_neg_of_pos (by norm_num) (by positivity))
+  have hA' : (M n).map (algebraMap ℚ ℝ) = A n := by ext i j; simp [hA]
+  rw [rational_eigenvalue,hA'] at hr
+  obtain ⟨v,hv,h⟩ := hr
+  obtain ⟨w,hw,hw',hs⟩ := signed_eigen (A n) (hA n) r v hv h
+  have ⟨h₁,h₂⟩ := signed_bounds A D hA hD a ha he n r w hw hw'
+  rcases hs with hs|hs
+  · refine ⟨?_,lt_of_le_of_lt (h₁ hs).2 hh⟩
+    split at hu
+    · have hsmall := initial_lower n (by omega) r ((rational_eigenvalue _ _).mpr
+        ⟨v,hv,by rw [hA']; exact h⟩)
+      linarith
+    · have hp' : a^4*(a+1)^(n+2) = a^2*(a+1)^n := by rw [← hp]; ring
+      rw [hp'] at hu
+      linarith only [hu,(h₁ hs).1]
+  · constructor
+    · obtain ⟨x,hx,hxx,hxd⟩ := lift_odd D hD n w hs
+      obtain ⟨y,hy,hyy,hyd⟩ := lift_odd D hD (n+1) x hx
+      have hb := hm y hy
+      rw [hyy,hyd,hxx,hxd] at hb
+      have hc := signed_form (A n) (D n) (hA n) (hD n) w (-1) (by simpa)
+      rw [hw',dotProduct_smul,smul_eq_mul] at hc
+      have hval : 4*u ≤ 9*r := by
+        apply le_of_mul_le_mul_right _ (self_product_positive w hw)
+        linarith only [hb,hc]
+      linarith
+    · have hbound := mul_le_mul_of_nonneg_right (show 2*a^2 ≤ 2 by nlinarith)
+        (show 0 ≤ (a+1)^n by positivity)
+      exact lt_of_le_of_lt ((h₂ hs).trans hbound) hh
+
+end NewPair
+
+lemma rational_root_map {ι : Type} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℚ) (t : ℝ) :
+    aeval t A.charpoly = 0 ↔ (A.map (algebraMap ℚ ℝ)).charpoly.IsRoot t := by
+  rw [Matrix.charpoly_map, Polynomial.IsRoot, eval_map, aeval_def]
+
+/-- Two different irreducible factors are new at every degree above 4.
+    The first contains a root larger than all earlier roots of like parity.
+    The second has a root below that entire spectrum, in the odd sector. -/
+theorem two_new_factors (n : ℕ) (hn : 3 ≤ n) :
+    let S := fun k => (normalizedFactors (M k).charpoly).toFinset
+    ∃ f g : ℚ[X], f ≠ g ∧ f ∈ S (n+2) \ S n ∧ g ∈ S (n+2) \ S n := by
+  let A := fun n => (M n).map (algebraMap ℚ ℝ)
+  let W := fun n => Matrix.of fun i j : Finset (Fin n) => (M n i j - M n iᶜ j)/2
+  let B := fun n => (W n).map (algebraMap ℚ ℝ)
+  let D := fun n => Matrix.of fun i j : Finset (Fin n) => (C n i jᶜ : ℝ)
+  have hA (n i j) : A n i j = (M n i j : ℝ) := by simp [A]
+  have hB (n i j) : B n i j = (A n i j - A n iᶜ j)/2 := by simp [A,B,W]
+  have hD (n i j) : D n i j = (C n i jᶜ : ℝ) := rfl
+  let a := (Real.sqrt 5-1)/2
+  have he : a^2+a=1 := by unfold a; nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ 5 by norm_num)]
+  have ha : 0 < a := by
+    unfold a
+    nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ 5 by norm_num), Real.sqrt_nonneg (5:ℝ)]
+  obtain ⟨t,u,ht,hu,hu',ht',hmax,hmin,hm⟩ :=
+    separated_extremes A B D hA hB hD a ha he (n+2) (by omega)
+  have sep := between_extremes A D hA hD a ha he n t u hmax hmin hm
+  have ht₁ := root_support (Matrix.charpoly_monic (M (n+2))) t ((rational_root_map _ _).mpr ht)
+  have hu₁ := root_support (Matrix.charpoly_monic (M (n+2))) u ((rational_root_map _ _).mpr hu)
+  have hu₂ := root_support (Matrix.charpoly_monic (W (n+2))) u ((rational_root_map _ _).mpr hu')
+  refine ⟨minpoly ℚ t,minpoly ℚ u,?_,Finset.mem_sdiff.mpr ⟨Multiset.mem_toFinset.mpr ht₁,?_⟩,
+    Finset.mem_sdiff.mpr ⟨Multiset.mem_toFinset.mpr hu₁,?_⟩⟩
+  · intro h
+    rw [← h] at hu₂
+    exact ht' ((rational_root_map _ _).mp (minimal_support (Matrix.charpoly_monic _) t hu₂))
+  · intro h
+    exact lt_irrefl t (sep t (minimal_support (Matrix.charpoly_monic _) t
+      (Multiset.mem_toFinset.mp h))).2
+  · intro h
+    exact lt_irrefl u (sep u (minimal_support (Matrix.charpoly_monic _) u
+      (Multiset.mem_toFinset.mp h))).1
+
+lemma layer_size (P : ℕ → ℚ[X])
     (hp : ∀ n, P n = (Matrix.of fun i k : Fin (n+1) =>
        (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly)
     (n : ℕ) (hn : 3 ≤ n) :
-    (normalizedFactors (M (n+2)).charpoly).toFinset.card =
-      (normalizedFactors (M n).charpoly).toFinset.card + 2 := by
+    let G := (normalizedFactors (M n).charpoly).toFinset
+    let F := (normalizedFactors (P (n+2))).toFinset
+    (normalizedFactors (M (n+2)).charpoly).toFinset.card = G.card + (F \ G).card ∧
+      2 ≤ (F \ G).card := by
+  obtain ⟨f,g,hne,hf,hg⟩ := two_new_factors n hn
+  dsimp only at hf hg ⊢
+  rw [support_step P hp,Finset.union_sdiff_right] at hf hg
+  rw [support_step P hp]
+  constructor
+  · rw [Finset.union_comm,← Finset.union_sdiff_self_eq_union,
+      Finset.card_union_of_disjoint Finset.disjoint_sdiff]
+  · exact Finset.one_lt_card.mpr ⟨f,hf,g,hg,hne⟩
+
+/-- Unconditional half of the conjectured count. -/
+theorem factor_count_lower (n : ℕ) :
+    n+1 ≤ (normalizedFactors (M n).charpoly).toFinset.card := by
+  let P := fun a : ℕ => (Matrix.of fun i k : Fin (a+1) =>
+    (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases hj : n ≤ 4
+    · exact le_of_eq (small_seed_counts P (fun _ => rfl) n hj).symm
+    obtain ⟨k,rfl⟩ : ∃ k, n = k+2 := ⟨n-2,by omega⟩
+    obtain ⟨hk,hl⟩ := layer_size P (fun _ => rfl) k (by omega)
+    rw [hk]
+    have h := ih k (by omega)
+    omega
+
+/-- Even Pascal blocks. Discard 1 and -1, both present in degree 4. -/
+def H1 : Prop :=
+  ∀ d : ℕ, 6 ≤ d → d % 2 = 0 →
+    let P := (Matrix.of fun i k : Fin (d+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+    ((normalizedFactors P).toFinset \ {X - Polynomial.C 1, X - Polynomial.C (-1)}).card ≤ 2
+
+/-- Odd Pascal blocks. Discard 1 and 0, both present in degree 3. -/
+def H2 : Prop :=
+  ∀ d : ℕ, 5 ≤ d → d % 2 = 1 →
+    let P := (Matrix.of fun i k : Fin (d+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+    ((normalizedFactors P).toFinset \ {X - Polynomial.C 1, X}).card ≤ 2
+
+lemma exact_layer
+    (P : ℕ → ℚ[X])
+    (hp : ∀ n, P n = (Matrix.of fun i k : Fin (n+1) =>
+       (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly)
+    (n : ℕ) (hn : 3 ≤ n) (h : if (n+2)%2 = 0 then H1 else H2) :
+    let G := (normalizedFactors (M n).charpoly).toFinset
+    let F := (normalizedFactors (P (n+2))).toFinset
+    let E : Finset ℚ[X] := {X - Polynomial.C 1,
+      if (n+2) % 2 = 0 then X - Polynomial.C (-1) else X}
+    (normalizedFactors (M (n+2)).charpoly).toFinset.card = G.card + 2 ∧
+      F \ G = F \ E := by
   let E : Finset ℚ[X] := {X - Polynomial.C 1,
     if (n+2) % 2 = 0 then X - Polynomial.C (-1) else X}
   let F := (normalizedFactors (P (n+2))).toFinset
   let G := (normalizedFactors (M n).charpoly).toFinset
-  have hnew : (F \ E).card = 2 := by
+  have hnew : (F \ E).card ≤ 2 := by
     unfold F
     rw [hp]
-    exact h₁ (n+2) (by omega)
-  have hcommon : F ∩ G ⊆ E := by
-    intro f hf
-    obtain ⟨hf,hg⟩ := Finset.mem_inter.mp hf
-    obtain ⟨d,hd,hpar,hfd⟩ := (pascal_support P hp n f).mp (Multiset.mem_toFinset.mp hg)
-    have hi : f ∈ F ∩ (normalizedFactors (P d)).toFinset :=
-      Finset.mem_inter.mpr ⟨hf,Multiset.mem_toFinset.mpr hfd⟩
-    unfold F at hi
-    rw [hp,hp] at hi
-    exact h₂ (n+2) d (by omega) (by omega) (by omega) hi
+    by_cases ht : (n+2) % 2 = 0
+    · rw [if_pos ht] at h
+      simp only [E,if_pos ht]
+      exact h (n+2) (by omega) ht
+    · rw [if_neg ht] at h
+      simp only [E,if_neg ht]
+      exact h (n+2) (by omega) (by omega)
   have hold : E ⊆ G := by
     obtain ⟨_,_,_,p₃,p₄⟩ := initial_factors P hp
     intro f hf
@@ -1785,15 +2464,75 @@ lemma count_step (h₁ : H1) (h₂ : H2)
       simp only [E, if_neg ht, Finset.mem_insert, Finset.mem_singleton] at hf
       simp only [Finset.mem_insert, Finset.mem_singleton]
       tauto
-  have heq : F \ G = F \ E := by
-    ext f
-    simp only [Finset.mem_sdiff]
-    exact ⟨fun h => ⟨h.1, fun e => h.2 (hold e)⟩,
-       fun h => ⟨h.1, fun g => h.2 (hcommon (Finset.mem_inter.mpr ⟨h.1,g⟩))⟩⟩
-  rw [support_step P hp]
-  change (F ∪ G).card = G.card + 2
-  rw [Finset.union_comm, ← Finset.union_sdiff_self_eq_union,
-    Finset.card_union_of_disjoint (by exact Finset.disjoint_sdiff), heq, hnew]
+  have hsub : F \ G ⊆ F \ E := by
+    intro f hf
+    obtain ⟨hf,hg⟩ := Finset.mem_sdiff.mp hf
+    exact Finset.mem_sdiff.mpr ⟨hf,fun he => hg (hold he)⟩
+  obtain ⟨h₁,h₂⟩ := layer_size P hp n hn
+  have heq := Finset.eq_of_subset_of_card_le hsub (hnew.trans h₂)
+  refine ⟨?_,heq⟩
+  rw [h₁,le_antisymm ((Finset.card_le_card hsub).trans hnew) h₂]
+
+/-- Separation follows from the local bound. A collision other than one
+    of the exceptional factors would leave space for fewer than two new ones. -/
+theorem separation_of_bound :
+  ∀ d e : ℕ, 5 ≤ d → e < d → d % 2 = e % 2 →
+    (if d%2 = 0 then H1 else H2) →
+    let P := fun a : ℕ => (Matrix.of fun i k : Fin (a+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+    let E : Finset ℚ[X] := {X - Polynomial.C 1,
+      if d % 2 = 0 then X - Polynomial.C (-1) else X}
+    (normalizedFactors (P d)).toFinset ∩ (normalizedFactors (P e)).toFinset ⊆ E := by
+  intro d e hd he hp h
+  obtain ⟨n,rfl⟩ : ∃ n, d = n+2 := ⟨d-2,by omega⟩
+  let P := fun a : ℕ => (Matrix.of fun i k : Fin (a+1) =>
+    (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  dsimp only
+  intro f hf
+  obtain ⟨hF,hf⟩ := Finset.mem_inter.mp hf
+  have hg : f ∈ (normalizedFactors (M n).charpoly).toFinset := by
+    rw [Multiset.mem_toFinset,pascal_support P (fun _ => rfl)]
+    exact ⟨e,by omega,by omega,Multiset.mem_toFinset.mp hf⟩
+  have hne : f ∉ (normalizedFactors (P (n+2))).toFinset \
+      (normalizedFactors (M n).charpoly).toFinset :=
+    fun hy => (Finset.mem_sdiff.mp hy).2 hg
+  rw [(exact_layer P (fun _ => rfl) n (by omega) h).2] at hne
+  by_contra hb
+  exact hne (Finset.mem_sdiff.mpr ⟨hF,hb⟩)
+
+/-- Separation alone suffices for Question 3, even without an irreducibility
+    count for the residual polynomials. -/
+theorem multiplicity_three_of_separation (h :
+  ∀ d e : ℕ, 5 ≤ d → e < d → d % 2 = e % 2 → d % 2 = 1 →
+    let P := fun a : ℕ => (Matrix.of fun i k : Fin (a+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+    let E : Finset ℚ[X] := {X - Polynomial.C 1,
+      if d % 2 = 0 then X - Polynomial.C (-1) else X}
+    (normalizedFactors (P d)).toFinset ∩ (normalizedFactors (P e)).toFinset ⊆ E) (n : ℕ) :
+    rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) := by
+  suffices t : ∀ n : ℕ, rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) from t n
+  apply multiplicity_three_iff.mpr
+  intro a ha hz
+  let P := fun d : ℕ => (Matrix.of fun i k : Fin (d+1) =>
+     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  have hf (d : ℕ) (hroot : (P d).IsRoot 3) :
+      X - Polynomial.C 3 ∈ (normalizedFactors (P d)).toFinset := by
+    rw [Multiset.mem_toFinset, mem_normalizedFactors_iff' (Matrix.charpoly_monic _).ne_zero]
+    exact ⟨irreducible_X_sub_C _, (monic_X_sub_C _).normalize_eq_self,
+      dvd_iff_isRoot.mpr hroot⟩
+  have h₁ : (P 1).IsRoot 3 := by
+    rw [pascal_one P (fun _ => rfl)]
+    simp [Polynomial.IsRoot]
+  have hb := h (4*a+1) 1 (by omega) (by omega) (by omega) (by omega)
+    (Finset.mem_inter.mpr ⟨hf _ hz,hf _ h₁⟩)
+  simp only [show (4*a+1)%2 ≠ 0 by omega, if_false, Finset.mem_insert,
+    Finset.mem_singleton] at hb
+  rcases hb with hx|hx <;> have t := congrArg (eval (3:ℚ)) hx <;> norm_num at t
+
+theorem multiplicity_three_of_odd_bound (h : H2) (n : ℕ) :
+    rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) :=
+  multiplicity_three_of_separation (fun d e hd he hp ho =>
+    separation_of_bound d e hd he hp (by rw [if_neg (by omega)]; exact h)) n
 
 theorem main : H1 → H2 → type_of% @OMA.S_mo_369515.main := by
   intro h₁ h₂ n _
@@ -1805,7 +2544,8 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_369515.main := by
       by_cases hj : j ≤ 4
       · exact small_seed_counts P (fun _ => rfl) j hj
       obtain ⟨k,rfl⟩ : ∃ k, j = k+2 := ⟨j-2,by omega⟩
-      rw [count_step h₁ h₂ P (fun _ => rfl) k (by omega), ih k (by omega)]
+      have h : if (k+2)%2 = 0 then H1 else H2 := by split <;> assumption
+      rw [(exact_layer P (fun _ => rfl) k (by omega) h).1, ih k (by omega)]
   exact all n
 
 end OMA.R_mo_369515_R3
