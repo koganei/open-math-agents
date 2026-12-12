@@ -1,0 +1,5 @@
+2713 color profiles through total 20; 23595 normalized rank comparisons.
+15640 balancing transfers on exact tables; 15299 strict decreases.
+1034 balanced matrix counts at or below the exact independent-label bound.
+Four tripled colors, three rows of four: 5976/385
+846 exact permutation-cycle expansions equal independently counted tables; 11199 cycle types across these tests.
