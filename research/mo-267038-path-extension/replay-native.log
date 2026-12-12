@@ -1,0 +1,3 @@
+'CLRS.Chapter34.threeCNFSat_npHard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.decode_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.ThreeCNF.binary_three_cnf_hard' depends on axioms: [propext, Classical.choice, Quot.sound]
