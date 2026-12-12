@@ -2355,6 +2355,1264 @@ theorem cube_length {m n} (t : Table (Fin m) (Fin n)) :
 
 end PathExtension.Completion
 
+namespace PathExtension.PortSearch
+open PathExtension.Completion
+
+abbrev Slot (I J : Type) := (I × J) × Option (Fin 3)
+abbrev Choice (I J : Type) := (I × J) × Fin 3
+
+def permits (p : Option (Fin 3)) (k : Fin 3) : Bool := p.elim true (fun a => a==k)
+
+section
+variable {I J : Type} [DecidableEq I] [DecidableEq J]
+
+def agree (a b : Choice I J) : Bool :=
+  if a.1=b.1 then a.2==b.2 else (a.1.1!=b.1.1 && a.1.2!=b.1.2) || a.2!=b.2
+
+theorem agree_self (a : Choice I J) : agree a a=true := by simp [agree]
+
+theorem agree_comm (a b : Choice I J) : agree a b=agree b a := by
+  unfold agree
+  by_cases h : a.1=b.1
+  · rw [if_pos h,if_pos h.symm]
+    exact Bool.beq_comm
+  · rw [if_neg h,if_neg (Ne.symm h)]
+    rw [bne_comm (a := a.1.1) (b := b.1.1),bne_comm (a := a.1.2) (b := b.1.2),bne_comm (a := a.2) (b := b.2)]
+
+def Good (vals : List (Choice I J)) : Prop := ∀ x∈vals,∀ y∈vals,agree x y=true
+
+theorem good_subset {a b : List (Choice I J)} (s : a⊆b) (g : Good b) : Good a :=
+  fun x hx y hy => g x (s hx) y (s hy)
+
+theorem good_cons {x : Choice I J} {xs : List (Choice I J)} :
+    Good (x::xs) ↔ Good xs ∧ xs.all (agree x)=true := by
+  constructor
+  · intro h
+    exact ⟨good_subset (List.subset_cons_self x xs) h,List.all_eq_true.mpr fun y hy =>
+      h x (by simp) y (by simp [hy])⟩
+  · rintro ⟨g,ok⟩ a ha b hb
+    rcases List.mem_cons.mp ha with eq|ina
+    · subst a
+      rcases List.mem_cons.mp hb with eq|inb
+      · subst b; exact agree_self _
+      · exact List.all_eq_true.mp ok _ inb
+    · rcases List.mem_cons.mp hb with eq|inb
+      · subst b
+        rw [agree_comm]
+        exact List.all_eq_true.mp ok _ ina
+      · exact g _ ina _ inb
+
+def realizes (p : Slot I J) (a : Choice I J) := p.1=a.1 ∧ permits p.2 a.2=true
+
+def search : List (Slot I J) → List (Choice I J) → Bool
+  | [],_ => true
+  | (e,p)::ps,seen => (List.finRange 3).any fun k =>
+      permits p k && seen.all (agree (e,k)) && search ps ((e,k)::seen)
+
+theorem search_exact (ps : List (Slot I J)) (seen : List (Choice I J)) (g : Good seen) :
+    search ps seen=true ↔ ∃ vals, List.Forall₂ realizes ps vals ∧ Good (vals.reverse++seen) := by
+  induction ps generalizing seen with
+  | nil =>
+    constructor
+    · intro _; exact ⟨[],.nil,g⟩
+    · intro _; rfl
+  | cons p ps ih =>
+    obtain ⟨e,p⟩ := p
+    simp only [search,List.any_eq_true,Bool.and_eq_true,List.mem_finRange,true_and]
+    constructor
+    · rintro ⟨k,⟨allow,ok⟩,rest⟩
+      obtain ⟨out,rel,full⟩ := (ih _ (good_cons.mpr ⟨g,ok⟩)).mp rest
+      exact ⟨(e,k)::out,.cons ⟨rfl,allow⟩ rel,by simpa [List.append_assoc] using full⟩
+    · rintro ⟨out,rel,full⟩
+      cases rel with
+      | cons matchHead rel =>
+        rename_i v vs
+        obtain ⟨e',k⟩ := v
+        obtain ⟨eq,allow⟩ := matchHead
+        change e=e' at eq
+        subst e'
+        have all : Good (vs.reverse++(e,k)::seen) := by simpa [List.append_assoc] using full
+        have g' : Good ((e,k)::seen) := good_subset (by intro z hz; exact List.mem_append_right _ hz) all
+        exact ⟨k,⟨allow,(good_cons.mp g').2⟩,(ih _ g').mpr ⟨vs,rel,all⟩⟩
+
+omit [DecidableEq I] [DecidableEq J] in
+theorem related_left {ps : List (Slot I J)} {vals : List (Choice I J)} (h : List.Forall₂ realizes ps vals)
+    (p : Slot I J) (hp : p∈ps) : ∃ z∈vals,realizes p z := by
+  induction h with
+  | nil => simp at hp
+  | cons hr _ ih =>
+    rcases List.mem_cons.mp hp with rfl|hp
+    · exact ⟨_,by simp,hr⟩
+    · obtain ⟨v,hv,m⟩ := ih hp
+      exact ⟨v,by simp [hv],m⟩
+
+def lookup (v : List (Choice I J)) (e : I × J) : Fin 3 :=
+  ((v.find? fun z => z.1==e).map Prod.snd).getD 0
+
+theorem lookup_mem (v : List (Choice I J)) (g : Good v) (z : Choice I J) (hz : z∈v) :
+    lookup v z.1=z.2 := by
+  have someH : (v.find? fun a => a.1==z.1).isSome :=
+    List.find?_isSome.mpr ⟨z,hz,by simp⟩
+  cases h : v.find? (fun a => a.1==z.1) with
+  | none => simp [h] at someH
+  | some b =>
+    have pred : (b.1==z.1)=true := List.find?_some (p := fun a : Choice I J => a.1==z.1) h
+    have eq := beq_iff_eq.mp pred
+    have agree := g b (List.mem_of_find?_eq_some h) z hz
+    simpa [lookup,h,PathExtension.PortSearch.agree,eq] using agree
+
+def covers (t : Table I J) (ps : List (Slot I J)) : Prop :=
+  ∀ i j p, ((i,j),p)∈ps ↔ t i j=some p
+
+theorem feasible_of_search (t : Table I J) (ps : List (Slot I J)) (cov : covers t ps)
+    (accepted : search ps []=true) : feasible t := by
+  obtain ⟨v,rel,revGood⟩ := (search_exact ps [] (by intro x hx; simp at hx)).mp accepted
+  have g : Good v := fun x hx y hy => revGood x (by simpa using hx) y (by simpa using hy)
+  let c (i : I) (j : J) := lookup v (i,j)
+  have hit (i : I) (j : J) (p : Option (Fin 3)) (h : t i j=some p) :
+      ((i,j),c i j)∈v ∧ permits p (c i j)=true := by
+    obtain ⟨⟨⟨a,b⟩,k⟩,mem,eq,allow⟩ := related_left rel _ ((cov i j p).mpr h)
+    change (i,j)=(a,b) at eq
+    cases eq
+    have value : c i j=k := lookup_mem v g _ mem
+    exact value.symm ▸ ⟨mem,allow⟩
+  have member (i : I) (j : J) (h : (t i j).isSome) : ((i,j),c i j)∈v := by
+    obtain ⟨p,h⟩ := Option.isSome_iff_exists.mp h
+    exact (hit i j p h).1
+  have fixed (i : I) (j : J) (k : Fin 3) (h : t i j=some (some k)) : c i j=k :=
+    (beq_iff_eq.mp (hit i j _ h).2).symm
+  refine ⟨c,fun i => ⟨?_,fixed i⟩,fun j => ⟨?_,fun i => fixed i j⟩⟩
+  · intro a b ha hb eq
+    by_contra ne
+    have yes := g _ (member i a ha) _ (member i b hb)
+    simp [agree,ne,eq] at yes
+  · intro a b ha hb eq
+    by_contra ne
+    have yes := g _ (member a j ha) _ (member b j hb)
+    simp [agree,ne,eq] at yes
+
+theorem search_of_feasible (t : Table I J) (ps : List (Slot I J)) (cov : covers t ps)
+    (ok : feasible t) : search ps []=true := by
+  obtain ⟨c,rows,cols⟩ := ok
+  let color (p : Slot I J) : Choice I J := (p.1,c p.1.1 p.1.2)
+  have rel (q : List (Slot I J)) (hq : q⊆ps) : List.Forall₂ realizes q (q.map color) := by
+    induction q with
+    | nil => exact .nil
+    | cons p q ih =>
+      obtain ⟨⟨i,j⟩,_|k⟩ := p
+      · exact .cons ⟨rfl,rfl⟩ (ih (fun _ h => hq (by simp [h])))
+      · have pin := (rows i).2 j k ((cov i j (some k)).mp (hq (by simp)))
+        exact .cons ⟨rfl,by simp [permits,color,pin]⟩ (ih (fun _ h => hq (by simp [h])))
+  have g : Good (ps.map color) := by
+    rintro _ a _ b
+    obtain ⟨⟨⟨i,j⟩,p⟩,ha,rfl⟩ := List.mem_map.mp a
+    obtain ⟨⟨⟨i',j'⟩,q⟩,hb,rfl⟩ := List.mem_map.mp b
+    have ha' : (t i j).isSome := by simp [(cov i j p).mp ha]
+    have hb' : (t i' j').isSome := by simp [(cov i' j' q).mp hb]
+    by_cases r : i=i' <;> by_cases s : j=j'
+    · subst i'; subst j'; exact agree_self _
+    · subst i'
+      have ne : c i j ≠ c i j' := fun e => s ((rows i).1 _ _ ha' hb' e)
+      simp [agree,color,s,ne]
+    · subst j'
+      have ne : c i j ≠ c i' j := fun e => r ((cols j).1 _ _ ha' hb' e)
+      simp [agree,color,r,ne]
+    · simp [agree,color,r,s]
+  apply (search_exact ps [] (by intro x hx; simp at hx)).mpr
+  exact ⟨_,rel ps (fun _ h => h),fun x hx y hy => g x (by simpa using hx) y (by simpa using hy)⟩
+
+theorem search_iff (t : Table I J) (ps : List (Slot I J)) (cov : covers t ps) :
+    search ps [] = true ↔ feasible t := ⟨feasible_of_search t ps cov,search_of_feasible t ps cov⟩
+
+end
+end PathExtension.PortSearch
+
+namespace PathExtension.Clause
+open Completion PortSearch
+
+def table {I J : Type} [DecidableEq I] [DecidableEq J] (ps : List (PortSearch.Slot I J)) (i : I) (j : J) : Cell :=
+  ps.lookup (i,j)
+
+theorem list_mem_lookup {K V : Type} [BEq K] [LawfulBEq K] (s : List (K × V)) (h : (s.map Prod.fst).Nodup)
+    (k : K) (v : V) : (k,v)∈s ↔ s.lookup k = some v := by
+  classical
+  induction s with
+  | nil => simp
+  | cons kv s ih =>
+    obtain ⟨a,b⟩ := kv
+    obtain ⟨fresh,nd⟩ := List.nodup_cons.mp h
+    by_cases e : k=a
+    · subst a
+      have no : (k,v)∉s := fun hv => fresh (List.mem_map.mpr ⟨(k,v),hv,rfl⟩)
+      simp [no,eq_comm]
+    · simpa [List.lookup_cons,e,show (k==a)=false by simpa using e] using ih nd
+
+theorem list_covers {I J : Type} [DecidableEq I] [DecidableEq J] (s : List (PortSearch.Slot I J))
+    (d : (s.map Prod.fst).Nodup) : covers (table s) s := fun i j p => list_mem_lookup s d (i,j) p
+
+/-- Fiala, Figure 3.3: the two fixed diamond spokes, the three terminals, then the internal edges.
+The bipartition of the right-hand diamond is reversed across its two attachment edges. -/
+def slots (x y z : Fin 3) : List (PortSearch.Slot (Fin 9) (Fin 9)) := [
+  ((7,4),some 0),((8,5),some 1),
+  ((1,6),some x),((2,7),some y),((3,8),some z),
+  ((5,4),none),((6,4),none),((5,5),none),((6,5),none),((5,2),none),((6,1),none),
+  ((1,0),none),((1,2),none),((2,0),none),((2,3),none),((3,1),none),((3,3),none),
+  ((0,0),none),((0,1),none),((4,2),none),((4,3),none)]
+
+theorem slots_nodup (x y z : Fin 3) : ((slots x y z).map Prod.fst).Nodup := by
+  change ((slots 0 0 0).map Prod.fst).Nodup
+  decide
+
+def shade (b : Bool) : Fin 3 := if b then 1 else 0
+def test (x y z : Bool) : Bool := search (slots (shade x) (shade y) (shade z)) []
+def nae (x y z : Bool) : Bool := !((x==y) && (y==z))
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 4000000 in
+theorem test_nae (x y z : Bool) : test x y z = nae x y z := by
+  cases x <;> cases y <;> cases z <;> decide
+
+theorem clause_feasible (x y z : Bool) :
+    feasible (table (slots (shade x) (shade y) (shade z))) ↔ nae x y z=true := by
+  rw [← test_nae]
+  exact (search_iff _ _ (list_covers _ (slots_nodup _ _ _))).symm
+
+end PathExtension.Clause
+
+namespace PathExtension.Variable
+open PathExtension.Clause
+
+/-- Three incident edges use all three colors. -/
+def tri (a b c : Fin 3) : Prop := a≠b ∧ b≠c ∧ a≠c
+instance (a b c : Fin 3) : Decidable (tri a b c) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+
+/-- One red anchor and one green anchor of Fiala's variable cycle.
+The positive junction uses the red-side color of the next segment. -/
+def segment (a b c d nextA pos neg : Fin 3) : Prop :=
+  tri a b 0 ∧ tri c d 1 ∧ tri b c neg ∧ tri d nextA pos
+instance (a b c d nextA pos neg : Fin 3) : Decidable (segment a b c d nextA pos neg) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
+
+theorem local_order : ∀ a b c d nextA pos neg : Fin 3,
+    segment a b c d nextA pos neg → (nextA=2 → c=2) ∧ (c=2 → a=2) := by decide
+
+theorem local_output : ∀ (a b c d nextA pos neg : Fin 3) (v : Bool),
+    segment a b c d nextA pos neg → nextA≠0 →
+    decide (a=2)=v → decide (nextA=2)=v → decide (c=2)=v → pos=shade v ∧ neg=shade (!v) := by decide
+
+open Fin.NatCast in
+/-- A monotone implication around a finite cycle makes the Boolean signal constant. -/
+theorem cycle_constant {k : ℕ} (p : Fin (k+1) → Prop) (step : ∀ i,p (i+1) → p i) (i j : Fin (k+1)) :
+    p i ↔ p j := by
+  have move (u : Fin (k+1)) (n : ℕ) : p (u+(n : Fin (k+1))) → p u := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      exact fun h => ih (step (u+(n : Fin (k+1))) (by simpa [Nat.cast_succ,add_assoc] using h))
+  have once (a b : Fin (k+1)) : p a → p b := by
+    have e : b+((a-b).val : Fin (k+1))=a := by simp
+    simpa only [e] using move b (a-b).val
+  exact ⟨once i j,once j i⟩
+
+def arrangement {k : ℕ} (pos neg : Fin (k+1) → Fin 3) : Prop :=
+  ∃ a b c d : Fin (k+1) → Fin 3, ∀ i,segment (a i) (b i) (c i) (d i) (a (i+1)) (pos (i+1)) (neg i)
+
+theorem signatures {k : ℕ} (pos neg : Fin (k+1) → Fin 3) :
+    arrangement pos neg ↔ ∃ v : Bool,∀ i,pos i=shade v ∧ neg i=shade (!v) := by
+  constructor
+  · rintro ⟨a,b,c,d,h⟩
+    have ord (i) := local_order _ _ _ _ _ _ _ (h i)
+    have eq (i j) := cycle_constant (fun t => a t=2) (fun t => (ord t).2 ∘ (ord t).1) i j
+    let v := decide (a 0=2)
+    have av (i) : decide (a i=2)=v := by
+      apply Bool.eq_iff_iff.mpr
+      simpa [v] using eq i 0
+    have cv (i) : decide (c i=2)=v := by
+      apply Bool.eq_iff_iff.mpr
+      simp only [v,decide_eq_true_eq]
+      exact ⟨(eq i 0).mp ∘ (ord i).2,(ord i).1 ∘ (eq 0 (i+1)).mp⟩
+    have out (i) := local_output _ _ _ _ _ _ _ v (h i) (h (i+1)).1.2.2 (av i) (av (i+1)) (cv i)
+    exact ⟨v,fun i => ⟨by simpa using (out (i-1)).1,(out i).2⟩⟩
+  · rintro ⟨v,h⟩
+    refine ⟨fun _ => if v then 2 else 1,fun _ => if v then 1 else 2,
+      fun _ => if v then 2 else 0,fun _ => if v then 0 else 2,fun i => ?_⟩
+    rw [(h (i+1)).1,(h i).2]
+    cases v <;> dsimp only <;> decide
+
+end PathExtension.Variable
+
+namespace PathExtension.Variable
+open Completion
+variable {I : Type} [DecidableEq I]
+
+def single (a : I) (k : Fin 3) (i : I) : Cell := if i=a then some (some k) else none
+def fork (a b c : I) (k : Fin 3) (i : I) : Cell :=
+  if i=a ∨ i=b then some none else single c k i
+
+theorem single_fits (a : I) (k : Fin 3) (f : I → Fin 3) : fits (single a k) f ↔ f a=k := by
+  constructor
+  · intro h; exact h.2 a k (by simp [single])
+  · intro e
+    constructor
+    · intro i j hi hj _
+      have mem (x : I) : (single a k x).isSome=true ↔ x=a := by by_cases h : x=a <;> simp [single,h]
+      exact ((mem i).mp hi).trans ((mem j).mp hj).symm
+    · intro i l h
+      by_cases eq : i=a
+      · subst i; simpa [single,e] using h
+      · simp [single,eq] at h
+
+theorem fork_fits (a b c : I) (ab : a≠b) (bc : b≠c) (ac : a≠c) (k : Fin 3) (f : I → Fin 3) :
+    fits (fork a b c k) f ↔ tri (f a) (f b) (f c) ∧ f c=k := by
+  have mem (i : I) : (fork a b c k i).isSome=true ↔ i=a ∨ i=b ∨ i=c := by
+    by_cases x : i=a ∨ i=b <;> by_cases y : i=c <;> simp_all [fork,single]
+  have pin (i : I) (l : Fin 3) : fork a b c k i=some (some l) ↔ i=c ∧ k=l := by
+    by_cases y : i=c
+    · subst i; simp [fork,single,Ne.symm ac,Ne.symm bc]
+    · by_cases x : i=a ∨ i=b <;> simp [fork,single,y,x]
+  constructor
+  · intro h
+    have distinct (i j : I) (hi : i=a ∨ i=b ∨ i=c) (hj : j=a ∨ j=b ∨ j=c) (ne : i≠j) : f i≠f j :=
+      fun e => ne (h.1 _ _ ((mem _).mpr hi) ((mem _).mpr hj) e)
+    exact ⟨⟨distinct a b (by simp) (by simp) ab,distinct b c (by simp) (by simp) bc,
+      distinct a c (by simp) (by simp) ac⟩,h.2 _ _ ((pin c k).mpr ⟨rfl,rfl⟩)⟩
+  · rintro ⟨⟨dab,dbc,dac⟩,hk⟩
+    constructor
+    · intro i j hi hj eq
+      rcases (mem i).mp hi with rfl|rfl|rfl <;> rcases (mem _).mp hj with rfl|rfl|rfl <;> simp_all
+    · intro i l h
+      obtain ⟨rfl,rfl⟩ := (pin _ _).mp h
+      exact hk
+end PathExtension.Variable
+
+namespace PathExtension.Variable
+open Completion Clause
+
+inductive Tag | red | green | pos | neg deriving DecidableEq
+instance : Fintype Tag := ⟨{.red,.green,.pos,.neg},by intro t; cases t <;> decide⟩
+open Tag
+abbrev Node (k : ℕ) := Tag × Fin (k+1)
+
+def variableTable {k} (p n : Fin (k+1) → Fin 3) : Table (Node k) (Node k)
+  | (red,i),(pos,j) | (red,i),(neg,j) | (green,i),(neg,j) => if j=i then some none else none
+  | (green,i),(pos,j) => if j=i+1 then some none else none
+  | (red,i),(red,j) => single i 0 j
+  | (green,i),(green,j) => single i 1 j
+  | (pos,i),(pos,j) => single i (p i) j
+  | (neg,i),(neg,j) => single i (n i) j
+  | _,_ => none
+
+theorem shift_edge {k} (i j : Fin (k+1)) : j=i+1 ↔ i=j-1 := by
+  constructor
+  · intro h; rw [h,add_sub_cancel_right]
+  · intro h; rw [h,sub_add_cancel]
+
+section
+variable {k : ℕ} (p n : Fin (k+1) → Fin 3) (i : Fin (k+1))
+
+theorem red_row : variableTable p n (red,i) = fork (pos,i) (neg,i) (red,i) 0 := by
+  funext ⟨t,j⟩
+  cases t <;> simp [variableTable,fork,single]
+
+theorem green_row : variableTable p n (green,i) = fork (neg,i) (pos,i+1) (green,i) 1 := by
+  funext ⟨t,j⟩
+  cases t <;> simp [variableTable,fork,single]
+
+theorem pos_row : variableTable p n (pos,i) = single (pos,i) (p i) := by
+  funext ⟨t,j⟩
+  cases t <;> simp [variableTable,single]
+
+theorem neg_row : variableTable p n (neg,i) = single (neg,i) (n i) := by
+  funext ⟨t,j⟩
+  cases t <;> simp [variableTable,single]
+
+theorem red_col : _root_.flip (variableTable p n) (red,i) = single (red,i) 0 := by
+  funext ⟨t,j⟩
+  cases t <;> simp [_root_.flip,variableTable,single,eq_comm]
+
+theorem green_col : _root_.flip (variableTable p n) (green,i) = single (green,i) 1 := by
+  funext ⟨t,j⟩
+  cases t <;> simp [_root_.flip,variableTable,single,eq_comm]
+
+theorem pos_col : _root_.flip (variableTable p n) (pos,i) = fork (green,i-1) (red,i) (pos,i) (p i) := by
+  funext ⟨t,j⟩
+  cases t <;> simp [_root_.flip,variableTable,fork,single,shift_edge,eq_comm]
+  split <;> rename_i h <;> simp_all
+
+theorem neg_col : _root_.flip (variableTable p n) (neg,i) = fork (red,i) (green,i) (neg,i) (n i) := by
+  funext ⟨t,j⟩
+  cases t <;> simp [_root_.flip,variableTable,fork,single,eq_comm]
+  split <;> rename_i h <;> simp_all
+end
+
+def edgeColors {k} (p n a b c d : Fin (k+1) → Fin 3) : Node k → Node k → Fin 3
+  | (red,i),(pos,_) => a i
+  | (red,i),(neg,_) => b i
+  | (green,i),(neg,_) => c i
+  | (green,i),(pos,_) => d i
+  | (pos,i),_ => p i
+  | (neg,i),_ => n i
+  | (green,_),_ => 1
+  | _,_ => 0
+
+theorem variable_arrangement {k} (p n : Fin (k+1) → Fin 3) :
+    feasible (variableTable p n) ↔ arrangement p n := by
+  constructor
+  · rintro ⟨f,rows,cols⟩
+    have poles (i : Fin (k+1)) := rows (red,i)
+    have greens (i : Fin (k+1)) := rows (green,i)
+    have positives (i : Fin (k+1)) : fits (_root_.flip (variableTable p n) (pos,i)) (_root_.flip f (pos,i)) := cols (pos,i)
+    have negatives (i : Fin (k+1)) : fits (_root_.flip (variableTable p n) (neg,i)) (_root_.flip f (neg,i)) := cols (neg,i)
+    refine ⟨fun i => f (red,i) (pos,i),fun i => f (red,i) (neg,i),fun i => f (green,i) (neg,i),
+      fun i => f (green,i) (pos,i+1),fun i => ?_⟩
+    have r := poles i
+    have g := greens i
+    have ps := positives (i+1)
+    have ns := negatives i
+    rw [red_row,fork_fits _ _ _ (by simp) (by simp) (by simp)] at r
+    rw [green_row,fork_fits _ _ _ (by simp) (by simp) (by simp)] at g
+    rw [pos_col,fork_fits _ _ _ (by simp) (by simp) (by simp),add_sub_cancel_right] at ps
+    rw [neg_col,fork_fits _ _ _ (by simp) (by simp) (by simp)] at ns
+    exact ⟨r.2 ▸ r.1,g.2 ▸ g.1,ns.2 ▸ ns.1,ps.2 ▸ ps.1⟩
+  · rintro ⟨a,b,c,d,h⟩
+    let f := edgeColors p n a b c d
+    refine ⟨f,?_,?_⟩
+    · rintro ⟨t,i⟩
+      cases t with
+      | red =>
+        rw [red_row,fork_fits _ _ _ (by simp) (by simp) (by simp)]
+        exact ⟨(h i).1,rfl⟩
+      | green =>
+        rw [green_row,fork_fits _ _ _ (by simp) (by simp) (by simp)]
+        exact ⟨(h i).2.1,rfl⟩
+      | pos => rw [pos_row,single_fits]; rfl
+      | neg => rw [neg_row,single_fits]; rfl
+    · rintro ⟨t,i⟩
+      change fits (_root_.flip (variableTable p n) (t,i)) (_root_.flip f (t,i))
+      cases t with
+      | red => rw [red_col,single_fits]; rfl
+      | green => rw [green_col,single_fits]; rfl
+      | pos =>
+        rw [pos_col,fork_fits _ _ _ (by simp) (by simp) (by simp)]
+        refine ⟨?_,rfl⟩
+        simpa [_root_.flip,f,edgeColors] using (h (i-1)).2.2.2
+      | neg =>
+        rw [neg_col,fork_fits _ _ _ (by simp) (by simp) (by simp)]
+        exact ⟨(h i).2.2.1,rfl⟩
+
+theorem variable_feasible {k} (p n : Fin (k+1) → Fin 3) :
+    feasible (variableTable p n) ↔ ∃ v : Bool,∀ i,p i=shade v ∧ n i=shade (!v) :=
+  (variable_arrangement p n).trans (signatures p n)
+
+end PathExtension.Variable
+
+namespace PathExtension
+open Completion Variable Clause OMA.S_mo_267038
+
+theorem single_degree {I : Type} [Fintype I] [DecidableEq I] (a : I) (k : Fin 3) :
+    deg (single a k) = 1 := by
+  have eq : support (single a k)={a} := by
+    ext i; by_cases h : i=a <;> simp [support,single,h]
+  rw [deg,eq,Finset.card_singleton]
+
+theorem fork_degree {I : Type} [Fintype I] [DecidableEq I] (a b c : I) (ab : a≠b) (bc : b≠c) (ac : a≠c) (k : Fin 3) :
+    deg (fork a b c k) = 3 := by
+  have eq : support (fork a b c k)={a,b,c} := by
+    ext i
+    simp only [support,Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_insert,Finset.mem_singleton]
+    by_cases x : i=a ∨ i=b <;> by_cases y : i=c <;> simp_all [fork,single]
+  rw [deg,eq]
+  simp [ab,bc,ac]
+
+theorem variable_subcubic {k} (p n : Fin (k+1) → Fin 3) : inRange (variableTable p n) 0 := by
+  constructor
+  · rintro ⟨t,i⟩
+    cases t <;> simp [red_row,green_row,pos_row,neg_row,single_degree,fork_degree]
+  · rintro ⟨t,i⟩
+    change 0≤deg (_root_.flip (variableTable p n) (t,i)) ∧ deg (_root_.flip (variableTable p n) (t,i))≤3
+    cases t <;> simp [red_col,green_col,pos_col,neg_col,single_degree,fork_degree]
+
+theorem clause_subcubic (x y z : Fin 3) : inRange (table (slots x y z)) 0 := by
+  have calcRange : inRange (table (slots 0 0 0)) 0 := by
+    unfold inRange Completion.flip deg
+    decide
+  have supp : ∀ i j, ((table (slots x y z)) i j).isSome = ((table (slots 0 0 0)) i j).isSome := by
+    intro i j; fin_cases i <;> fin_cases j <;> rfl
+  have ds (i) : deg (table (slots x y z) i)=deg (table (slots 0 0 0) i) := by simp only [deg,support,supp]
+  have dc (j) : deg (Completion.flip (table (slots x y z)) j)=deg (Completion.flip (table (slots 0 0 0)) j) := by
+    apply congrArg Finset.card
+    ext i
+    constructor
+    · intro h
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,(supp i j).symm.trans (Finset.mem_filter.mp h).2⟩
+    · intro h
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,(supp i j).trans (Finset.mem_filter.mp h).2⟩
+  exact ⟨fun i => (ds i).symm ▸ calcRange.1 i,fun j => (dc j).symm ▸ calcRange.2 j⟩
+
+def tagIndex : Tag ≃ Fin 4 where
+  toFun
+    | .red => 0
+    | .green => 1
+    | .pos => 2
+    | .neg => 3
+  invFun := ![.red,.green,.pos,.neg]
+  left_inv t := by cases t <;> rfl
+  right_inv i := by fin_cases i <;> rfl
+
+def nodeIndex (k : ℕ) : Variable.Node k ≃ Fin (4*(k+1)) := (Equiv.prodCongr tagIndex (Equiv.refl _)).trans finProdFinEquiv
+
+def ringWord {k} (p n : Fin (k+1) → Fin 3) :=
+  reduceWord (cubeWord (pull (nodeIndex k).symm (nodeIndex k).symm (variableTable p n)))
+
+theorem ring_recognition {k} (p n : Fin (k+1) → Fin 3) :
+    Recognition (ringWord p n) ↔ ∃ v : Bool,∀ i,p i=shade v ∧ n i=shade (!v) := by
+  unfold ringWord
+  rw [target_iff _ (pull_range _ _ _ _ (variable_subcubic p n)),pull_iff,variable_feasible]
+
+def clauseWord (x y z : Bool) :=
+  reduceWord (cubeWord (table (slots (shade x) (shade y) (shade z))))
+
+theorem clause_recognition (x y z : Bool) : Recognition (clauseWord x y z) ↔ nae x y z=true :=
+  (target_iff _ (clause_subcubic _ _ _)).trans (clause_feasible x y z)
+
+end PathExtension
+
+namespace PathExtension.Splice
+open Completion
+
+def cert {R A : Type} (t : Table R A) (f : R → A → Fin 3) := (∀ r,fits (t r) (f r)) ∧
+  ∀ a,fits (Completion.flip t a) (Completion.flip f a)
+
+def join {R A B C : Type} (t : R → A → C) (u : R → B → C) : R → A ⊕ B → C :=
+  fun r => Sum.elim (t r) (u r)
+
+def separate {R A B : Type} (t : Table R A) (u : Table R B) (f : R → A → Fin 3) (g : R → B → Fin 3) : Prop :=
+  ∀ r a b,(t r a).isSome → (u r b).isSome → f r a≠g r b
+
+theorem cert_join {R A B : Type} (t : Table R A) (u : Table R B) (f : R → A → Fin 3) (g : R → B → Fin 3) :
+    cert (join t u) (join f g) ↔ cert t f ∧ cert u g ∧ separate t u f g := by
+  constructor
+  · rintro ⟨rows,cols⟩
+    have lr (r) : fits (t r) (f r) :=
+      ⟨fun a b ha hb e => Sum.inl.inj ((rows r).1 (.inl a) (.inl b) ha hb e),fun a => (rows r).2 (.inl a)⟩
+    have rr (r) : fits (u r) (g r) :=
+      ⟨fun a b ha hb e => Sum.inr.inj ((rows r).1 (.inr a) (.inr b) ha hb e),fun a => (rows r).2 (.inr a)⟩
+    exact ⟨⟨lr,fun a => cols (.inl a)⟩,⟨rr,fun b => cols (.inr b)⟩,
+      fun r a b ha hb e => by cases (rows r).1 (.inl a) (.inr b) ha hb e⟩
+  · rintro ⟨ht,hu,dis⟩
+    exact ⟨fun r => merge_fits _ _ _ _ (ht.1 r) (hu.1 r) (dis r),
+      fun b => Sum.rec (fun a => ht.2 a) (fun j => hu.2 j) b⟩
+
+theorem join_feasible {R A B : Type} (t : Table R A) (u : Table R B) :
+    feasible (join t u) ↔ ∃ f g, cert t f ∧ cert u g ∧ separate t u f g := by
+  constructor
+  · rintro ⟨c,h⟩
+    let f (r : R) (a : A) := c r (.inl a)
+    let g (r : R) (b : B) := c r (.inr b)
+    have eq : join f g = c := by funext r j; cases j <;> rfl
+    exact ⟨f,g,(cert_join t u f g).mp (by rwa [eq])⟩
+  · rintro ⟨f,g,h⟩
+    exact ⟨_,(cert_join t u f g).mpr h⟩
+
+/-- At a shared terminal the left board contributes exactly one edge. All other rows
+belong to at most one side. These hypotheses concern only the input graph. -/
+def ports {R A B : Type} (t : Table R A) (u : Table R B) (port : R → Option A) : Prop :=
+  (∀ r a,port r=some a → ∀ j,(t r j).isSome=true ↔ j=a) ∧
+  ∀ r,port r=none → (∀ a,(t r a).isSome=false) ∨ (∀ b,(u r b).isSome=false)
+
+theorem join_signals {R A B : Type} (t : Table R A) (u : Table R B) (port : R → Option A)
+    (hp : ports t u port) : feasible (join t u) ↔ ∃ s : R → Fin 3,
+      (∃ f, cert t f ∧ ∀ r a,port r=some a → f r a=s r) ∧
+      (∃ g, cert u g ∧ ∀ r a,port r=some a → ∀ b,(u r b).isSome → g r b≠s r) := by
+  rw [join_feasible]
+  constructor
+  · rintro ⟨f,g,ht,hu,dis⟩
+    let s (r : R) := (port r).elim 0 (f r)
+    have val (r a) (h : port r=some a) : f r a=s r := by simp [s,h]
+    refine ⟨s,⟨f,ht,val⟩,g,hu,?_⟩
+    intro r a h b hb
+    rw [← val r a h]
+    exact (dis r a b ((hp.1 r a h a).mpr rfl) hb).symm
+  · rintro ⟨s,⟨f,ht,left⟩,g,hu,right⟩
+    refine ⟨f,g,ht,hu,?_⟩
+    intro r a b ha hb e
+    cases mark : port r with
+    | none =>
+      rcases hp.2 r mark with h|h
+      · exact Bool.noConfusion (ha.symm.trans (h a))
+      · exact Bool.noConfusion (hb.symm.trans (h b))
+    | some j =>
+      have eq := (hp.1 r j mark a).mp ha
+      subst j
+      exact right r a mark b hb (e.symm.trans (left r a mark))
+
+theorem join_range {R A B : Type} [Fintype R] [Fintype A] [Fintype B]
+    (t : Table R A) (u : Table R B) (ht : inRange t 0) (hu : inRange u 0)
+    (rows : ∀ r,deg (t r)+deg (u r)≤3) : inRange (join t u) 0 := by
+  constructor
+  · intro r; exact ⟨Nat.zero_le _,(merge_degree (t r) (u r)).trans_le (rows r)⟩
+  · rintro (a|b)
+    · exact ht.2 a
+    · exact hu.2 b
+
+end PathExtension.Splice
+
+namespace PathExtension.Splice
+open Completion
+
+/-- Explicit lookup into a larger vertex set, including the rows outside the image. -/
+structure Placement (A R : Type) where
+  put : A → R
+  get : R → Option A
+  get_put : ∀ a,get (put a)=some a
+  put_get : ∀ r a,get r=some a → put a=r
+
+namespace Placement
+variable {A R : Type} (p : Placement A R)
+
+theorem injective : Function.Injective p.put := fun a b h =>
+  Option.some.inj ((p.get_put a).symm.trans ((congrArg p.get h).trans (p.get_put b)))
+
+def line (r : A → Cell) (v : R) : Cell := (p.get v).bind r
+
+theorem line_put (r : A → Cell) (a : A) : p.line r (p.put a)=r a := by simp [line,p.get_put]
+
+theorem line_fits (r : A → Cell) (color : R → Fin 3) :
+    fits (p.line r) color ↔ fits r (color ∘ p.put) := by
+  constructor
+  · intro h
+    constructor
+    · intro a b ha hb eq
+      apply p.injective
+      exact h.1 _ _ (by simpa [line_put] using ha) (by simpa [line_put] using hb) eq
+    · intro a k hpin
+      exact h.2 _ _ (by simpa [line_put] using hpin)
+  · rintro ⟨inj,pin⟩
+    constructor
+    · intro x y hx hy eq
+      cases ax : p.get x with
+      | none => simp [line,ax] at hx
+      | some a =>
+        cases by' : p.get y with
+        | none => simp [line,by'] at hy
+        | some b =>
+          have ex := p.put_get _ _ ax
+          have ey := p.put_get _ _ by'
+          subst x; subst y
+          exact congrArg p.put (inj _ _ (by simpa [line_put] using hx) (by simpa [line_put] using hy) eq)
+    · intro v k h
+      cases e : p.get v with
+      | none => simp [line,e] at h
+      | some a =>
+        have q := p.put_get _ _ e
+        subst v
+        exact pin a k (by simpa [line_put] using h)
+
+theorem line_degree [Fintype A] [Fintype R] (r : A → Cell) : deg (p.line r)=deg r := by
+  classical
+  let e : A ↪ R := ⟨p.put,p.injective⟩
+  have h : support (p.line r) = (support r).map e := by
+    ext v
+    constructor
+    · intro mem
+      have ok := (Finset.mem_filter.mp mem).2
+      cases q : p.get v with
+      | none => simp [line,q] at ok
+      | some a => exact Finset.mem_map.mpr ⟨a,Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa [line,q] using ok⟩,p.put_get v a q⟩
+    · intro mem
+      obtain ⟨a,ha,eq⟩ := Finset.mem_map.mp mem
+      subst v
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,by change (p.line r (p.put a)).isSome=true; rw [line_put]; exact (Finset.mem_filter.mp ha).2⟩
+  rw [deg,h,Finset.card_map]; rfl
+
+def rows {B : Type} (t : Table A B) : Table R B := fun r b => p.line (fun a => t a b) r
+
+theorem rows_at {B : Type} (t : Table A B) (a : A) : p.rows t (p.put a)=t a := by
+  funext b; exact p.line_put _ _
+
+theorem cert_rows {B : Type} (t : Table A B) (f : R → B → Fin 3) :
+    cert (p.rows t) f ↔ cert t (fun a => f (p.put a)) := by
+  constructor
+  · rintro ⟨r,c⟩
+    exact ⟨fun a => (p.rows_at t a) ▸ r (p.put a),fun b => (p.line_fits _ _).mp (c b)⟩
+  · rintro ⟨r,c⟩
+    refine ⟨?_,fun b => (p.line_fits _ _).mpr (c b)⟩
+    intro v
+    cases h : p.get v with
+    | none => simp [fits,rows,line,h]
+    | some a =>
+      have eq := p.put_get _ _ h
+      subst v
+      rw [rows_at]
+      exact r a
+
+def fiber {D B : Type} [DecidableEq D] (i : D) : Placement B (D × B) where
+  put b := (i,b)
+  get q := if q.1=i then some q.2 else none
+  get_put _ := by simp
+  put_get := by
+    rintro ⟨j,b⟩ a h
+    by_cases x : j=i
+    · subst j; simpa using h.symm
+    · simp [x] at h
+end Placement
+
+def blocks {D A B : Type} [DecidableEq D] (t : D → Table A B) : Table (D × A) (D × B) :=
+  fun r c => if r.1=c.1 then t r.1 r.2 c.2 else none
+
+theorem block_row {D A B : Type} [DecidableEq D] (t : D → Table A B) (i : D) (a : A) :
+    blocks t (i,a) = (Placement.fiber i).line (t i a) := by
+  funext ⟨j,b⟩; by_cases e : i=j <;> simp [blocks,Placement.fiber,Placement.line,e,eq_comm]
+
+theorem block_col {D A B : Type} [DecidableEq D] (t : D → Table A B) (i : D) (b : B) :
+    Completion.flip (blocks t) (i,b) = (Placement.fiber i).line (Completion.flip (t i) b) := by
+  funext ⟨j,a⟩; by_cases e : j=i <;> simp [blocks,Completion.flip,Placement.fiber,Placement.line,e]
+
+theorem cert_blocks {D A B : Type} [DecidableEq D] (t : D → Table A B) (F : D × A → D × B → Fin 3) :
+    cert (blocks t) F ↔ ∀ i,cert (t i) (fun a b => F (i,a) (i,b)) := by
+  constructor
+  · rintro ⟨r,c⟩ i
+    constructor
+    · intro a
+      have h := r (i,a)
+      rw [block_row,Placement.line_fits] at h
+      exact h
+    · intro b
+      have h := c (i,b)
+      rw [block_col,Placement.line_fits] at h
+      exact h
+  · intro h
+    constructor
+    · rintro ⟨i,a⟩; rw [block_row,Placement.line_fits]; exact (h i).1 a
+    · rintro ⟨i,b⟩; rw [block_col,Placement.line_fits]; exact (h i).2 b
+
+theorem blocks_range {D A B : Type} [Fintype D] [Fintype A] [Fintype B] [DecidableEq D]
+    (t : D → Table A B) (k : ℕ) (h : ∀ i,inRange (t i) k) : inRange (blocks t) k := by
+  constructor
+  · rintro ⟨i,a⟩; rw [block_row,Placement.line_degree]; exact (h i).1 a
+  · rintro ⟨i,b⟩; rw [block_col,Placement.line_degree]; exact (h i).2 b
+
+end PathExtension.Splice
+
+namespace PathExtension.Splice
+open Completion
+
+def proper {R A : Type} (t : Table R A) (f : R → A → Fin 3) : Prop :=
+  (∀ r i j,(t r i).isSome → (t r j).isSome → f r i=f r j → i=j) ∧
+  ∀ a i j,(t i a).isSome → (t j a).isSome → f i a=f j a → i=j
+
+def fixed {R A : Type} (t : Table R A) (f : R → A → Fin 3) : Prop :=
+  ∀ r a k,t r a=some (some k) → f r a=k
+
+theorem cert_parts {R A : Type} (t : Table R A) (f : R → A → Fin 3) :
+    cert t f ↔ proper t f ∧ fixed t f :=
+  ⟨fun h => ⟨⟨fun r => (h.1 r).1,fun a => (h.2 a).1⟩,fun r => (h.1 r).2⟩,
+   fun h => ⟨fun r => ⟨h.1.1 r,h.2 r⟩,fun a => ⟨h.1.2 a,fun r => h.2 r a⟩⟩⟩
+
+def paint {R A : Type} [DecidableEq A] (t : Table R A) (port : R → Option A) (s : R → Fin 3) :
+    Table R A := fun r a => if port r=some a then some (some (s r)) else t r a
+
+theorem cert_paint {R A : Type} [DecidableEq A] (t : Table R A) (port : R → Option A)
+    (s : R → Fin 3) (free : ∀ r a,port r=some a → t r a=some none) (f : R → A → Fin 3) :
+    cert (paint t port s) f ↔ cert t f ∧ ∀ r a,port r=some a → f r a=s r := by
+  have same (r a) : ((paint t port s) r a).isSome=(t r a).isSome := by
+    by_cases h : port r=some a <;> simp [paint,h,free]
+  have pr : proper (paint t port s) f ↔ proper t f := by simp only [proper,same]
+  rw [cert_parts,cert_parts,pr]
+  constructor
+  · rintro ⟨h,fix⟩
+    refine ⟨⟨h,?_⟩,fun r a eq => fix r a _ (by simp [paint,eq])⟩
+    intro r a k eq
+    by_cases e : port r=some a
+    · rw [free _ _ e] at eq
+      cases eq
+    · exact fix r a k (by simpa [paint,e] using eq)
+  · rintro ⟨⟨h,fix⟩,value⟩
+    refine ⟨h,?_⟩
+    intro r a k eq
+    by_cases e : port r=some a
+    · exact (value _ _ e).trans (by simpa [paint,e] using eq)
+    · exact fix r a k (by simpa [paint,e] using eq)
+
+def leaves {R A : Type} [DecidableEq A] (port : R → Option A) (s : R → Fin 3) : Table R A :=
+  fun r a => if port r=some a then some (some (s r)) else none
+
+theorem leaves_mem {R A : Type} [DecidableEq A] (port : R → Option A) (s : R → Fin 3) (r a) :
+    ((leaves port s) r a).isSome=true ↔ port r=some a := by by_cases h : port r=some a <;> simp [leaves,h]
+
+theorem cert_leaves {R A : Type} [DecidableEq A] (port : R → Option A) (s : R → Fin 3)
+    (unique : ∀ i j a,port i=some a → port j=some a → i=j) (f : R → A → Fin 3) :
+    cert (leaves port s) f ↔ ∀ r a,port r=some a → f r a=s r := by
+  rw [cert_parts]
+  constructor
+  · rintro ⟨_,h⟩ r a eq
+    exact h r a _ (by simp [leaves,eq])
+  · intro h
+    refine ⟨⟨?_,?_⟩,?_⟩
+    · intro r i j hi hj _
+      exact Option.some.inj (((leaves_mem port s r i).mp hi).symm.trans ((leaves_mem port s r j).mp hj))
+    · intro a i j hi hj _
+      exact unique i j a ((leaves_mem port s i a).mp hi) ((leaves_mem port s j a).mp hj)
+    · intro r a k eq
+      by_cases e : port r=some a
+      · exact (h _ _ e).trans (by simpa [leaves,e] using eq)
+      · simp [leaves,e] at eq
+
+def avoids {R A B : Type} (t : Table R B) (port : R → Option A) (s : R → Fin 3) (g : R → B → Fin 3) :=
+  ∀ r a,port r=some a → ∀ b,(t r b).isSome → g r b≠s r
+
+theorem leaves_iff {R A B : Type} [DecidableEq A] (t : Table R B) (port : R → Option A) (s : R → Fin 3)
+    (uniq : ∀ i j a,port i=some a → port j=some a → i=j) :
+    feasible (join t (leaves port s)) ↔ ∃ g,cert t g ∧ avoids t port s g := by
+  rw [join_feasible]
+  constructor
+  · rintro ⟨g,f,ht,hl,dis⟩
+    refine ⟨g,ht,?_⟩
+    intro r a h b hb
+    rw [← (cert_leaves port s uniq f).mp hl r a h]
+    exact dis r b a hb ((leaves_mem port s r a).mpr h)
+  · rintro ⟨g,ht,av⟩
+    refine ⟨g,fun r _ => s r,ht,(cert_leaves port s uniq _).mpr (fun _ _ _ => rfl),?_⟩
+    intro r b a hb ha
+    exact av r a ((leaves_mem port s r a).mp ha) b hb
+end PathExtension.Splice
+
+namespace PathExtension
+open Completion Splice Variable Clause
+
+namespace Clause
+
+def terminal : Fin 9 → Option (Fin 3) := ![none,some 0,some 1,some 2,none,none,none,none,none]
+def rowOf : Fin 3 → Fin 9 := ![1,2,3]
+
+theorem terminal_exact (i : Fin 9) (j : Fin 3) : terminal i=some j ↔ i=rowOf j := by
+  fin_cases i <;> fin_cases j <;> decide
+
+def core : Table (Fin 9) (Fin 6) := fun r c => table (slots 0 0 0) r (c.castAdd 3)
+
+theorem core_range : inRange core 0 := by unfold inRange Completion.flip deg; decide
+
+theorem core_port_degree (j : Fin 3) : deg (core (rowOf j))=2 := by fin_cases j <;> decide
+
+theorem restored (s : Fin 9 → Fin 3) :
+    join core (leaves terminal s) =
+    pull (Equiv.refl _) finSumFinEquiv (table (slots (s 1) (s 2) (s 3))) := by
+  funext i j
+  rcases j with z|z
+  · fin_cases i <;> fin_cases z <;> rfl
+  · fin_cases i <;> fin_cases z <;> rfl
+
+theorem core_signals (s : Fin 9 → Fin 3) (x y z : Bool)
+    (h₁ : s 1=shade x) (h₂ : s 2=shade y) (h₃ : s 3=shade z) :
+    (∃ g,cert core g ∧ avoids core terminal s g) ↔ nae x y z=true := by
+  have uniq (i j : Fin 9) (a : Fin 3) (hi : terminal i=some a) (hj : terminal j=some a) : i=j :=
+    ((terminal_exact _ _).mp hi).trans ((terminal_exact _ _).mp hj).symm
+  rw [← leaves_iff core terminal s uniq,restored,pull_iff,h₁,h₂,h₃,clause_feasible]
+end Clause
+
+namespace Variable
+open Tag
+
+def varPort {k} : Node k → Option (Node k)
+  | (pos,i) => some (pos,i)
+  | (neg,i) => some (neg,i)
+  | _ => none
+
+def raw {k} : Table (Node k) (Node k) := fun r a =>
+  if varPort r=some a then some none else variableTable (fun _ => 0) (fun _ => 0) r a
+
+theorem raw_free {k} (r a : Node k) (h : varPort r=some a) : raw r a=some none := by simp [raw,h]
+
+theorem raw_marked {k} (r a : Node k) (h : varPort r=some a) (j : Node k) : (raw r j).isSome=true ↔ j=a := by
+  obtain ⟨t,i⟩ := r
+  cases t with
+  | red | green => cases h
+  | pos =>
+    change some (pos,i)=some a at h
+    cases h
+    simp only [raw,varPort,pos_row,single,Option.some.injEq]
+    by_cases e : j=(pos,i) <;> simp [e,eq_comm]
+  | neg =>
+    change some (neg,i)=some a at h
+    cases h
+    simp only [raw,varPort,neg_row,single,Option.some.injEq]
+    by_cases e : j=(neg,i) <;> simp [e,eq_comm]
+
+theorem raw_paint {k} (s : Node k → Fin 3) :
+    Splice.paint raw varPort s = variableTable (fun i => s (pos,i)) (fun i => s (neg,i)) := by
+  funext ⟨t,i⟩ ⟨u,j⟩
+  cases t <;> cases u <;> simp [Splice.paint,raw,varPort,variableTable,single,eq_comm] <;>
+    split <;> simp_all
+
+theorem raw_signals {k} (s : Node k → Fin 3) :
+    (∃ f,cert raw f ∧ ∀ r a,varPort r=some a → f r a=s r) ↔
+      ∃ v : Bool,∀ i,s (pos,i)=shade v ∧ s (neg,i)=shade (!v) := by
+  rw [← variable_feasible,← raw_paint s]
+  exact exists_congr (fun f => (cert_paint raw varPort s raw_free f).symm)
+
+theorem raw_support {k} (r a : Node k) :
+    (raw r a).isSome=(variableTable (fun _ => 0) (fun _ => 0) r a).isSome := by
+  obtain ⟨t,i⟩ := r
+  obtain ⟨u,j⟩ := a
+  cases t <;> cases u <;> simp [raw,varPort,variableTable,single,eq_comm] <;> split <;> simp_all
+
+theorem raw_range (k : ℕ) : inRange (@raw k) 0 := by
+  have h := @variable_subcubic k (fun _ => 0) (fun _ => 0)
+  have equal {D : Type} [Fintype D] (r u : D → Cell) (same : ∀ i,(r i).isSome=(u i).isSome) : deg r=deg u := by
+    apply congrArg Finset.card
+    ext i; simp only [support,Finset.mem_filter,Finset.mem_univ,true_and,same]
+  exact ⟨fun r => (equal _ _ (raw_support r)).symm ▸ h.1 r,
+    fun a => (equal _ _ (fun r => raw_support r a)).symm ▸ h.2 a⟩
+
+theorem raw_port_degree {k} (r a : Node k) (h : varPort r=some a) : deg (raw r)=1 := by
+  have eq : support (raw r)={a} := by
+    ext j
+    simpa only [support,Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_singleton] using raw_marked r a h j
+  rw [deg,eq,Finset.card_singleton]
+end Variable
+end PathExtension
+
+namespace PathExtension.Splice.Placement
+open Completion
+
+def enumerated {A R : Type} [DecidableEq R] (put : A → R) (inj : Function.Injective put)
+    (xs : List A) (all : ∀ a,a∈xs) : Placement A R where
+  put := put
+  get r := xs.find? (fun a => decide (put a=r))
+  get_put a := by
+    have ok : (xs.find? (fun b => decide (put b=put a))).isSome := List.find?_isSome.mpr ⟨a,all a,by simp⟩
+    cases e : xs.find? (fun b => decide (put b=put a)) with
+    | none => simp [e] at ok
+    | some b =>
+      have eq : put b=put a := by simpa using List.find?_some e
+      rw [inj eq]
+  put_get := by intro r a e; simpa using List.find?_some e
+
+def left {A B : Type} : Placement A (A ⊕ B) where
+  put := Sum.inl
+  get := Sum.elim some (fun _ => none)
+  get_put _ := rfl
+  put_get := by
+    rintro (a|b) c h
+    · cases h; rfl
+    · cases h
+
+def extend {A R B : Type} (p : Placement A R) (f : A → B → Fin 3) (r : R) (b : B) : Fin 3 :=
+  (p.get r).elim 0 (fun a => f a b)
+
+theorem extend_at {A R B : Type} (p : Placement A R) (f : A → B → Fin 3) (a : A) :
+    p.extend f (p.put a)=f a := by funext b; simp [extend,p.get_put]
+
+theorem rows_none {A R B : Type} (p : Placement A R) (t : Table A B) (r : R) (h : p.get r=none) :
+    p.rows t r = fun _ => none := by funext b; simp [rows,line,h]
+
+theorem range_rows {A R B : Type} [Fintype A] [Fintype R] [Fintype B] (p : Placement A R)
+    (t : Table A B) (h : inRange t 0) : inRange (p.rows t) 0 := by
+  constructor
+  · intro r
+    cases q : p.get r with
+    | none => rw [p.rows_none t r q]; simp [deg,support]
+    | some a => rw [← p.put_get _ _ q,p.rows_at]; exact h.1 a
+  · intro b
+    change 0 ≤ deg (p.line (Completion.flip t b)) ∧ deg (p.line (Completion.flip t b)) ≤ 3
+    rw [line_degree]; exact h.2 b
+end PathExtension.Splice.Placement
+
+namespace PathExtension.Formula
+open Completion Splice Variable Clause
+open Variable.Tag
+
+/-- A signed literal uses the positive port when its second field is true. -/
+abbrev Instance (v m : ℕ) := Fin m → Fin 3 → Fin v × Bool
+abbrev VRow (v m : ℕ) := Fin v × Variable.Node (m*3)
+abbrev CRow (m : ℕ) := Fin m × Fin 9
+abbrev Row (v m : ℕ) := VRow v m ⊕ CRow m
+
+def slot {m : ℕ} (c : Fin m) (j : Fin 3) : Fin (m*3+1) := (finProdFinEquiv (c,j)).castSucc
+
+theorem slot_inj {m : ℕ} {c d : Fin m} {i j : Fin 3} (h : slot c i=slot d j) : (c,i)=(d,j) :=
+  finProdFinEquiv.injective (Fin.castSucc_injective _ h)
+
+def signTag (b : Bool) : Tag := if b then pos else neg
+
+def occurrence {v m} (φ : Instance v m) (c : Fin m) (j : Fin 3) : VRow v m :=
+  ((φ c j).1,signTag (φ c j).2,slot c j)
+
+theorem occurrence_inj {v m} (φ : Instance v m) {c d : Fin m} {i j : Fin 3}
+    (eq : occurrence φ c i=occurrence φ d j) : (c,i)=(d,j) :=
+  slot_inj (congrArg (fun r : VRow v m => r.2.2) eq)
+
+def placeClause {v m} (φ : Instance v m) (r : CRow m) : Row v m :=
+  match terminal r.2 with
+  | some j => .inl (occurrence φ r.1 j)
+  | none => .inr r
+
+theorem place_port {v m} (φ : Instance v m) (c : Fin m) (j : Fin 3) :
+    placeClause φ (c,rowOf j) = .inl (occurrence φ c j) := by
+  simp [placeClause,(terminal_exact (rowOf j) j).mpr rfl]
+
+theorem place_inj {v m} (φ : Instance v m) : Function.Injective (placeClause φ) := by
+  rintro ⟨c,r⟩ ⟨d,s⟩ h
+  cases e : terminal r with
+  | none =>
+    cases q : terminal s with
+    | none => simpa [placeClause,e,q] using h
+    | some j => simp [placeClause,e,q] at h
+  | some i =>
+    cases q : terminal s with
+    | none => simp [placeClause,e,q] at h
+    | some j =>
+      have eq : occurrence φ c i = occurrence φ d j := Sum.inl.inj (by simpa only [placeClause,e,q] using h)
+      have same := occurrence_inj φ eq
+      cases (Prod.mk.inj same).1
+      cases (Prod.mk.inj same).2
+      exact Prod.ext rfl (((terminal_exact _ _).mp e).trans ((terminal_exact _ _).mp q).symm)
+
+def cPlace {v m} (φ : Instance v m) : Placement (CRow m) (Row v m) :=
+  Placement.enumerated (placeClause φ) (place_inj φ) ((List.finRange m).product (List.finRange 9))
+    (fun a => by obtain ⟨i,j⟩ := a; simp)
+
+def leftBoard (v m : ℕ) : Table (Row v m) (VRow v m) :=
+  Placement.left.rows (Splice.blocks (fun _ : Fin v => @Variable.raw (m*3)))
+
+def rightBoard {v m} (φ : Instance v m) : Table (Row v m) (Fin m × Fin 6) :=
+  (cPlace φ).rows (Splice.blocks (fun _ : Fin m => core))
+
+def board {v m} (φ : Instance v m) := join (leftBoard v m) (rightBoard φ)
+
+def port {v m} : Row v m → Option (VRow v m)
+  | .inl (i,a) => (varPort a).map (fun b => (i,b))
+  | .inr _ => none
+
+def value (assignment : Fin v → Bool) (literal : Fin v × Bool) : Bool :=
+  if literal.2 then assignment literal.1 else !(assignment literal.1)
+
+def satisfies {v m} (φ : Instance v m) (α : Fin v → Bool) : Prop :=
+  ∀ c,nae (value α (φ c 0)) (value α (φ c 1)) (value α (φ c 2))=true
+end PathExtension.Formula
+
+namespace PathExtension.Formula
+open Completion Splice Variable Clause
+open Variable.Tag
+
+theorem left_at {v m} (a : VRow v m) : leftBoard v m (.inl a)=Splice.blocks (fun _ => @Variable.raw (m*3)) a :=
+  Placement.left.rows_at _ a
+
+theorem left_empty {v m} (a : CRow m) : leftBoard v m (.inr a)=fun _ => none :=
+  Placement.left.rows_none _ _ rfl
+
+theorem right_at {v m} (φ : Instance v m) (a : CRow m) :
+    rightBoard φ (placeClause φ a)=Splice.blocks (fun _ => core) a := (cPlace φ).rows_at _ a
+
+theorem marked_occurrence {v m} (φ : Instance v m) (c : Fin m) (j : Fin 3) :
+    port (.inl (occurrence φ c j))=some (occurrence φ c j) := by
+  rcases e : φ c j with ⟨i,b⟩
+  cases b <;> simp [occurrence,e,port,signTag,varPort]
+
+theorem no_private {v m} (φ : Instance v m) (a : VRow v m) (h : port (.inl a)=none) :
+    (cPlace φ).get (.inl a)=none := by
+  cases q : (cPlace φ).get (.inl a) with
+  | none => rfl
+  | some z =>
+    have eq : placeClause φ z = .inl a := (cPlace φ).put_get _ _ q
+    cases e : terminal z.2 with
+    | none => simp [placeClause,e] at eq
+    | some j =>
+      have same : occurrence φ z.1 j=a := by simpa [placeClause,e] using eq
+      rw [← same,marked_occurrence] at h
+      cases h
+
+theorem valid_ports {v m} (φ : Instance v m) : ports (leftBoard v m) (rightBoard φ) port := by
+  constructor
+  · rintro (⟨i,r⟩|r) a hr ⟨l,j⟩
+    · cases e : varPort r with
+      | none => simp [port,e] at hr
+      | some b =>
+        have eq : (i,b)=a := Option.some.inj (by simpa [port,e] using hr)
+        subst a
+        rw [left_at]
+        by_cases il : i=l
+        · subst l; simpa [Splice.blocks] using raw_marked r b e j
+        · simp [Splice.blocks,il,Ne.symm il]
+    · cases hr
+  · rintro (r|r) hr
+    · right
+      have h := (cPlace φ).rows_none (Splice.blocks (fun _ : Fin m => core)) _ (no_private φ r hr)
+      intro b; rw [show rightBoard φ (.inl r)=_ from h]
+      rfl
+    · left; intro a; rw [left_empty]; rfl
+
+def controls {v m} (s : Row v m → Fin 3) : Prop :=
+  ∀ i : Fin v,∃ b : Bool,∀ j : Fin (m*3+1),s (.inl (i,pos,j))=shade b ∧ s (.inl (i,neg,j))=shade (!b)
+
+theorem left_cert {v m} (f : Row v m → VRow v m → Fin 3) :
+    cert (leftBoard v m) f ↔ ∀ i : Fin v,cert (@Variable.raw (m*3)) (fun a b => f (.inl (i,a)) (i,b)) := by
+  rw [leftBoard,Placement.cert_rows,cert_blocks]; rfl
+
+theorem left_signals {v m} (s : Row v m → Fin 3) :
+    (∃ f,cert (leftBoard v m) f ∧ ∀ r a,port r=some a → f r a=s r) ↔ controls s := by
+  constructor
+  · rintro ⟨f,cf,eq⟩ i
+    apply (raw_signals (fun a => s (.inl (i,a)))).mp
+    exact ⟨_,(left_cert f).mp cf i,fun r a h => eq (.inl (i,r)) (i,a) (by simp [port,h])⟩
+  · intro h
+    have each (i : Fin v) := (raw_signals (fun a => s (.inl (i,a)))).mpr (h i)
+    choose f cf eq using each
+    let F : Row v m → VRow v m → Fin 3 := Sum.elim (fun r c => f r.1 r.2 c.2) (fun _ _ => 0)
+    refine ⟨F,(left_cert F).mpr cf,?_⟩
+    rintro (⟨i,r⟩|r) a hr
+    · cases e : varPort r with
+      | none => simp [port,e] at hr
+      | some b =>
+        have same : (i,b)=a := Option.some.inj (by simpa [port,e] using hr)
+        subst a; exact eq i r b e
+    · cases hr
+
+def permitsClauses {v m} (φ : Instance v m) (s : Row v m → Fin 3) : Prop :=
+  ∀ c,∃ g,cert core g ∧ avoids core terminal (fun r => s (placeClause φ (c,r))) g
+
+theorem right_cert {v m} (φ : Instance v m) (f : Row v m → Fin m × Fin 6 → Fin 3) :
+    cert (rightBoard φ) f ↔ ∀ c : Fin m,cert core (fun r a => f (placeClause φ (c,r)) (c,a)) := by
+  rw [rightBoard,Placement.cert_rows,cert_blocks]; rfl
+
+theorem right_signals {v m} (φ : Instance v m) (s : Row v m → Fin 3) :
+    (∃ g,cert (rightBoard φ) g ∧ avoids (rightBoard φ) port s g) ↔ permitsClauses φ s := by
+  constructor
+  · rintro ⟨f,cf,av⟩ c
+    refine ⟨_,(right_cert φ f).mp cf c,?_⟩
+    intro r j h b hb
+    have eq := (terminal_exact r j).mp h
+    subst r
+    apply av _ (occurrence φ c j) (by rw [place_port,marked_occurrence]) (c,b)
+    rw [right_at]; simpa [Splice.blocks] using hb
+  · intro h
+    choose f cf av using h
+    let F := (cPlace φ).extend (fun (r : CRow m) (a : Fin m × Fin 6) => f r.1 r.2 a.2)
+    have atRow (z : CRow m) : F (placeClause φ z)=fun a => f z.1 z.2 a.2 := (cPlace φ).extend_at _ z
+    refine ⟨F,(right_cert φ F).mpr (fun c => by simpa only [atRow] using cf c),?_⟩
+    intro r a hp ⟨d,b⟩ hb
+    cases q : (cPlace φ).get r with
+    | none =>
+      have empty := (cPlace φ).rows_none (Splice.blocks (fun _ : Fin m => core)) r q
+      change ((rightBoard φ r) (d,b)).isSome=true at hb
+      rw [show rightBoard φ r=_ from empty] at hb
+      cases hb
+    | some z =>
+      obtain ⟨c,i⟩ := z
+      have eq : placeClause φ (c,i)=r := (cPlace φ).put_get _ _ q
+      subst r
+      rw [right_at] at hb
+      by_cases cd : c=d
+      · subst d
+        have present : (core i b).isSome := by simpa [Splice.blocks] using hb
+        cases e : terminal i with
+        | none => simp [placeClause,e,port] at hp
+        | some j =>
+          rw [atRow]
+          exact av c i j e b present
+      · simp [Splice.blocks,cd] at hb
+
+theorem board_signals {v m} (φ : Instance v m) :
+    feasible (board φ) ↔ ∃ s,controls s ∧ permitsClauses φ s := by
+  rw [board,join_signals _ _ _ (valid_ports φ)]
+  exact exists_congr (fun s => and_congr (left_signals s) (right_signals φ s))
+end PathExtension.Formula
+
+namespace PathExtension.Formula
+open Completion Splice Variable Clause OMA.S_mo_267038
+open Variable.Tag
+
+theorem at_literal {v m} (φ : Instance v m) (s : Row v m → Fin 3) (α : Fin v → Bool)
+    (h : ∀ i j,s (.inl (i,pos,j))=shade (α i) ∧ s (.inl (i,neg,j))=shade (!(α i)))
+    (c : Fin m) (j : Fin 3) : s (placeClause φ (c,rowOf j))=shade (value α (φ c j)) := by
+  rw [place_port]
+  rcases e : φ c j with ⟨i,b⟩
+  cases b
+  · simpa [occurrence,e,signTag,value] using (h i (slot c j)).2
+  · simpa [occurrence,e,signTag,value] using (h i (slot c j)).1
+
+theorem clauses_iff {v m} (φ : Instance v m) (s : Row v m → Fin 3) (α : Fin v → Bool)
+    (h : ∀ i j,s (.inl (i,pos,j))=shade (α i) ∧ s (.inl (i,neg,j))=shade (!(α i))) :
+    permitsClauses φ s ↔ satisfies φ α := by
+  apply forall_congr'
+  intro c
+  exact core_signals _ _ _ _ (at_literal φ s α h c 0) (at_literal φ s α h c 1) (at_literal φ s α h c 2)
+
+def assignmentSignals {v m} (α : Fin v → Bool) : Row v m → Fin 3
+  | .inl (i,pos,_) => shade (α i)
+  | .inl (i,neg,_) => shade (!(α i))
+  | _ => 0
+
+theorem board_iff {v m} (φ : Instance v m) : feasible (board φ) ↔ ∃ α,satisfies φ α := by
+  rw [board_signals]
+  constructor
+  · rintro ⟨s,control,clauses⟩
+    choose α vals using control
+    exact ⟨α,(clauses_iff φ s α vals).mp clauses⟩
+  · rintro ⟨α,h⟩
+    let s : Row v m → Fin 3 := assignmentSignals α
+    have vals (i : Fin v) (j : Fin (m*3+1)) : s (.inl (i,pos,j))=shade (α i) ∧ s (.inl (i,neg,j))=shade (!(α i)) := ⟨rfl,rfl⟩
+    exact ⟨s,fun i => ⟨α i,vals i⟩,(clauses_iff φ s α vals).mpr h⟩
+
+theorem board_range {v m} (φ : Instance v m) : inRange (board φ) 0 := by
+  have hl : inRange (leftBoard v m) 0 :=
+    Placement.left.range_rows _ (blocks_range _ 0 (fun _ => raw_range _))
+  have hr : inRange (rightBoard φ) 0 :=
+    (cPlace φ).range_rows _ (blocks_range _ 0 (fun _ => core_range))
+  apply join_range _ _ hl hr
+  intro r
+  cases q : (cPlace φ).get r with
+  | none =>
+    have empty : rightBoard φ r=fun _ => none := (cPlace φ).rows_none _ _ q
+    simpa [empty,deg,support] using (hl.1 r).2
+  | some z =>
+    obtain ⟨c,i⟩ := z
+    have eq : placeClause φ (c,i)=r := (cPlace φ).put_get _ _ q
+    subst r
+    rw [right_at,block_row,Placement.line_degree]
+    cases e : terminal i with
+    | none =>
+      have p : placeClause φ (c,i)=.inr (c,i) := by simp [placeClause,e]
+      rw [p,left_empty]
+      simpa [deg,support] using (core_range.1 i).2
+    | some j =>
+      have same := (terminal_exact _ _).mp e
+      subst i
+      rw [place_port,left_at,block_row,Placement.line_degree,core_port_degree]
+      have mark : varPort (occurrence φ c j).2=some (occurrence φ c j).2 := by
+        rcases e : φ c j with ⟨a,b⟩
+        cases b <;> simp [occurrence,e,signTag,varPort]
+      rw [raw_port_degree _ _ mark]
+
+def varIndex (v m : ℕ) : VRow v m ≃ Fin (v*(4*(m*3+1))) :=
+  ((Equiv.refl (Fin v)).prodCongr (nodeIndex (m*3))).trans finProdFinEquiv
+
+def rowIndex (v m : ℕ) : Row v m ≃ Fin (v*(4*(m*3+1))+m*9) :=
+  ((varIndex v m).sumCongr finProdFinEquiv).trans finSumFinEquiv
+
+def colIndex (v m : ℕ) : (VRow v m ⊕ (Fin m × Fin 6)) ≃ Fin (v*(4*(m*3+1))+m*6) :=
+  ((varIndex v m).sumCongr finProdFinEquiv).trans finSumFinEquiv
+
+def graphWord {v m} (φ : Instance v m) :=
+  reduceWord (cubeWord (pull (rowIndex v m).symm (colIndex v m).symm (board φ)))
+
+theorem graph_recognition {v m} (φ : Instance v m) : Recognition (graphWord φ) ↔ ∃ α,satisfies φ α := by
+  rw [graphWord,target_iff _ (pull_range _ _ _ _ (board_range φ)),pull_iff,board_iff]
+
+theorem graph_promised {v m} (φ : Instance v m) : promised (graphWord φ) := by
+  exact target_promised _
+def sideSum (v m : ℕ) := 8*v*(3*m+1)+15*m
+
+theorem graph_length {v m} (φ : Instance v m) :
+    (graphWord φ).length ≤ 487+214*(4*sideSum v m+1+48*(sideSum v m)^2) := by
+  let t := pull (rowIndex v m).symm (colIndex v m).symm (board φ)
+  have result := (reduce_target (cubeWord t)).2
+  rw [cube_length] at result
+  have eq : v*(4*(m*3+1))+m*9+(v*(4*(m*3+1))+m*6)=sideSum v m := by unfold sideSum; ring
+  rw [eq] at result
+  exact result
+end PathExtension.Formula
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source
