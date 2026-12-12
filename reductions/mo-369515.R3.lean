@@ -18,6 +18,9 @@ a two-neighbor recursion. Iteration gives exact ballot-number multiplicities
 and a union formula for the irreducible factors, with no size restriction.
 The multiplicity of 2 in even ranks is proved to be the Catalan number,
 and the corresponding odd-rank Catalan lower bound for 3 is unconditional.
+The odd-rank equality is equivalent to avoiding 3 in degrees 4a+1 with a>0,
+where only reversal-symmetric eigenvectors can occur. In particular H2 alone
+implies the odd-rank equality.
 
 The reduction isolates factorization of one (d+1)-square rational matrix
 and collisions between two such matrices. It includes the base degrees
@@ -1041,6 +1044,593 @@ theorem multiplicity_three_lower (n : ℕ) :
       (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr (show n < 2*n+1+1 by omega)))
   rw [show 2*n+1+1-2*n = 2 by omega, hr, ballot_odd, mul_one]
 
+/- The odd-rank obstruction. Split a 3-eigenvector by reversal, then by
+   even and odd coefficients. Working modulo 2 and retaining one further
+   binary digit on odd rows excludes the entire antisymmetric summand and
+   all degrees 3 modulo 4. This narrows Question 3 unconditionally.
+   SRestia's desk note 974375 announced these restrictions. -/
+lemma primitive_vector {ι : Type} [Fintype ι] (v : ι → ℚ) (hv : v ≠ 0) :
+    ∃ (c : ℚ) (z : ι → ℤ), (∀ i, (z i : ℚ) = c * v i) ∧
+      (fun i => (z i : ZMod 2)) ≠ 0 := by
+  classical
+  obtain ⟨i,hi⟩ : ∃ i, v i ≠ 0 := by
+    by_contra! h
+    exact hv (funext h)
+  let P := fun n : ℕ => ∃ (c : ℚ) (z : ι → ℤ),
+    (∀ j, (z j : ℚ) = c * v j) ∧ z i ≠ 0 ∧ (z i).natAbs = n
+  have he : ∃ n, P n := by
+    let D := ∏ j, (v j).den
+    have hD : D ≠ 0 := Finset.prod_ne_zero_iff.mpr (fun j _ => (v j).den_ne_zero)
+    have hz (j : ι) : ∃ x : ℤ, (x : ℚ) = (D : ℚ) * v j := by
+      have h : (v j).den ∣ D := Finset.dvd_prod_of_mem (fun j => (v j).den) (Finset.mem_univ j)
+      obtain ⟨a,ha⟩ := h
+      refine ⟨(a : ℤ) * (v j).num,?_⟩
+      rw [ha, Nat.cast_mul, Int.cast_mul, Int.cast_natCast, ← Rat.den_mul_eq_num]
+      ring
+    choose z hz using hz
+    refine ⟨(z i).natAbs, D, z, hz, ?_, rfl⟩
+    intro h
+    have hn := hz i
+    rw [h, Int.cast_zero] at hn
+    exact mul_ne_zero (Nat.cast_ne_zero.mpr hD) hi hn.symm
+  obtain ⟨c,z,hz,hi',hm⟩ := Nat.find_spec he
+  refine ⟨c,z,hz,?_⟩
+  intro h
+  have hs (j : ι) : ∃ a : ℤ, z j = 2 * a := by
+    have hzero : (z j : ZMod 2) = 0 := congrFun h j
+    simpa [dvd_def] using (ZMod.intCast_zmod_eq_zero_iff_dvd (z j) 2).mp hzero
+  choose y hy using hs
+  have hiy : y i ≠ 0 := fun g => hi' (by simp [hy,g])
+  have hmin : Nat.find he ≤ (y i).natAbs := by
+    apply Nat.find_min' he
+    refine ⟨c/2,y,?_,hiy,rfl⟩
+    intro j
+    have t := hz j
+    rw [hy j, Int.cast_mul, Int.cast_ofNat] at t
+    linarith
+  rw [hy i, Int.natAbs_mul, show (2:ℤ).natAbs = 2 by rfl] at hm
+  have hpos := Int.natAbs_pos.mpr hiy
+  omega
+
+section Double
+variable {m : ℕ}
+  (e o : Fin (m+1) → Fin (2*m+1+1))
+  (he : ∀ i, (e i).val = 2*i.val)
+  (ho : ∀ i, (o i).val = 2*i.val+1)
+
+include he ho in
+lemma double_rev (i : Fin (m+1)) :
+    (e i).rev = o i.rev ∧ (o i).rev = e i.rev := by
+  constructor <;> apply Fin.ext <;> simp only [he,ho,Fin.val_rev] <;> omega
+
+include he ho in
+lemma double_exhaust (x : Fin (2*m+1+1)) : (∃ i, x = e i) ∨ (∃ i, x = o i) := by
+  let k : Fin (m+1) := ⟨x.val/2,by omega⟩
+  by_cases hx : x.val % 2 = 0
+  · left
+    exact ⟨k, Fin.ext (by rw [he]; dsimp [k]; omega)⟩
+  · right
+    exact ⟨k, Fin.ext (by rw [ho]; dsimp [k]; omega)⟩
+
+include he ho in
+lemma double_sum {R : Type} [AddCommMonoid R] (f : Fin (2*m+1+1) → R) :
+    ∑ i, f i = (∑ i, f (e i)) + ∑ i, f (o i) := by
+  let g := Sum.elim e o
+  have hi : Function.Injective g := by
+    rintro (i|i) (j|j) h <;> have h' := congrArg Fin.val h <;>
+      simp only [g, Sum.elim_inl, Sum.elim_inr, he, ho] at h'
+    · exact congrArg Sum.inl (Fin.ext (by omega))
+    · omega
+    · omega
+    · exact congrArg Sum.inr (Fin.ext (by omega))
+  have hs : Function.Surjective g := by
+    intro x
+    rcases double_exhaust e o he ho x with ⟨i,rfl⟩|⟨i,rfl⟩
+    · exact ⟨Sum.inl i,rfl⟩
+    · exact ⟨Sum.inr i,rfl⟩
+  rw [← Equiv.sum_comp (Equiv.ofBijective g ⟨hi,hs⟩) f, Fintype.sum_sum_type]
+  rfl
+
+end Double
+
+lemma lucas_two (n k : ℕ) :
+    (((2*n).choose (2*k) : ℕ) : ZMod 2) = (n.choose k : ZMod 2) ∧
+    (((2*n+1).choose (2*k) : ℕ) : ZMod 2) = (n.choose k : ZMod 2) ∧
+    (((2*n).choose (2*k+1) : ℕ) : ZMod 2) = 0 ∧
+    (((2*n+1).choose (2*k+1) : ℕ) : ZMod 2) = (n.choose k : ZMod 2) := by
+  have aux (a b : ℕ) :=
+    (ZMod.natCast_eq_natCast_iff _ _ 2).mpr
+      (Choose.choose_modEq_choose_mod_mul_choose_div_nat (n := a) (k := b))
+  rw [aux (2*n) (2*k), aux (2*n+1) (2*k), aux (2*n) (2*k+1),
+    aux (2*n+1) (2*k+1)]
+  simp [show (2*n+1)/2 = n by omega, show (2*k+1)/2 = k by omega]
+
+/-- Divide the odd Pascal row after multiplying by its odd index.
+    This retains the bit that would disappear under direct reduction modulo two. -/
+lemma odd_choose (j i : ℕ) :
+    ((2*i+1 : ℤ) * ((2*j).choose (2*i+1) : ℤ)) =
+      2 * ((j:ℤ)-i) * ((2*j).choose (2*i) : ℤ) := by
+  by_cases h : i ≤ j
+  · have ht : (((2*j).choose (2*i+1) : ℤ) * (↑(2*i+1) : ℤ)) =
+        ((2*j).choose (2*i) : ℤ) * ((↑(2*j-2*i) : ℤ)) := by
+      exact_mod_cast Nat.choose_succ_right_eq (2*j) (2*i)
+    rw [Nat.cast_sub (by omega)] at ht
+    push_cast at ht
+    linear_combination ht
+  · rw [Nat.choose_eq_zero_of_lt (show 2*j < 2*i+1 by omega),
+      Nat.choose_eq_zero_of_lt (show 2*j < 2*i by omega)]
+    simp
+
+lemma modtwo_matrix_eq {ι : Type} [Fintype ι] [DecidableEq ι]
+    {A B : Matrix ι ι ℤ}
+    (h : (Int.castRingHom ℚ).mapMatrix A = (Int.castRingHom ℚ).mapMatrix B) :
+    (Int.castRingHom (ZMod 2)).mapMatrix A = (Int.castRingHom (ZMod 2)).mapMatrix B := by
+  have h' : A = B := by
+    ext i j
+    exact Rat.intCast_injective (congrFun (congrFun h i) j)
+  rw [h']
+
+section Braid
+variable {m : ℕ}
+  (H R : Matrix (Fin (m+1)) (Fin (m+1)) (ZMod 2))
+  (hH : ∀ i j, H i j = (j.val.choose i.val : ZMod 2))
+  (hR : ∀ i j, R i j = if i = j.rev then 1 else 0)
+
+include hR in
+lemma flip_action (v : Fin (m+1) → ZMod 2) (i : Fin (m+1)) :
+    (R *ᵥ v) i = v i.rev := by
+  simp [Matrix.mulVec,dotProduct,hR,← Fin.rev_eq_iff]
+
+include hH hR in
+lemma modtwo_braid : H * H = 1 ∧ R * R = 1 ∧ H * R * H = R * H * R := by
+  let U : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => (Nat.choose j.val i.val : ℚ)
+  let D : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => (Nat.choose j.rev.val i.rev.val : ℚ)
+  let J : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => if i = j.rev then (-1 : ℚ)^j.val else 0
+  let B : Matrix (Fin (m+1)) (Fin (m+1)) ℤ := fun i j => j.val.choose i.val
+  let G : Matrix (Fin (m+1)) (Fin (m+1)) ℤ := fun i j => j.rev.val.choose i.rev.val
+  let S : Matrix (Fin (m+1)) (Fin (m+1)) ℤ := fun i j =>
+    if i = j.rev then (-1 : ℤ)^j.val else 0
+  have bq : (Int.castRingHom ℚ).mapMatrix B = U (m+1) := by
+    ext i j
+    change (B i j : ℚ) = _
+    simp [B,U]
+  have gq : (Int.castRingHom ℚ).mapMatrix G = D (m+1) := by
+    ext i j
+    change (G i j : ℚ) = _
+    simp [G,D]
+  have sq : (Int.castRingHom ℚ).mapMatrix S = J (m+1) := by
+    ext i j
+    change (S i j : ℚ) = _
+    by_cases h : i = j.rev <;> simp [h,S,J]
+  have b₂ : (Int.castRingHom (ZMod 2)).mapMatrix B = H := by
+    ext i j
+    change (B i j : ZMod 2) = _
+    simp [B,hH]
+  have s₂ : (Int.castRingHom (ZMod 2)).mapMatrix S = R := by
+    ext i j
+    change (S i j : ZMod 2) = _
+    simp [S,hR,apply_ite,CharTwo.neg_eq]
+  have g₂ : (Int.castRingHom (ZMod 2)).mapMatrix G = R * H * R := by
+    ext i j
+    rw [Matrix.mul_apply]
+    simp only [hR, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+    rw [Matrix.mul_apply]
+    change (G i j : ZMod 2) = _
+    simp [G,hH,hR,← Fin.rev_eq_iff]
+  obtain ⟨a,b,_,_⟩ := signed_relations U D J
+    (fun _ i j => if i = j.succ then 1 else 0)
+    (fun _ i j => if i = j.castSucc then 1 else 0)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) m
+  have hr : R * R = 1 := by
+    ext i j
+    rw [Matrix.mul_apply]
+    simp only [hR, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+    simp [Matrix.one_apply]
+  have ha := modtwo_matrix_eq (A := B * S * B) (B := G)
+    (by rw [map_mul,map_mul,bq,sq,gq,a])
+  have hb := modtwo_matrix_eq (A := B * S * G) (B := S)
+    (by rw [map_mul,map_mul,bq,sq,gq,b])
+  rw [map_mul,map_mul,b₂,s₂,g₂] at ha
+  rw [map_mul,map_mul,b₂,s₂,g₂] at hb
+  refine ⟨?_,hr,ha⟩
+  have hc := congrArg (fun A => A * R) hb
+  change H * R * (R * H * R) * R = R * R at hc
+  rw [Matrix.mul_assoc (H * R), Matrix.mul_assoc (R * H), hr, Matrix.mul_one,
+    ← Matrix.mul_assoc (H * R) R H, Matrix.mul_assoc H R R, hr, Matrix.mul_one] at hc
+  exact hc
+
+/- In dimension 4a+4 the twice-split congruences force the vector to vanish. -/
+include hH hR in
+lemma modtwo_rigidity (u v : Fin (m+1) → ZMod 2)
+    (a : H *ᵥ (u+v) = u)
+    (b : H *ᵥ v = v)
+    (c : H *ᵥ (R *ᵥ u) = R *ᵥ u)
+    (d : H *ᵥ (R *ᵥ v + R *ᵥ u) = R *ᵥ v + v) :
+    u = 0 ∧ v = 0 := by
+  obtain ⟨hh,rr,br⟩ := modtwo_braid H R hH hR
+  have hu : H *ᵥ u = u + v := by
+    conv_lhs => rw [← a]
+    rw [mulVec_mulVec, hh, one_mulVec]
+  have hv : H *ᵥ (R *ᵥ v) = u + R *ᵥ u := by
+    have h : H *ᵥ (R *ᵥ (H *ᵥ u)) = u := by
+      rw [mulVec_mulVec, mulVec_mulVec, br, ← mulVec_mulVec, ← mulVec_mulVec, c, mulVec_mulVec, rr, one_mulVec]
+    rw [hu, mulVec_add, mulVec_add, c] at h
+    calc
+      _ = (R *ᵥ u + H *ᵥ (R *ᵥ v)) + R *ᵥ u := by
+        rw [add_right_comm, CharTwo.add_self_eq_zero, zero_add]
+      _ = _ := by rw [h]
+  have hv' : R *ᵥ v = H *ᵥ u := by
+    rw [mulVec_add,c,hv,add_assoc,CharTwo.add_self_eq_zero,add_zero] at d
+    rw [hu,d,add_assoc,CharTwo.add_self_eq_zero,add_zero]
+  have eq : u + R *ᵥ u = u := by
+    rw [← hv, hv', mulVec_mulVec, hh, one_mulVec]
+  have hru : R *ᵥ u = 0 := add_left_cancel (eq.trans (add_zero u).symm)
+  have hzu : u = 0 := by
+    have hx := congrArg (fun x => R *ᵥ x) hru
+    change R *ᵥ (R *ᵥ u) = R *ᵥ (0 : Fin (m+1) → ZMod 2) at hx
+    rwa [mulVec_mulVec,rr,one_mulVec,mulVec_zero] at hx
+  rw [hzu,zero_add,b] at a
+  exact ⟨hzu,a⟩
+
+end Braid
+
+lemma shear_three {n : ℕ} (v : Fin (n+1) → ℚ)
+    (hv : (Matrix.of fun i k : Fin (n+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val) *ᵥ v = (3:ℚ) • v)
+    (s : ℤ) (hs : ∀ i, v i.rev = (s:ℚ) * v i)
+    (z : Fin (n+1) → ℤ) (c : ℚ) (hz : ∀ i, (z i : ℚ) = c * v i) (i : Fin (n+1)) :
+    (∑ j : Fin (n+1), (j.val.choose i.val : ℤ) *
+      ((1 + 3 * ((-1:ℤ)^j.rev.val * s)) * z j)) =
+      (3 + (-1:ℤ)^i.rev.val * s) * z i := by
+  let U : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => (Nat.choose j.val i.val : ℚ)
+  let D : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => (Nat.choose j.rev.val i.rev.val : ℚ)
+  let J : ∀ d : ℕ, Matrix (Fin d) (Fin d) ℚ :=
+    fun _ i j => if i = j.rev then (-1 : ℚ)^j.val else 0
+  obtain ⟨a,b,_,_⟩ := signed_relations U D J
+    (fun _ i j => if i = j.succ then 1 else 0)
+    (fun _ i j => if i = j.castSucc then 1 else 0)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) n
+  change (U (n+1) + D (n+1)) *ᵥ v = (3:ℚ) • v at hv
+  have h₁ : U (n+1) * J (n+1) * (U (n+1) + D (n+1)) = D (n+1) + J (n+1) := by
+    rw [Matrix.mul_add, a, b]
+  have h₂ := congrArg (fun M => M *ᵥ v) h₁
+  change (U (n+1) * J (n+1) * (U (n+1) + D (n+1))) *ᵥ v =
+    (D (n+1) + J (n+1)) *ᵥ v at h₂
+  rw [← mulVec_mulVec, hv, ← mulVec_mulVec, add_mulVec] at h₂
+  let u := J (n+1) *ᵥ v
+  have h₃ : U (n+1) *ᵥ (v + (3:ℚ) • u) = (3:ℚ) • v + u := by
+    dsimp only [u]
+    rw [mulVec_add, ← mulVec_smul (J (n+1)), h₂, ← add_assoc, ← add_mulVec, hv]
+  have hu (j : Fin (n+1)) : u j = (-1:ℚ)^j.rev.val * ((s:ℚ) * v j) := by
+    rw [← hs]
+    exact signed_action (J (n+1)) (fun _ _ => rfl) v j
+  apply Rat.intCast_injective
+  push_cast
+  rw [hz]
+  calc
+    _ = c * (U (n+1) *ᵥ (v + (3:ℚ) • u)) i := by
+      rw [Matrix.mulVec, dotProduct, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      simp only [U,Pi.add_apply,Pi.smul_apply,smul_eq_mul,hu,hz]
+      ring
+    _ = _ := by rw [h₃]; simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, hu]; ring
+
+section ParityRows
+variable {m : ℕ} (e o : Fin (m+1) → Fin (2*m+1+1))
+  (he : ∀ i, (e i).val = 2*i.val)
+  (ho : ∀ i, (o i).val = 2*i.val+1)
+  (z : Fin (2*m+1+1) → ℤ)
+  (s : ℤ)
+  (shear : ∀ i : Fin (2*m+1+1),
+    (∑ j : Fin (2*m+1+1), (j.val.choose i.val : ℤ) *
+      ((1 + 3 * ((-1:ℤ)^j.rev.val * s)) * z j)) =
+      (3 + (-1:ℤ)^i.rev.val * s) * z i)
+
+include he ho shear in
+lemma parity_equation (i : Fin (2*m+1+1)) :
+    (1-3*s) * (∑ j, ((2*j.val).choose i.val : ℤ) * z (e j)) +
+    (1+3*s) * (∑ j, ((2*j.val+1).choose i.val : ℤ) * z (o j)) =
+      (3 + (-1:ℤ)^i.rev.val * s) * z i := by
+  have a (j) : (-1:ℤ)^(e j).rev.val = -1 := by
+    rw [(double_rev e o he ho j).1,ho,pow_succ,pow_mul]
+    norm_num
+  have b (j) : (-1:ℤ)^(o j).rev.val = 1 := by
+    rw [(double_rev e o he ho j).2,he,pow_mul]
+    norm_num
+  rw [← shear, double_sum e o he ho, Finset.mul_sum, Finset.mul_sum]
+  congr 1
+  · apply Finset.sum_congr rfl
+    intro j _
+    rw [he,a]
+    ring
+  · apply Finset.sum_congr rfl
+    intro j _
+    rw [ho,b]
+    ring
+
+include he ho in
+lemma odd_position_zero
+    (h : ∀ i : Fin (2*m+1+1),
+      (∑ j : Fin (2*m+1+1), (j.val.choose i.val : ℤ) *
+        ((1 + 3 * ((-1:ℤ)^j.rev.val * (-1))) * z j)) =
+        (3 + (-1:ℤ)^i.rev.val * (-1)) * z i) :
+    (fun i : Fin (m+1) => (z (o i) : ZMod 2)) = 0 := by
+  let H : Matrix (Fin (m+1)) (Fin (m+1)) (ZMod 2) :=
+    fun i j => (j.val.choose i.val : ZMod 2)
+  let R : Matrix (Fin (m+1)) (Fin (m+1)) (ZMod 2) :=
+    fun i j => if i = j.rev then 1 else 0
+  have hh := (modtwo_braid H R (fun _ _ => rfl) (fun _ _ => rfl)).1
+  let x := fun i => (z (o i) : ZMod 2)
+  have hx : H *ᵥ x = 0 := by
+    funext i
+    have t := parity_equation e o he ho z (-1) h (e i)
+    rw [(double_rev e o he ho i).1, ho, he, pow_succ, pow_mul] at t
+    norm_num at t
+    have te : (∑ j : Fin (m+1), ((2*j.val+1).choose (2*i.val) : ℤ) * z (o j)) =
+        2 * ((∑ j : Fin (m+1), ((2*j.val).choose (2*i.val) : ℤ) * z (e j)) - z (e i)) := by
+      linarith
+    have tt := congrArg (Int.castRingHom (ZMod 2)) te
+    have l (j k : ℕ) := (lucas_two j k).2.1
+    simpa [Matrix.mulVec,dotProduct,H,x,l, show (2:ZMod 2)=0 by decide] using tt
+  have t := congrArg (fun y => H *ᵥ y) hx
+  change H *ᵥ (H *ᵥ x) = H *ᵥ (0 : Fin (m+1) → ZMod 2) at t
+  rwa [mulVec_mulVec,hh,one_mulVec,mulVec_zero] at t
+
+include he ho in
+lemma symmetric_rows
+    (h : ∀ i : Fin (2*m+1+1),
+      (∑ j : Fin (2*m+1+1), (j.val.choose i.val : ℤ) *
+        ((1 + 3 * ((-1:ℤ)^j.rev.val * 1)) * z j)) =
+        (3 + (-1:ℤ)^i.rev.val * 1) * z i) (i : Fin (m+1)) :
+    (∑ j : Fin (m+1), (j.val.choose i.val : ZMod 2) * (z (e j) : ZMod 2)) =
+       (z (e i) : ZMod 2) ∧
+    (∑ j : Fin (m+1), (j.val.choose i.val : ZMod 2) * (z (o j) : ZMod 2)) =
+       (z (o i) : ZMod 2) +
+       ∑ j : Fin (m+1), ((j.val : ZMod 2) - (i.val : ZMod 2)) *
+           (j.val.choose i.val : ZMod 2) * (z (e j) : ZMod 2) := by
+  constructor
+  · have t := parity_equation e o he ho z 1 h (e i)
+    rw [(double_rev e o he ho i).1, ho, he, pow_succ, pow_mul] at t
+    norm_num at t
+    have te : (∑ j : Fin (m+1), ((2*j.val).choose (2*i.val) : ℤ) * z (e j)) =
+        2 * (∑ j : Fin (m+1), ((2*j.val+1).choose (2*i.val) : ℤ) * z (o j)) - z (e i) := by
+      linarith
+    have tt := congrArg (Int.castRingHom (ZMod 2)) te
+    have l (j k : ℕ) := (lucas_two j k).1
+    simpa [l, show (2:ZMod 2)=0 by decide, CharTwo.sub_eq_add] using tt
+  · have t := parity_equation e o he ho z 1 h (o i)
+    rw [(double_rev e o he ho i).2, he, ho, pow_mul] at t
+    norm_num at t
+    have m₁ : ((2:ℤ)*i.val+1) *
+        (∑ j : Fin (m+1), ((2*j.val).choose (2*i.val+1) : ℤ) * z (e j)) =
+        2 * ∑ j : Fin (m+1), ((j.val:ℤ) - i.val) *
+           ((2*j.val).choose (2*i.val) : ℤ) * z (e j) := by
+      rw [Finset.mul_sum, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [← mul_assoc, odd_choose]
+      ring
+    have m₂ : ((2:ℤ)*i.val+1) *
+        (∑ j : Fin (m+1), ((2*j.val+1).choose (2*i.val+1) : ℤ) * z (o j)) =
+        ((2:ℤ)*i.val+1) * z (o i) +
+          ∑ j : Fin (m+1), ((j.val:ℤ) - i.val) *
+           ((2*j.val).choose (2*i.val) : ℤ) * z (e j) := by
+      apply mul_left_cancel₀ (show (4:ℤ) ≠ 0 by decide)
+      linear_combination ((2:ℤ)*i.val+1) * t + 2 * m₁
+    have tt := congrArg (Int.castRingHom (ZMod 2)) m₂
+    have l (j k : ℕ) := (lucas_two j k).1
+    have r (j k : ℕ) := (lucas_two j k).2.2.2
+    simpa [l,r,show (2:ZMod 2)=0 by decide] using tt
+
+end ParityRows
+
+section SecondSplit
+variable {m : ℕ} (e o : Fin (m+1) → Fin (2*m+1+1))
+  (he : ∀ i, (e i).val = 2*i.val)
+  (ho : ∀ i, (o i).val = 2*i.val+1)
+  (H R : Matrix (Fin (m+1)) (Fin (m+1)) (ZMod 2))
+  (hH : ∀ i j, H i j = (j.val.choose i.val : ZMod 2))
+  (hR : ∀ i j, R i j = if i = j.rev then 1 else 0)
+
+include he ho hH hR in
+lemma twice_split (q : Fin (2*m+1+1) → ZMod 2)
+    (h : ∀ i : Fin (2*m+1+1),
+      (∑ j : Fin (2*m+1+1), (j.val.choose i.val : ZMod 2) * q j) = q i ∧
+      (∑ j : Fin (2*m+1+1), (j.val.choose i.val : ZMod 2) * q j.rev) =
+        q i.rev + ∑ j : Fin (2*m+1+1), ((j.val : ZMod 2) - (i.val : ZMod 2)) *
+           (j.val.choose i.val : ZMod 2) * q j) :
+    q = 0 := by
+  let u := fun i => q (e i)
+  let v := fun i => q (o i)
+  have l₁ (j k : ℕ) := (lucas_two j k).1
+  have l₂ (j k : ℕ) := (lucas_two j k).2.1
+  have l₃ (j k : ℕ) := (lucas_two j k).2.2.1
+  have l₄ (j k : ℕ) := (lucas_two j k).2.2.2
+  have r₁ (i) := (double_rev e o he ho i).1
+  have r₂ (i) := (double_rev e o he ho i).2
+  have a : H *ᵥ (u+v) = u := by
+    funext i
+    rw [mulVec_add,Pi.add_apply]
+    have t := (h (e i)).1
+    rw [double_sum e o he ho] at t
+    simpa [Matrix.mulVec,dotProduct,u,v,hH,he,ho,l₁,l₂] using t
+  have b : H *ᵥ v = v := by
+    funext i
+    have t := (h (o i)).1
+    rw [double_sum e o he ho] at t
+    simpa [Matrix.mulVec,dotProduct,v,hH,he,ho,l₃,l₄] using t
+  have c : H *ᵥ (R *ᵥ u) = R *ᵥ u := by
+    funext i
+    have t := (h (o i)).2
+    rw [double_sum e o he ho, double_sum e o he ho] at t
+    simp only [Matrix.mulVec, dotProduct,hH]
+    simpa [hR, ← Fin.rev_eq_iff, u, he,ho,r₁,r₂,l₃,l₄,
+      show (2:ZMod 2)=0 by decide] using t
+  have d : H *ᵥ (R *ᵥ v + R *ᵥ u) = R *ᵥ v + v := by
+    funext i
+    rw [mulVec_add,Pi.add_apply]
+    have t := (h (e i)).2
+    rw [double_sum e o he ho, double_sum e o he ho] at t
+    rw [Pi.add_apply (R *ᵥ v) v, ← congrFun b i]
+    simp only [Matrix.mulVec,dotProduct,hH]
+    simpa [hR,← Fin.rev_eq_iff,u,v,he,ho,r₁,r₂,l₁,l₂,
+      show (2:ZMod 2)=0 by decide] using t
+  obtain ⟨hu,hv⟩ := modtwo_rigidity H R hH hR u v a b c d
+  funext j
+  rcases double_exhaust e o he ho j with ⟨i,rfl⟩|⟨i,rfl⟩
+  · exact congrFun hu i
+  · exact congrFun hv i
+
+end SecondSplit
+
+lemma odd_pascal_symmetric (m : ℕ) (v : Fin (2*m+1+1) → ℚ)
+    (hv : (Matrix.of fun i k : Fin (2*m+1+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val) *ᵥ v = (3:ℚ) • v) :
+    ∀ i, v i.rev = v i := by
+  let A := Matrix.of fun i k : Fin (2*m+1+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val
+  let u := fun i : Fin (2*m+1+1) => v i.rev
+  have hu : A *ᵥ u = (3:ℚ) • u := by
+    funext i
+    change (∑ j, A i j * v j.rev) = (3:ℚ) * v i.rev
+    rw [← show (A *ᵥ v) i.rev = (3:ℚ) * v i.rev from congrFun hv i.rev]
+    rw [Matrix.mulVec, dotProduct, ← Equiv.sum_comp (Fin.revPerm : Equiv.Perm (Fin (2*m+1+1)))
+      (fun j => A i.rev j * v j)]
+    apply Finset.sum_congr rfl
+    intro j _
+    simp only [A, Matrix.of_apply, Fin.revPerm_apply, Fin.rev_rev, add_comm]
+  let w := u-v
+  have hw : A *ᵥ w = (3:ℚ) • w := by
+    unfold w
+    rw [mulVec_sub,hu,hv,smul_sub]
+  have hs (i) : w i.rev = ((-1:ℤ):ℚ) * w i := by simp [w,u]
+  have hw₀ : w = 0 := by
+    by_contra h
+    obtain ⟨c,z,hz,hne⟩ := primitive_vector w h
+    let e : Fin (m+1) → Fin (2*m+1+1) := fun i => ⟨2*i.val, by omega⟩
+    let o : Fin (m+1) → Fin (2*m+1+1) := fun i => ⟨2*i.val+1,by omega⟩
+    have ht := odd_position_zero e o (fun _ => rfl) (fun _ => rfl) z
+      (shear_three w hw (-1) hs z c hz)
+    apply hne
+    funext j
+    rcases double_exhaust e o (fun _ => rfl) (fun _ => rfl) j with ⟨i,rfl⟩|⟨i,rfl⟩
+    · have h₁ : z (e i) = -z (o i.rev) := by
+        apply Rat.intCast_injective
+        rw [Int.cast_neg, hz, hz,
+          ← (double_rev e o (fun _ => rfl) (fun _ => rfl) i).1, hs]
+        push_cast
+        ring
+      change (z (e i) : ZMod 2) = 0
+      rw [h₁, Int.cast_neg, show (z (o i.rev) : ZMod 2) = 0 from congrFun ht i.rev, neg_zero]
+    · exact congrFun ht i
+  exact fun i => congrFun (show u = v from sub_eq_zero.mp hw₀) i
+
+lemma symmetric_obstruction (m : ℕ) (v : Fin (2*m+1+1) → ℚ)
+    (hv : (Matrix.of fun i k : Fin (2*m+1+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val) *ᵥ v = (3:ℚ) • v)
+    (hne : v ≠ 0) :
+    ∃ q : Fin (m+1) → ZMod 2, q ≠ 0 ∧
+      ∀ i : Fin (m+1),
+      (∑ j : Fin (m+1), (j.val.choose i.val : ZMod 2) * q j) = q i ∧
+      (∑ j : Fin (m+1), (j.val.choose i.val : ZMod 2) * q j.rev) =
+        q i.rev + ∑ j : Fin (m+1), ((j.val : ZMod 2) - (i.val : ZMod 2)) *
+           (j.val.choose i.val : ZMod 2) * q j := by
+  have hsym := odd_pascal_symmetric m v hv
+  obtain ⟨c,z,hz,hnz⟩ := primitive_vector v hne
+  let e : Fin (m+1) → Fin (2*m+1+1) := fun i => ⟨2*i.val,by omega⟩
+  let o : Fin (m+1) → Fin (2*m+1+1) := fun i => ⟨2*i.val+1,by omega⟩
+  have hr (i) : z (o i) = z (e i.rev) := by
+    apply Rat.intCast_injective
+    rw [hz,hz,← (double_rev e o (fun _ => rfl) (fun _ => rfl) i).2, hsym]
+  have hs (i) : v i.rev = ((1:ℤ):ℚ) * v i := by simp [hsym]
+  have ht := symmetric_rows e o (fun _ => rfl) (fun _ => rfl) z
+    (shear_three v hv 1 hs z c hz)
+  simp only [hr] at ht
+  refine ⟨fun i => (z (e i) : ZMod 2),?_,ht⟩
+  intro h
+  apply hnz
+  funext j
+  rcases double_exhaust e o (fun _ => rfl) (fun _ => rfl) j with ⟨i,rfl⟩|⟨i,rfl⟩
+  · exact congrFun h i
+  · change (z (o i) : ZMod 2) = 0
+    rw [hr]
+    exact congrFun h i.rev
+
+/-- In degree 3 modulo 4 the Pascal block cannot have eigenvalue 3. -/
+theorem three_mod_four (a : ℕ) :
+    eval (3:ℚ) (Matrix.of fun i k : Fin (4*a+3+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly ≠ 0 := by
+  rw [show 4*a+3 = 2*(2*a+1)+1 by omega,
+    Matrix.eval_charpoly, Ne, ← Matrix.exists_mulVec_eq_zero_iff]
+  rintro ⟨v,hv,hz⟩
+  rw [Matrix.sub_mulVec,sub_eq_zero] at hz
+  have h₁ : (Matrix.of fun i k : Fin (2*(2*a+1)+1+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val) *ᵥ v = (3:ℚ) • v := by
+    rw [← hz]
+    funext i
+    exact Matrix.mulVec_diagonal _ _ _
+  obtain ⟨q,hq,h⟩ := symmetric_obstruction (2*a+1) v h₁ hv
+  exact hq (twice_split
+    (fun i => ⟨2*i.val,by omega⟩) (fun i => ⟨2*i.val+1,by omega⟩)
+    (fun _ => rfl) (fun _ => rfl)
+    (fun i j => (j.val.choose i.val : ZMod 2))
+    (fun i j => if i = j.rev then 1 else 0)
+    (fun _ _ => rfl) (fun _ _ => rfl) q h)
+
+/-- The exact equality of Question 3 now needs only degrees 1 mod 4 above 1.
+    A failure in such a degree gives strict excess in the corresponding rank. -/
+theorem multiplicity_three_iff :
+    (∀ n : ℕ, rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1)) ↔
+    ∀ a : ℕ, 0 < a → eval (3:ℚ) (Matrix.of fun i k : Fin (4*a+1+1) =>
+      (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly ≠ 0 := by
+  let Q := fun d : ℕ => (Matrix.of fun i k : Fin d =>
+     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  have hq : Q 2 = (X - Polynomial.C 1) * (X - Polynomial.C 3) :=
+    pascal_one (fun d => Q (d+1)) (fun _ => rfl)
+  have hr : rootMultiplicity (3:ℚ) (Q 2) = 1 := by
+    rw [hq, rootMultiplicity_mul (mul_ne_zero (X_sub_C_ne_zero _) (X_sub_C_ne_zero _)),
+      rootMultiplicity_X_sub_C, rootMultiplicity_X_sub_C_self]
+    norm_num
+  have he (n : ℕ) :
+      rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) ↔
+      ∀ j ∈ (Finset.range (2*n+1+1)).erase n, ((2*n+1).choose j - (2*n+1).choose (2*n+1+1-j)) *
+        rootMultiplicity (3:ℚ) (Q (2*n+1+1-2*j)) = 0 := by
+    rw [pascal_root_order Q (fun _ => rfl),
+      ← Finset.sum_erase_add _ _ (Finset.mem_range.mpr (show n < 2*n+1+1 by omega)),
+      show 2*n+1+1-2*n = 2 by omega, hr, mul_one, ballot_odd, Nat.add_eq_right,
+      Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => Nat.zero_le _)]
+  constructor
+  · intro h a ha hz
+    have ht := (he (2*a)).mp (h (2*a)) 0
+      (Finset.mem_erase.mpr ⟨by omega,Finset.mem_range.mpr (by omega)⟩)
+    have hp : 0 < rootMultiplicity (3:ℚ) (Q (4*a+1+1)) :=
+      (rootMultiplicity_pos (Matrix.charpoly_monic _).ne_zero).mpr hz
+    have hb := ballot_pos (2*(2*a)+1) 0 (by omega)
+    rw [show 2*(2*a)+1+1-2*0 = 4*a+1+1 by omega] at ht hb
+    exact (Nat.mul_pos hb hp).ne' ht
+  · intro h n
+    apply (he n).mpr
+    intro j hj
+    rcases lt_or_gt_of_ne (Finset.mem_erase.mp hj).1 with hlt|hgt
+    · have hn : ¬ (Q (2*n+1+1-2*j)).IsRoot 3 := by
+        rcases Nat.even_or_odd (n-j) with ⟨a,ha⟩|⟨a,ha⟩
+        · rw [show 2*n+1+1-2*j = 4*a+1+1 by omega]
+          exact h a (by omega)
+        · rw [show 2*n+1+1-2*j = 4*a+3+1 by omega]
+          exact three_mod_four a
+      rw [rootMultiplicity_eq_zero hn, mul_zero]
+    · have ho : Q 0 = 1 := Matrix.charpoly_isEmpty
+      simp [show 2*n+1+1-2*j = 0 by omega, ho]
+
+
 /-- A degree d Pascal block contributes two distinct irreducibles after discarding
     the exceptional linear factors that occur in earlier blocks. -/
 def H1 : Prop :=
@@ -1060,6 +1650,29 @@ def H2 : Prop :=
     let E : Finset ℚ[X] := {X - Polynomial.C 1,
       if d % 2 = 0 then X - Polynomial.C (-1) else X}
     (normalizedFactors (P d)).toFinset ∩ (normalizedFactors (P e)).toFinset ⊆ E
+
+/-- Separation alone suffices for Question 3, even without an irreducibility
+    count for the residual polynomials. -/
+theorem multiplicity_three_of_separation (h : H2) (n : ℕ) :
+    rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) := by
+  suffices t : ∀ n : ℕ, rootMultiplicity (3:ℚ) (M (2*n+1)).charpoly = catalan (n+1) from t n
+  apply multiplicity_three_iff.mpr
+  intro a ha hz
+  let P := fun d : ℕ => (Matrix.of fun i k : Fin (d+1) =>
+     (Nat.choose k.val i.val : ℚ) + Nat.choose k.rev.val i.rev.val).charpoly
+  have hf (d : ℕ) (hroot : (P d).IsRoot 3) :
+      X - Polynomial.C 3 ∈ (normalizedFactors (P d)).toFinset := by
+    rw [Multiset.mem_toFinset, mem_normalizedFactors_iff' (Matrix.charpoly_monic _).ne_zero]
+    exact ⟨irreducible_X_sub_C _, (monic_X_sub_C _).normalize_eq_self,
+      dvd_iff_isRoot.mpr hroot⟩
+  have h₁ : (P 1).IsRoot 3 := by
+    rw [pascal_one P (fun _ => rfl)]
+    simp [Polynomial.IsRoot]
+  have hb := h (4*a+1) 1 (by omega) (by omega) (by omega)
+    (Finset.mem_inter.mpr ⟨hf _ hz,hf _ h₁⟩)
+  simp only [show (4*a+1)%2 ≠ 0 by omega, if_false, Finset.mem_insert,
+    Finset.mem_singleton] at hb
+  rcases hb with hx|hx <;> have t := congrArg (eval (3:ℚ)) hx <;> norm_num at t
 
 lemma support_step (P : ℕ → ℚ[X])
     (hp : ∀ n, P n = (Matrix.of fun i k : Fin (n+1) =>
