@@ -12,6 +12,8 @@ import Mathlib
 -- Separately, it computes a square class for the discriminant, uses the Mathlib
 -- one-collision theorem by Thomas Browning and derives transpositions from odd
 -- prime valuations, in particular for every degree congruent to 2 modulo 4.
+-- A fourth-order expansion plus a residue count proves that the transposition
+-- criterion itself holds for a set of degrees of natural density one.
 
 namespace OMA.R_oeis_a218465_R1_H3_R1
 open OMA.S_oeis_a218465 Polynomial Finset
@@ -1362,6 +1364,441 @@ lemma fourth_certificate {n : ℕ} (hn : n % 4 = 2) :
   obtain ⟨v,hv⟩ := odd_valuation_even_degree (by omega) hp ho
     (Int.natCast_dvd_natCast.not.mpr hu) ht
   exact ⟨p,d,v,hp,hv⟩
+
+lemma four_consecutive (a : ℤ) : (8:ℤ) ∣ a*(a-1)*(a-2)*(a-3) := by
+  have h : ∀ b : ZMod 8, b*(b-1)*(b-2)*(b-3) = 0 := by decide
+  have h₁ := h a
+  have h₂ : ((8:ℕ):ℤ) ∣ a*(a-1)*(a-2)*(a-3) := by
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    push_cast
+    exact h₁
+  exact h₂
+
+lemma fourth_expansion (a : ℕ) (x : ℤ) :
+    ∃ t : ℤ, 3*(1+2*x)^a = 3 + 6*(a:ℤ)*x + 6*a*(a-1)*x^2 +
+      4*a*(a-1)*(a-2)*x^3 + 2*a*(a-1)*(a-2)*(a-3)*x^4 + 32*x^5*t := by
+  induction a with
+  | zero => exact ⟨0,by simp⟩
+  | succ a ih =>
+    obtain ⟨s,hs⟩ := ih
+    obtain ⟨u,hu⟩ := four_consecutive a
+    refine ⟨s*(1+2*x)+u,?_⟩
+    rw [pow_succ]
+    push_cast
+    linear_combination (1+2*x)*hs + 4*x^5*hu
+
+set_option maxHeartbeats 800000 in
+lemma sparse_expansion (n : ℕ) :
+    ∃ t : ℤ, 3*((2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n) =
+      8*((n:ℤ)+1)^4 * (-1 + 2*(n+1)*((n+1)^2-4*(n+1)+5+2*t)) := by
+  obtain ⟨a,ha⟩ := fourth_expansion (n+2) ((n:ℤ)+1)
+  obtain ⟨b,hb⟩ := fourth_expansion n (-((n:ℤ)+1))
+  refine ⟨a+b,?_⟩
+  rw [show 1+2*((n:ℤ)+1) = 2*n+3 by ring] at ha
+  rw [show 1+2*(-((n:ℤ)+1)) = -(2*n+1) by ring] at hb
+  push_cast at ha
+  linear_combination ha - hb
+
+lemma sparse_pos (n : ℕ) :
+    0 < (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n := by
+  rw [sub_pos]
+  calc
+    _ ≤ |(-(2*(n:ℤ)+1))^n| := le_abs_self _
+    _ = (2*(n:ℤ)+1)^n := by rw [abs_pow,abs_neg,abs_of_nonneg (by positivity)]
+    _ ≤ (2*(n:ℤ)+3)^n := by gcongr;omega
+    _ < _ := by
+      apply pow_lt_pow_right₀ (by omega)
+      omega
+
+lemma split_three {m W V : ℤ} (hm : 0 < m) (hW : 0 < W) (he : 3*W = 8*m^4*V) :
+    ∃ Q j s : ℤ, 0 < Q ∧ j ∣ m ∧ (s=3 ∨ s=1 ∧ (3:ℤ) ∣ m) ∧
+      W = 8*m^3*j*Q ∧ V = s*Q := by
+  have hv : 0 < V := by
+    have h : 0 < 8*m^4*V := he ▸ (by positivity : 0 < 3*W)
+    exact pos_of_mul_pos_right h (by positivity)
+  by_cases h : (3:ℤ) ∣ m
+  · have h' := h
+    obtain ⟨j,hj⟩ := h
+    refine ⟨V,j,1,hv,⟨3,by rw [hj,mul_comm]⟩,Or.inr ⟨rfl,h'⟩,?_,by ring⟩
+    apply mul_left_cancel₀ (by decide : (3:ℤ) ≠ 0)
+    rw [he,hj]
+    ring
+  · have hp : Prime (3:ℤ) := by norm_num
+    have hd : (3:ℤ) ∣ 8*m^4*V := he ▸ dvd_mul_right _ _
+    have ha : ¬ (3:ℤ) ∣ 8*m^4 :=
+      hp.not_dvd_mul (by decide) fun hh => h (hp.dvd_of_dvd_pow hh)
+    obtain ⟨Q,hQ⟩ := (hp.dvd_or_dvd hd).resolve_left ha
+    refine ⟨Q,m,3,by omega,dvd_refl _,Or.inl rfl,?_,hQ⟩
+    apply mul_left_cancel₀ (by decide : (3:ℤ) ≠ 0)
+    rw [he,hQ]
+    ring
+
+lemma positive_int_square {Q : ℤ} (hQ : 0 < Q) (h : ∀ z : ℤ, z^2 ≠ Q) :
+    ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ u ∧ Q = (p:ℤ)^(2*d+1)*u := by
+  have h₀ : ∀ z : ℕ, z^2 ≠ Q.toNat := by
+    intro z hz
+    have ht := congrArg (fun x : ℕ => (x:ℤ)) hz
+    rw [Nat.cast_pow,Int.toNat_of_nonneg hQ.le] at ht
+    exact h _ ht
+  obtain ⟨p,d,u,hp,hu,he⟩ := nonsquare_factor h₀
+  refine ⟨p,d,u,hp,Int.natCast_dvd_natCast.not.mpr hu,?_⟩
+  have ht := congrArg (fun x : ℕ => (x:ℤ)) he
+  rw [Int.toNat_of_nonneg hQ.le] at ht
+  exact_mod_cast ht
+
+lemma odd_outside {n : ℕ} {m W Q j s t : ℤ}
+    (hW : W = (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n)
+    (hQ : 0 < Q) (hj : j ∣ m) (he : W = 8*m^3*j*Q)
+    (hs : -1 + 2*m*t = s*Q) (hz : ∀ z : ℤ, z^2 ≠ Q) :
+    ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ 2*m ∧ ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧
+      ¬ (p:ℤ) ∣ u ∧ W = (p:ℤ)^(2*d+1)*u := by
+  obtain ⟨p,d,u,hp,hu,hv⟩ := positive_int_square hQ hz
+  have hp' : Prime (p:ℤ) := Int.prime_iff_natAbs_prime.mpr (by simpa)
+  have h₀ : (p:ℤ) ∣ Q := by rw [hv];exact dvd_mul_of_dvd_left (dvd_pow_self _ (by omega)) _
+  have h₁ : ¬ (p:ℤ) ∣ 2*m := by
+    intro hd
+    have h := dvd_sub (dvd_mul_of_dvd_left hd t) (dvd_mul_of_dvd_right h₀ s)
+    rw [← hs,show 2*m*t - (-1+2*m*t) = 1 by ring] at h
+    exact hp'.not_dvd_one h
+  have h₂ : ¬ (p:ℤ) ∣ 2 := fun h => h₁ (dvd_mul_of_dvd_left h _)
+  have h₃ : ¬ (p:ℤ) ∣ m := fun h => h₁ (dvd_mul_of_dvd_right h _)
+  have h₄ : ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 := by
+    intro hd
+    have ht : (p:ℤ) ∣ W := by rw [he];exact dvd_mul_of_dvd_right h₀ _
+    rw [hW] at ht
+    have h' := dvd_sub (dvd_pow hd (by omega : n+2 ≠ 0)) ht
+    rw [sub_sub_cancel] at h'
+    have h'' := dvd_add hd (hp'.dvd_of_dvd_pow h')
+    rw [show (2*(n:ℤ)+3) + (-(2*n+1)) = 2 by ring] at h''
+    exact h₂ h''
+  refine ⟨p,d,8*m^3*j*u,hp,h₁,h₄,?_,by rw [he,hv];ring⟩
+  apply hp'.not_dvd_mul _ hu
+  apply hp'.not_dvd_mul _ fun h => h₃ (h.trans hj)
+  apply hp'.not_dvd_mul _ fun h => h₃ (hp'.dvd_of_dvd_pow h)
+  rw [show (8:ℤ)=2^3 by decide]
+  exact fun h => h₂ (hp'.dvd_of_dvd_pow h)
+
+lemma no_minus_three {p : ℕ} (hp : p.Prime) (h₂ : p ≠ 2)
+    (z : ZMod p) (hz : 3*z^2 = -1) : p % 3 = 1 := by
+  let : Fact p.Prime := ⟨hp⟩
+  have h2 : (2 : ZMod p) ≠ 0 := by
+    exact_mod_cast (ZMod.natCast_eq_zero_iff 2 p).not.mpr
+      ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).not.mpr h₂)
+  have h3 : (3 : ZMod p) ≠ 0 := fun h => by
+    rw [h,zero_mul] at hz
+    exact neg_ne_zero.mpr one_ne_zero hz.symm
+  have h₃ : ¬ 3 ∣ p := fun h =>
+    h3 (by have he := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp h
+           exact_mod_cast (ZMod.natCast_eq_zero_iff 3 p).mpr (by rw [he]))
+  let x := (3*z-1)/2
+  have hx : x^2+x+1 = 0 := by
+    unfold x
+    field_simp
+    linear_combination 3*hz
+  have hc : x^3 = 1 := by linear_combination (x-1)*hx
+  have hu : x ≠ 0 := by intro h;rw [h] at hx;simp at hx
+  by_contra h
+  have h' : p = 3*(p/3)+2 := by omega
+  have hf := (congrArg (fun k : ℕ => x^k) h').symm.trans (ZMod.pow_card x)
+  rw [pow_add,pow_mul,hc,one_pow,one_mul] at hf
+  have h₄ := mul_left_cancel₀ hu (show x*x = x*1 by rw [← pow_two,hf,mul_one])
+  rw [h₄] at hx
+  apply h3
+  linear_combination hx
+
+lemma square_restrictions {m : ℕ} {t z s : ℤ}
+    (hs : s = 3 ∨ s = 1 ∧ (3:ℤ) ∣ m)
+    (he : -1 + 2*(m:ℤ)*((m:ℤ)^2-4*m+5+2*t) = s*z^2) :
+    ¬ 4 ∣ m ∧ ∀ p : ℕ, p.Prime → p ∣ m → p ≠ 2 → p % 3 = 1 := by
+  have hs' : s = 3 := by
+    rcases hs with h|⟨h,h₃⟩
+    · exact h
+    · have h₀ := congrArg (fun i : ℤ => (i:ZMod 3)) he
+      rw [h] at h₀
+      have h₁ : ((m:ℤ):ZMod 3) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr h₃
+      simp only [Int.cast_add,Int.cast_mul,Int.cast_one,Int.cast_neg,Int.cast_pow,h₁,
+        mul_zero,zero_mul,add_zero,one_mul] at h₀
+      exact ((show ∀ y : ZMod 3, -1 ≠ y^2 by decide) z h₀).elim
+  subst s
+  constructor
+  · rintro ⟨k,hk⟩
+    have h₀ := congrArg (fun i : ℤ => (i:ZMod 8)) he
+    rw [hk] at h₀
+    push_cast at h₀
+    have h₁ : (8:ZMod 8) = 0 := by decide
+    rw [show 2*(4*(k:ZMod 8)) = 8*k by ring,h₁,zero_mul,zero_mul,add_zero] at h₀
+    exact (show ∀ y : ZMod 8, -1 ≠ 3*y^2 by decide) z h₀
+  · intro p hp hd h2
+    apply no_minus_three hp h2 (z:ZMod p)
+    have h₀ := congrArg (fun i : ℤ => (i:ZMod p)) he
+    have h₁ := (ZMod.natCast_eq_zero_iff m p).mpr hd
+    push_cast at h₀
+    simpa [h₁] using h₀.symm
+
+lemma residue_if_no_prime {n : ℕ}
+    (h : ¬ ∃ (p d : ℕ) (u : ℤ), p.Prime ∧ ¬ (p:ℤ) ∣ 2*((n:ℤ)+1) ∧
+      ¬ (p:ℤ) ∣ 2*(n:ℤ)+3 ∧ ¬ (p:ℤ) ∣ u ∧
+      (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u) :
+    ¬ 4 ∣ n+1 ∧ ∀ p : ℕ, p.Prime → p ∣ n+1 → p ≠ 2 → p % 3 = 1 := by
+  obtain ⟨t,ht⟩ := sparse_expansion n
+  obtain ⟨Q,j,s,hQ,hj,hs,he,hv⟩ := split_three (by positivity) (sparse_pos n) ht
+  by_cases hz : ∃ z : ℤ, z^2 = Q
+  · obtain ⟨z,rfl⟩ := hz
+    exact square_restrictions (m:=n+1) (t:=t) (z:=z) (s:=s) (by simpa using hs) (by simpa using hv)
+  · push Not at hz
+    exact (h (odd_outside rfl hQ hj he hv hz)).elim
+
+lemma residue_product (m : ℕ) (hm : 0 < m)
+    (h : ∀ p : ℕ, p.Prime → p ∣ m → p % 3 = 1) : m % 3 = 1 := by
+  induction m using Nat.strong_induction_on with
+  | h m ih =>
+    by_cases he : m = 1
+    · rw [he]
+    obtain ⟨p,hp,hd⟩ := Nat.exists_prime_and_dvd he
+    obtain ⟨a,ha⟩ := hd
+    have hp' := h p hp ⟨a,ha⟩
+    have ha' : a ≠ 0 := fun ea => by rw [ea,mul_zero] at ha;omega
+    have hl : a < m := by rw [ha];nlinarith [hp.one_lt,Nat.pos_of_ne_zero ha']
+    have hu := ih a hl (by omega) fun q hq hd => h q hq (by rw [ha];exact dvd_mul_of_dvd_right hd _)
+    rw [ha,Nat.mul_mod,hp',hu]
+
+lemma sift_modulus (F : Finset ℕ) (hF : ∀ p ∈ F, Nat.Prime p) :
+    (1 + ∑ p ∈ F, 1/(p:ℝ)) * (Nat.totient (∏ p ∈ F, p) : ℝ) ≤ (∏ p ∈ F, (p:ℝ)) := by
+  induction F using Finset.induction_on with
+  | empty => simp
+  | @insert p F hf ih =>
+    have hp := hF p (mem_insert_self _ _)
+    have hF' : ∀ q ∈ F, Nat.Prime q := fun _ h => hF _ (mem_insert_of_mem h)
+    have hc : Nat.Coprime p (∏ q ∈ F, q) := by
+      apply Nat.coprime_prod_right_iff.mpr
+      exact fun q hq => (Nat.coprime_primes hp (hF' q hq)).mpr (fun he => hf (he ▸ hq))
+    rw [sum_insert hf,prod_insert hf,prod_insert hf,Nat.totient_mul hc,Nat.totient_prime hp,
+      Nat.cast_mul,Nat.cast_sub hp.pos,Nat.cast_one]
+    refine le_trans ?_ (mul_le_mul_of_nonneg_left (ih hF') (by positivity : 0 ≤ (p:ℝ)))
+    rw [← mul_assoc,← mul_assoc]
+    apply mul_le_mul_of_nonneg_right _ (by positivity)
+    have h₀ : 0 < (p:ℝ) := by exact_mod_cast hp.pos
+    have h₁ : 0 ≤ ∑ q ∈ F, 1/(q:ℝ) := by positivity
+    field_simp
+    nlinarith
+
+lemma sift_period {x M : ℕ} (hm : 0 < M) (hx : M ≤ x) (s : Finset ℕ)
+    (hs : ∀ m ∈ s, m ≤ x ∧ M.Coprime m) :
+    (s.card:ℝ)*M ≤ 2*(x:ℝ)*M.totient := by
+  have h : s.card ≤ (x/M+1)*M.totient := by
+    rw [Nat.totient_eq_card_coprime,← card_range (x/M+1),← card_product]
+    apply card_le_card_of_injOn (fun m => (m/M,m%M))
+    · intro m hm'
+      obtain ⟨h₁,h₂⟩ := hs m hm'
+      refine mem_product.mpr ⟨mem_range.mpr (Nat.lt_succ_of_le (Nat.div_le_div_right h₁)),
+        mem_filter.mpr ⟨mem_range.mpr (Nat.mod_lt _ hm),?_⟩⟩
+      rw [Nat.coprime_iff_gcd_eq_one,Nat.gcd_comm,← Nat.gcd_rec]
+      exact h₂.gcd_eq_one
+    · intro a _ b _ h
+      have h₁ := congrArg Prod.fst h
+      have h₂ := congrArg Prod.snd h
+      dsimp only at h₁ h₂
+      exact (Nat.mod_add_div a M).symm.trans (by rw [h₁,h₂,Nat.mod_add_div])
+  have h₁ : (x/M+1)*M ≤ 2*x := by
+    rw [add_mul,one_mul]
+    have := Nat.div_mul_le_self x M
+    omega
+  have h₂ : s.card*M ≤ 2*x*M.totient := by
+    refine (Nat.mul_le_mul_right M h).trans ?_
+    rw [mul_right_comm]
+    exact Nat.mul_le_mul_right _ h₁
+  exact_mod_cast h₂
+
+lemma finite_choice {δ : ℝ} (hδ : 0 < δ) (P : ℕ → Prop) :
+    ∃ F : Finset ℕ, (∀ p ∈ F, P p) ∧
+      (1 ≤ δ*(1 + ∑ p ∈ F, 1/(p:ℝ)) ∨
+        ∀ G : Finset ℕ, (∀ p ∈ G, P p ∧ p ∉ F) → ∑ p ∈ G, 1/(p:ℝ) ≤ δ) := by
+  by_contra! h
+  have h₀ : ∀ k : ℕ, ∃ F : Finset ℕ, (∀ p ∈ F, P p) ∧ k*δ ≤ ∑ p ∈ F, 1/(p:ℝ) := by
+    intro k
+    induction k with
+    | zero => exact ⟨∅,by simp,by simp⟩
+    | succ k ih =>
+      obtain ⟨F,hF,hk⟩ := ih
+      obtain ⟨G,hG,hg⟩ := (h F hF).2
+      have hd : Disjoint F G := disjoint_left.mpr fun p hp hq => (hG p hq).2 hp
+      refine ⟨F ∪ G,fun p hp => (mem_union.mp hp).elim (hF p) (fun hg => (hG p hg).1),?_⟩
+      rw [sum_union hd,Nat.cast_succ,add_mul,one_mul]
+      exact add_le_add hk hg.le
+  obtain ⟨k,hk⟩ := exists_nat_gt (1/δ/δ)
+  obtain ⟨F,hF,hq⟩ := h₀ k
+  rw [div_lt_iff₀ hδ,div_lt_iff₀ hδ] at hk
+  have h₁ := mul_le_mul_of_nonneg_right hq hδ.le
+  nlinarith [(h F hF).1]
+
+/-- Integers all of whose prime divisors are 1 mod 3 have density zero.
+If many excluded primes contribute a large reciprocal sum, count coprime
+residues directly. Otherwise reflect in a multiple of 3 and the finite
+excluded product. Every reflected integer has a new excluded prime divisor. -/
+lemma thin_residues {δ : ℝ} (hδ : 0 < δ) :
+    ∃ X₀ : ℕ, ∀ x : ℕ, X₀ ≤ x → ∀ s : Finset ℕ,
+      (∀ m ∈ s, 0 < m ∧ m ≤ x ∧ ∀ p : ℕ, p.Prime → p ∣ m → p % 3 = 1) →
+      (s.card:ℝ) ≤ 2*δ*x := by
+  obtain ⟨F,hF,h⟩ := finite_choice hδ (fun p : ℕ => p.Prime ∧ p%3 ≠ 1)
+  let M := ∏ p ∈ F, p
+  have hm : 0 < M := prod_pos fun p hp => (hF p hp).1.pos
+  refine ⟨3*M,?_⟩
+  intro x hx s hs
+  have hc (m : ℕ) (h : m ∈ s) : M.Coprime m := by
+    apply Nat.Coprime.symm
+    apply Nat.coprime_prod_right_iff.mpr
+    intro p hp
+    exact ((hF p hp).1.coprime_iff_not_dvd.mpr
+      fun hd => (hF p hp).2 ((hs m h).2.2 p (hF p hp).1 hd)).symm
+  rcases h with h|h
+  · have hb := sift_period hm (by omega : M ≤ x) s fun m hh => ⟨(hs m hh).2.1,hc m hh⟩
+    have hu : (M.totient:ℝ) ≤ δ*M := by
+      have h₁ := sift_modulus F (fun p hp => (hF p hp).1)
+      rw [← Nat.cast_prod] at h₁
+      refine le_trans ?_ (mul_le_mul_of_nonneg_left h₁ hδ.le)
+      rw [← mul_assoc]
+      exact le_mul_of_one_le_left (by positivity) h
+    apply le_of_mul_le_mul_right _ (show 0 < (M:ℝ) by exact_mod_cast hm)
+    refine hb.trans ?_
+    exact (mul_le_mul_of_nonneg_left hu (by positivity : 0 ≤ 2*(x:ℝ))).trans
+      (le_of_eq (by ring))
+  · let N := (x/(3*M)+1)*(3*M)
+    have hn : x < N := by
+      unfold N
+      rw [add_mul,one_mul]
+      exact Nat.lt_div_mul_add (by positivity)
+    have hn' : N ≤ 2*x := by
+      unfold N
+      rw [add_mul,one_mul]
+      have := Nat.div_mul_le_self x (3*M)
+      omega
+    let t := s.image (fun m => N-m)
+    have ht : t.card = s.card := by
+      apply card_image_iff.mpr
+      intro a ha b hb h
+      have h₁ := (hs a ha).2.1
+      have h₂ := (hs b hb).2.1
+      dsimp only at h
+      omega
+    let G := (Icc 1 (2*x)).filter (fun p => p.Prime ∧ p%3 ≠ 1 ∧ p ∉ F)
+    have hg : ∑ p ∈ G, 1/(p:ℝ) ≤ δ :=
+      h G (fun p hp => by
+        obtain ⟨_,h₁,h₂,h₃⟩ := mem_filter.mp hp
+        exact ⟨⟨h₁,h₂⟩,h₃⟩)
+    rw [← ht]
+    calc
+      _ ≤ ∑ p ∈ G, (2*(x:ℝ))*(1/p) := by
+        apply cover_count t G (fun p y => 0 < y ∧ y ≤ 2*x ∧ p ∣ y)
+        · intro y hy
+          obtain ⟨m,hm',rfl⟩ := mem_image.mp hy
+          obtain ⟨h₁,h₂,h₃⟩ := hs m hm'
+          have hr := residue_product m h₁ h₃
+          have hd : 3 ∣ N := dvd_mul_of_dvd_right (dvd_mul_right _ M) _
+          have hr' : (N-m)%3 ≠ 1 := by omega
+          have hn'' : 0 < N-m := by omega
+          have he := mt (residue_product _ hn'') hr'
+          push Not at he
+          obtain ⟨p,hp,hpm,h₄⟩ := he
+          have hl := Nat.le_of_dvd hn'' hpm
+          have hf : p ∉ F := by
+            intro hf
+            have hpM : p ∣ M := dvd_prod_of_mem (fun q => q) hf
+            have hpN : p ∣ N := dvd_mul_of_dvd_right (dvd_mul_of_dvd_right hpM _) _
+            have hv := Nat.dvd_sub hpN hpm
+            rw [show N-(N-m) = m by omega] at hv
+            exact h₄ (h₃ p hp hv)
+          exact ⟨p,mem_filter.mpr ⟨mem_Icc.mpr ⟨hp.pos,by omega⟩,hp,h₄,hf⟩,hn'',by omega,hpm⟩
+        · intro p _ u hu
+          have h₀ : u.card ≤ (2*x)/p := by
+            rw [← Nat.card_multiples']
+            apply card_le_card
+            intro y hy
+            obtain ⟨h₁,h₂,h₃⟩ := hu y hy
+            exact mem_filter.mpr ⟨mem_range.mpr (by omega),by omega,h₃⟩
+          refine (Nat.cast_le.mpr h₀).trans ?_
+          refine (Nat.cast_div_le (m:=2*x) (n:=p)).trans ?_
+          push_cast
+          exact le_of_eq (by ring)
+      _ ≤ _ := by
+        rw [← mul_sum]
+        exact (mul_le_mul_of_nonneg_left hg (by positivity : 0 ≤ 2*(x:ℝ))).trans
+          (le_of_eq (by ring))
+
+lemma bad_count {δ : ℝ} (hδ : 0 < δ) :
+    ∃ X₀ : ℕ, ∀ x : ℕ, X₀ ≤ x → ∀ s : Finset ℕ,
+      (∀ n ∈ s, n ≤ x ∧ ¬ 4 ∣ n+1 ∧ ∀ p : ℕ, p.Prime → p ∣ n+1 → p ≠ 2 → p%3 = 1) →
+        (s.card:ℝ) ≤ 4*δ*((x:ℝ)+1) := by
+  obtain ⟨X₀,hX⟩ := thin_residues hδ
+  refine ⟨X₀,?_⟩
+  intro x hx s hs
+  let B := 2*δ*((x:ℝ)+1)
+  rw [show 4*δ*((x:ℝ)+1) = B+B by unfold B;ring]
+  let P := fun n : ℕ => n ≤ x ∧ ¬ 4 ∣ n+1 ∧
+    ∀ p : ℕ, p.Prime → p ∣ n+1 → p ≠ 2 → p%3 = 1
+  apply divide_count s (fun n => P n ∧ ¬ 2 ∣ n+1) (fun n => P n ∧ 2 ∣ n+1)
+  · intro n hn
+    by_cases h : 2 ∣ n+1
+    · exact .inr ⟨hs n hn,h⟩
+    · exact .inl ⟨hs n hn,h⟩
+  · intro t ht
+    have h := hX (x+1) (by omega) (t.image Nat.succ) (by
+      intro m hm
+      obtain ⟨n,hn,rfl⟩ := mem_image.mp hm
+      obtain ⟨⟨h₁,_,h₂⟩,h₃⟩ := ht n hn
+      exact ⟨by omega,by omega,fun p hp hd => h₂ p hp hd (by rintro rfl;contradiction)⟩)
+    rw [card_image_of_injective _ Nat.succ_injective,Nat.cast_succ] at h
+    exact h
+  · intro t ht
+    have h := hX (x+1) (by omega) (t.image (fun n => (n+1)/2)) (by
+      intro m hm
+      obtain ⟨n,hn,rfl⟩ := mem_image.mp hm
+      obtain ⟨⟨h₁,h₂,h₃⟩,h₄⟩ := ht n hn
+      refine ⟨by omega,by omega,?_⟩
+      intro p hp hd
+      have h₅ := (Nat.dvd_div_iff_mul_dvd h₄).mp hd
+      exact h₃ p hp ((dvd_mul_left _ _).trans h₅) (by rintro rfl;exact h₂ h₅))
+    have hi : Set.InjOn (fun n => (n+1)/2) (t:Set ℕ) := by
+      intro a ha b hb he
+      have h₁ := (ht a ha).2
+      have h₂ := (ht b hb).2
+      dsimp only at he
+      omega
+    rw [card_image_iff.mpr hi,Nat.cast_succ] at h
+    exact h
+
+lemma density_one_of_valuation (P : ℕ → Prop) [DecidablePred P]
+    (hP : ∀ n p d : ℕ, ∀ u : ℤ, p.Prime → (¬ (p:ℤ) ∣ 2*((n:ℤ)+1)) →
+      (¬ (p:ℤ) ∣ 2*(n:ℤ)+3) → (¬ (p:ℤ) ∣ u) →
+      (2*(n:ℤ)+3)^(n+2) - (-(2*(n:ℤ)+1))^n = (p:ℤ)^(2*d+1)*u → P n) :
+    Tendsto (fun x : ℕ => (((Icc 1 x).filter P).card : ℝ) / x) atTop (𝓝 1) := by
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  obtain ⟨X₀,hX⟩ := bad_count (show 0 < ε/16 by positivity)
+  filter_upwards [eventually_ge_atTop X₀,eventually_ge_atTop 1] with x hx hx'
+  have h : ((((Icc 1 x).filter (fun n => ¬ P n)).card):ℝ) ≤ 4*(ε/16)*(x+1) := by
+    apply hX x hx
+    intro n hn
+    obtain ⟨hn,h⟩ := mem_filter.mp hn
+    refine ⟨(mem_Icc.mp hn).2,residue_if_no_prime ?_⟩
+    rintro ⟨p,d,u,hp,h₁,h₂,h₃,he⟩
+    exact h (hP n p d u hp h₁ h₂ h₃ he)
+  have he : (((Icc 1 x).filter P).card:ℝ) + ((Icc 1 x).filter (fun n => ¬ P n)).card = x := by
+    rw [← Nat.cast_add,card_filter_add_card_filter_not,Nat.card_Icc,Nat.add_sub_cancel]
+  have hx₁ : (1:ℝ) ≤ x := by exact_mod_cast hx'
+  rw [Real.dist_eq,abs_lt,lt_sub_iff_add_lt,sub_lt_iff_lt_add,
+    lt_div_iff₀ (by positivity),div_lt_iff₀ (by positivity)]
+  constructor <;> nlinarith [Nat.cast_nonneg (α:=ℝ) ((Icc 1 x).filter (fun n => ¬ P n)).card]
+
+open scoped Classical in
+/-- Unconditionally, for a set of degrees of natural density one the rational
+Galois group contains a transposition in its permutation action on the roots. -/
+theorem transposition_density :
+    Tendsto (fun x : ℕ => (((Icc 1 x).filter (fun n =>
+      let f := (S n).map (Int.castRingHom ℚ)
+      letI : Fact ((f.map (algebraMap ℚ ℂ)).Splits) := ⟨IsAlgClosed.splits _⟩
+      letI : DecidableEq (f.rootSet ℂ) := Classical.decEq _
+      ∃ σ : f.Gal, (Gal.galActionHom f ℂ σ).IsSwap)).card : ℝ) / x) atTop (𝓝 1) :=
+  density_one_of_valuation _ fun _ _ _ _ hp hn ha hu he => swap_of_odd_valuation hp hn ha hu he
 
 /-- The subfamily of degrees passing the factor-constant test. -/
 def H1 : Prop :=
