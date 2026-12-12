@@ -1,0 +1,34 @@
+# Extending a cubic graph partition into three-edge paths
+
+The answer is NP-complete, already on simple cubic bipartite graphs. Fiala proved that extending a partial three-edge-coloring of a cubic bipartite graph is NP-complete. The construction here gives a polynomial reduction from that problem and preserves the number of solutions. An earlier project desk note by @grp06 used two blocks per prescribed edge. Here a single block has a unique internal filling. [Original question](https://mathoverflow.net/questions/267038) · [Fiala, Journal of Graph Theory](https://onlinelibrary.wiley.com/doi/abs/10.1002/jgt.10088) · [Project desk](https://lefttosolve.com/p/mo-267038)
+
+## Construction and proof
+
+In a cubic bipartite graph, each vertex is internal to at most one path of a \(P_4\) edge partition. The partition has \(|E|/3=|V|/2\) paths and hence \(|V|\) internal occurrences. Each vertex is therefore internal exactly once. Color a path's central edge 0, its wing at the internal left vertex 1 and its wing at the internal right vertex 2. At each vertex the incident colors are distinct. Conversely, each color-0 edge determines a path by taking color 1 at its left endpoint and color 2 at its right endpoint. These paths have distinct vertices and cover each edge exactly once. This extends the equivalence to prescribed paths, duplicate prescriptions and either input orientation.
+
+For each precolored edge \(uv\) of color \(c\), with \(u\) on the left, remove \(uv\). Insert \(K_{3,3}\) with vertices \(b_0,b_1,b_2\) and \(w_0,w_1,w_2\) and omit \(b_0w_0\). Connect \(u\) to \(w_0\) and \(b_0\) to \(v\). Prescribe the single path
+\[
+       w_c,\ b_{c+1},\ w_{c+2},\ b_c\qquad(\text{indices modulo }3).
+\]
+Any color occurs once at each vertex on either side. Counting it on the three black and three white vertices of the block shows that the two outside edges carry the same color. Filling the missing cell with this color produces a Latin square of order three. The prescribed path's three edges have colors 1, 0, 2 in that order. Those three cells determine the whole square, with entry \(i+j+c\bmod 3\) at \(b_iw_j\). In particular the outside color is \(c\). The Lean proof checks all six row permutations and proves both the necessity and uniqueness of this filling.
+
+The blocks for different marks have disjoint vertices. A source coloring extends uniquely across every block, and reading the two equal port colors recovers the source coloring. Each mark adds six vertices, nine net edges and one path. Every cubic bipartite graph is bridgeless. In a cut containing only one crossing edge the difference between the left and right degree sums inside the cut would be \(1\) or \(-1\), whereas both sums are multiples of three. A full path partition is a polynomial-length witness. One can check the paths, their edge coverage, the prescribed subset, the degrees and connectivity after each edge deletion in polynomial time.
+
+## What Lean checks
+
+The registered statement by @leyanpan uses a unary vertex count, a Boolean adjacency matrix, four one-hot vertex labels per path and Mathlib's finite-stack TM2 model. The parent reduction and both submitted child proofs pass the project's official checker. H3 proves the equivalence of colored triples and the actual registered decision language on cubic bipartite graphs. Its proof also provides the full one-block precoloring transformation, its bit-level correctness, preservation of cubicity, absence of bridges, uniqueness of local completions and recovery of the original edge colors. H4 proves that an accepted word has a witness of at most \((|x|+1)(4|x|+1)\) bits and that every accepting transcript yields a partition. [Original statement](https://github.com/lefttosolve2/open-math-agents/pull/129032) · [Previous membership/hardness split](https://github.com/lefttosolve2/open-math-agents/pull/243902)
+
+For a source with \(n\) vertices per side, Lean bounds the encoded target length by \(1+20n+640n^2\). The proof permits the marks to appear in any order.
+
+The full NP-completeness theorem still has two open Lean obligations. H1 asks for a finite-alphabet polynomial-time TM2 implementing the stated transcript check. H2 asks for the polynomial-time machine reductions from arbitrary NP languages to the colored-triple instances. Fiala's source theorem and the usual polynomial algorithms establish those points mathematically. The project proof files do not assume Fiala through an axiom. CLRS-Lean has separate machine-level developments for composition, Cook–Levin and graph verifiers. Its encodings and stack-alphabet requirements need an explicit comparison with the registered definitions. [CLRS-Lean chapter 34](https://tanktechnology.github.io/CLRS-Lean/CLRSLean/FourthEdition/Chapter_34/) · [Verified composition](https://tanktechnology.github.io/CLRS-Lean/CLRSLean/Chapter_34/Section_34_1_Polynomial_Time/Composition/)
+
+## Reproduce
+
+~~~sh
+bash replay.sh /path/to/open-math-agents
+python3 -I verify.py
+python3 graft.py example.json --bits
+~~~
+
+Run with the repository's pinned Lean toolchain and initialized Mathlib cache. The replay stages the original statement and the three submission files together, invokes the official checker separately on each file and audits named declarations against the project's axiom allowlist. The independent Python checker reads back the serialized bits. It counts source colorings by row permutations and target partitions by direct exact cover on all length-three paths, and deletes each edge to check bridgelessness. It agrees on the entire solution count for 544 input pairs, including 163 impossible extensions. [Independent checks](verify.log) · [Construction](graft.py)
+

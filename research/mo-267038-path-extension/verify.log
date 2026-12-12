@@ -1,0 +1,4 @@
+Parsed the project bit encoding and exhaustively compared 544 source/target pairs, with 381 yes and 163 no.
+The entire solution count agreed in every case, including 263 instances with more than one solution.
+Every marked edge adds 6 vertices, 9 net edges and one prescribed P4. Direct deletion checks found no bridges.
+K3,3 has 12 colorings/partitions before pinning, 4 with one prescribed edge color, and 0 if adjacent edges have the same fixed color.
