@@ -11,6 +11,7 @@ python3 -I "$src/reduction_cases.py" >"$tmp/boards.csv"
 python3 -I "$src/named_nae_cases.py" >"$tmp/named.csv"
 python3 -I "$src/completion_cases.py" --vectors >"$tmp/rect.csv"
 python3 -I "$src/canonical_grid_cases.py" >"$tmp/grid.csv"
+python3 -I "$src/witness_cases.py" >"$tmp/witness.csv"
 cd "$clrs"
 if [ -z "${CLRS_OLEAN_DIR:-}" ]; then
   lake build +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.GeneralClique.Completeness +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.StatefulFlatMap +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.FixedPairSameInputConcat +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.ExactPolynomialClock +CLRSLean.Chapter_34.Section_34_4_NP_Completeness_Proofs.PolyBuilder.ListPairEq
@@ -19,7 +20,7 @@ lake env bash -s -- "$tmp" "$src" <<'BUILD'
 set -euo pipefail
 cd "$1"
 export LEAN_PATH="$1:${CLRS_OLEAN_DIR:+$CLRS_OLEAN_DIR:}${LEAN_PATH:-}"
-for m in OMAStatements/S_mo_267038 Machine Alphabet Frame Unframe Blocks CLRSDefs Interoperability BinarySource NativeAnchor GraphFacts GridModel RegisteredGoals ListCNF CNFSize NativeDecode DecodeMachine NativeGraph NativeBounds NormalizeCNF NamedTriples RecordMachine RecordCall RecordPhases RecordRuns RecordPoly RecordNative ClauseRecords ClauseWidth ClauseSelect StrictCNF SharedNAE TagMachine SplitMachine NamedGraph FocusMachine FocusPhases FocusRows FocusPoly FocusIndex WordOps WordChoice PointQuery BoundedRows BoundedLoop UnaryOps UnaryLogic UnaryArithmetic WordLookup ArrayLookup RankSelect GraphLayout LayoutWriter BoardAccess BoardIndex BoardAdj BoardBits BoardRequests BoardWriter RectGrid RectWriter RecordSelect LiteralAccess FormulaSize FialaRing FialaCoordinates FialaPlacement FiniteChoice FialaClause FialaGrid RegisteredHardness RectCases FialaCases NativeGraphAudit NativeCases NamedCases BoardCases; do
+for m in OMAStatements/S_mo_267038 Machine Alphabet Frame Unframe Blocks CLRSDefs Interoperability BinarySource NativeAnchor GraphFacts GridModel RegisteredGoals ListCNF CNFSize NativeDecode DecodeMachine NativeGraph NativeBounds NormalizeCNF NamedTriples RecordMachine RecordCall RecordPhases RecordRuns RecordPoly RecordNative ClauseRecords ClauseWidth ClauseSelect StrictCNF SharedNAE TagMachine SplitMachine NamedGraph FocusMachine FocusPhases FocusRows FocusPoly FocusIndex WordOps WordChoice PointQuery BoundedRows BoundedLoop UnaryOps UnaryLogic UnaryArithmetic WordLookup ArrayLookup RankSelect GraphLayout LayoutWriter BoardAccess BoardIndex BoardAdj BoardBits BoardRequests BoardWriter RectGrid RectWriter RecordSelect LiteralAccess FormulaSize FialaRing FialaCoordinates FialaPlacement FiniteChoice FialaClause FialaGrid RegisteredHardness VerifierFacts CardOne ExecutableVerifier IterMachine IterPhases IterRuns IterPoly WordArrays ArrayProofs GraphView FiniteTests PathTests IndexedTranscript PathQueries Coverage GraphLayer DepthSearch BridgeSearch Membership CheckedOriginal VerifierExecution MembershipCases RectCases FialaCases NativeGraphAudit NativeCases NamedCases BoardCases; do
   if ! lean -R "$1" -o "$m.olean" "$m.lean" > "$m.log" 2>&1; then cat "$m.log"; exit 1; fi
 done
 python3 -I - <<'PY'
@@ -50,4 +51,7 @@ cat rect.log
 lean --run FialaCases.lean grid.csv >grid.log
 diff -u "$2/fiala-grid-expected.log" grid.log
 cat grid.log
+lean --run MembershipCases.lean witness.csv >membership.log
+diff -u "$2/membership-expected.log" membership.log
+cat membership.log
 BUILD

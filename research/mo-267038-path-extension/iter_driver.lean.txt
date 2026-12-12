@@ -1,0 +1,69 @@
+namespace IterTests
+open Turing PathTranscript
+open PathTranscript.Records (A B)
+
+abbrev twist : FinTM2 where
+  K := Bool
+  k₀ := false
+  k₁ := true
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := Option Bool
+  initialState := none
+  m _ := .pop false (fun _ a => a)
+    (.branch Option.isSome (.push true (fun a => !a.getD false) (.load (fun _ => none) (.goto (fun _ => ()))))
+      (.load (fun _ => none) .halt))
+
+abbrev shorten : FinTM2 where
+  K := Unit
+  k₀ := ()
+  k₁ := ()
+  Γ _ := Bool
+  Λ := Unit
+  main := ()
+  σ := Unit
+  initialState := ()
+  m _ := .pop () (fun _ _ => ()) .halt
+
+def flipBits : Bool ≃ Bool := ⟨Bool.not,Bool.not,Bool.not_not,Bool.not_not⟩
+
+def verify (m : FinTM2) [Inhabited (A m)] [Fintype (B m)] [BEq (B m)] [BEq m.σ]
+    (again : B m ≃ A m) (keys : List m.K) (work : List (A m) → List (B m)) (clock : List (A m) → ℕ)
+    (w : List (A m)) (fuel : ℕ) : Bool := Id.run do
+  let mut next := w
+  let mut expected := w.map again.symm
+  let mut time := if fuel=0 then 2*w.length+2 else 1
+  for _ in [:fuel] do
+    time := time+2*next.length+2+clock next
+    expected := work next
+    next := expected.map again
+  let M := IterMachine.machine m again
+  let mut state := initList M (IterMachine.packed w fuel)
+  for _ in [:time] do
+    let some s := M.step state | return false
+    state := s
+  return state.l.isNone && state.var.inner==m.initialState && state.var.readInput.isNone && state.var.readA.isNone &&
+    state.var.readB.isNone && state.var.readOutput.isNone && (state.stk (.inl m.k₁))==expected &&
+    keys.all (fun k => decide (k=m.k₁) || (state.stk (.inl k)).isEmpty) &&
+    (state.stk (.inr .buffer)).isEmpty && (state.stk (.inr .input)).isEmpty && (state.stk (.inr .archive)).isEmpty &&
+    (state.stk (.inr .output)).isEmpty
+
+def words : ℕ → List (List Bool)
+  | 0 => [[]]
+  | n+1 => []::[false,true].flatMap (fun b => (words n).map (b::·))
+
+end IterTests
+
+def main : IO Unit := do
+  let mut checked := 0
+  for w in IterTests.words 6 do
+    for k in [:8] do
+      for transfer in [Equiv.refl Bool,IterTests.flipBits] do
+        unless IterTests.verify IterTests.twist transfer [false,true] (fun w => w.reverse.map Bool.not) (fun w => w.length+1) w k do
+          throw (IO.userError s!"twist iterator failed on {w} after {k} calls")
+        unless IterTests.verify IterTests.shorten transfer [()] List.tail (fun _ => 1) w k do
+          throw (IO.userError s!"shrinking iterator failed on {w} after {k} calls")
+        checked := checked+2
+  IO.println s!"{checked} complete TM2 iterations matched independent outputs, exact step counts and every final stack, including zero calls and shrinking states."
+

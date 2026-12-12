@@ -1,7 +1,8 @@
 import NativeBounds
 import NormalizeCNF
 import NamedGraph
-import RegisteredHardness
+import CheckedOriginal
+import VerifierExecution
 
 #print axioms PathExtension.ThreeCNF.binary_three_cnf_hard
 #print axioms PathExtension.Formula.cnf_recognition
@@ -80,3 +81,26 @@ import RegisteredHardness
 #print axioms PathExtension.FialaGrid.recognition_hard
 #print axioms PathExtension.FialaGrid.raw_family
 #print axioms PathExtension.FialaGrid.registered_hardness
+
+#print axioms PathExtension.IterMachine.zeroRun
+#print axioms PathExtension.IterMachine.positiveRun
+#print axioms PathExtension.IterMachine.compiler
+#print axioms PathExtension.WordArrays.matrix_encoded
+#print axioms PathExtension.WordArrays.chosen_encoded
+#print axioms PathExtension.GraphView.render
+#print axioms PathExtension.GraphView.prescribed_repr
+#print axioms PathExtension.GraphLayer.fixed_space
+#print axioms PathExtension.DepthSearch.search
+#print axioms PathExtension.DepthSearch.search_reaches
+#print axioms PathExtension.BridgeSearch.check
+#print axioms PathExtension.BridgeSearch.test_exact
+#print axioms PathExtension.IndexedTranscript.exact_transcript
+#print axioms PathExtension.PathQueries.coverage
+#print axioms PathExtension.PathQueries.cubicCode
+#print axioms PathExtension.PathMembership.verifierMachine
+#print axioms PathExtension.PathMembership.verifier_poly
+#print axioms PathExtension.PathMembership.registered_membership
+#print axioms PathExtension.PathMembership.recognition_inNP
+#print axioms PathExtension.PathMembership.recognition_np_complete
+#print axioms PathExtension.VerifierExecution.run_verifier
+#print axioms OMA.S_mo_267038.main

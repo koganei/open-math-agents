@@ -14,7 +14,7 @@ def graph_stage(src, out):
     (out/'GraphFacts.lean').write_text(before_wrap.replace(project_import,'import OMAStatements.S_mo_267038',1))
     for module in ['ListCNF','CNFSize','NamedTriples','GridModel']:
         (out/(module+'.lean')).write_text('import GraphFacts\n')
-    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','WordOps','WordChoice','PointQuery','BoundedRows','BoundedLoop','UnaryOps','UnaryLogic','UnaryArithmetic','WordLookup','ArrayLookup','RankSelect','GraphLayout','LayoutWriter','BoardAccess','BoardIndex','BoardAdj','BoardBits','BoardRequests','BoardWriter','BoardCases','RectGrid','RectWriter','RecordSelect','LiteralAccess','FormulaSize','FialaRing','FialaCoordinates','FialaPlacement','FiniteChoice','FialaClause','FialaGrid','RegisteredHardness','RectCases','FialaCases','NativeGraphAudit','NativeCases']:
+    for module in ['NativeAnchor','NativeDecode','DecodeMachine','NativeGraph','NativeBounds','NormalizeCNF','RecordNative','ClauseRecords','ClauseWidth','ClauseSelect','StrictCNF','SharedNAE','TagMachine','SplitMachine','NamedGraph','NamedCases','WordOps','WordChoice','PointQuery','BoundedRows','BoundedLoop','UnaryOps','UnaryLogic','UnaryArithmetic','WordLookup','ArrayLookup','RankSelect','GraphLayout','LayoutWriter','BoardAccess','BoardIndex','BoardAdj','BoardBits','BoardRequests','BoardWriter','BoardCases','RectGrid','RectWriter','RecordSelect','LiteralAccess','FormulaSize','FialaRing','FialaCoordinates','FialaPlacement','FiniteChoice','FialaClause','FialaGrid','RegisteredHardness','RectCases','FialaCases','CardOne','WordArrays','ArrayProofs','GraphView','FiniteTests','PathTests','IndexedTranscript','PathQueries','Coverage','GraphLayer','DepthSearch','BridgeSearch','Membership','VerifierExecution','MembershipCases','NativeGraphAudit','NativeCases']:
         (out/(module+'.lean')).write_bytes((src/(module+'.lean')).read_bytes())
 
     reduction = (src/'reductions/mo-267038.R2.lean').read_text()
@@ -23,9 +23,19 @@ def graph_stage(src, out):
     (out/'RegisteredGoals.lean').write_text(goals+'\nend OMA.R_mo_267038_R2\n')
 
     h4 = (src/'proofs/mo-267038.R2.H4.lean').read_text()
+    proof_end = h4.index('namespace PathTranscript.PairMachine')
+    verifier = h4.rindex('namespace PathTranscript',0,h4.index('def cubicTest'))
+    (out/'VerifierFacts.lean').write_text(h4[:verifier].replace(project_import,'import RegisteredGoals',1))
+    (out/'ExecutableVerifier.lean').write_text('import VerifierFacts\nimport CardOne\n'+h4[verifier:proof_end])
+    statement = (src/'statements/mo-267038.lean').read_text()
+    original = statement[statement.index('theorem main :'):].split(' := by',1)[0]
+    assert original == 'theorem main : InNP Recognition ∧ NPHard Recognition'
+    (out/'CheckedOriginal.lean').write_text('import Membership\nnamespace OMA.S_mo_267038\n'+
+        original+' := PathExtension.PathMembership.recognition_np_complete\nend OMA.S_mo_267038\n')
     stages = [
         ('Records','Machine',['RecordMachine','RecordCall','RecordPhases','RecordRuns','RecordPoly']),
-        ('Focus','RecordPoly',['FocusMachine','FocusPhases','FocusRows','FocusPoly','FocusIndex'])
+        ('Focus','RecordPoly',['FocusMachine','FocusPhases','FocusRows','FocusPoly','FocusIndex']),
+        ('IterMachine','RecordPoly',['IterMachine','IterPhases','IterRuns','IterPoly'])
     ]
     for namespace,previous,modules in stages:
         name = 'PathTranscript.'+namespace
