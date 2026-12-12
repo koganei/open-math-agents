@@ -1935,6 +1935,426 @@ theorem represent_precolor {m} (G : SimpleGraph (Fin m)) [DecidableRel G.Adj]
 end
 end PathExtension
 
+namespace PathExtension.Completion
+open Finset
+
+abbrev Cell := Option (Option (Fin 3))
+abbrev Table (A B : Type) := A → B → Cell
+
+def support {I : Type} [Fintype I] (r : I → Cell) : Finset I := univ.filter fun i => (r i).isSome
+def deg {I : Type} [Fintype I] (r : I → Cell) := (support r).card
+
+def fits {I : Type} (r : I → Cell) (c : I → Fin 3) : Prop :=
+  (∀ i j, (r i).isSome → (r j).isSome → c i=c j → i=j) ∧
+    ∀ i k, r i=some (some k) → c i=k
+
+def feasible {A B : Type} (t : Table A B) : Prop :=
+  ∃ c : A → B → Fin 3, (∀ a, fits (t a) (c a)) ∧ ∀ b, fits (fun a => t a b) (fun a => c a b)
+
+section
+variable {I J : Type} [Fintype I] [Fintype J] [DecidableEq I] [DecidableEq J]
+def marker {X : Type} [DecidableEq X] (base : X) (d : ℕ) (p : X) : Cell :=
+  if p=base ∧ d<3 then some none else none
+
+def grow (t : Table I J) : Table (I ⊕ J) (J ⊕ I)
+  | .inl a,.inl b => t a b
+  | .inr b,.inr a => t a b
+  | .inl a,.inr a' => marker a (deg (t a)) a'
+  | .inr b,.inl b' => marker b (deg fun a => t a b) b'
+
+theorem marker_mem {X : Type} [DecidableEq X] (a b : X) (d : ℕ) :
+    (marker a d b).isSome=true ↔ b=a ∧ d<3 := by
+  by_cases h : b=a ∧ d<3 <;> simp [marker,h]
+
+theorem marker_symm {X : Type} [DecidableEq X] (a b : X) (d : X → ℕ) :
+    marker a (d a) b = marker b (d b) a := by
+  by_cases h : a=b
+  · subst b; rfl
+  · simp [marker,h,Ne.symm h]
+
+omit [DecidableEq I] [DecidableEq J] in
+theorem merge_degree (r : I → Cell) (s : J → Cell) : deg (Sum.elim r s)=deg r+deg s := by
+  have e : support (Sum.elim r s) = (support r).disjSum (support s) := by
+    ext x; cases x <;> simp [support]
+  rw [deg,e,card_disjSum]; rfl
+
+theorem marker_degree {X : Type} [Fintype X] [DecidableEq X] (a : X) (d : ℕ) :
+    deg (marker a d) = if d<3 then 1 else 0 := by
+  have e : support (marker a d) = if d<3 then {a} else ∅ := by
+    ext b
+    by_cases h : d<3 <;> simp [support,marker_mem,h]
+  rw [deg,e]; split <;> simp
+
+def inc (d : ℕ) := if d<3 then d+1 else d
+
+theorem inc_add (d : ℕ) : d+(if d<3 then 1 else 0)=inc d := by
+  by_cases h : d<3 <;> simp [inc,h]
+
+theorem row_degree (t : Table I J) (v : I ⊕ J) :
+    deg (grow t v) = inc (Sum.elim (fun a => deg (t a)) (fun b => deg (fun a => t a b)) v) := by
+  cases v with
+  | inl a =>
+    have e : grow t (.inl a) = Sum.elim (t a) (marker a (deg (t a))) := by funext b; cases b <;> rfl
+    rw [e,merge_degree,marker_degree]
+    exact inc_add _
+  | inr b =>
+    have e : grow t (.inr b) = Sum.elim (marker b (deg fun a => t a b)) (fun a => t a b) := by funext a; cases a <;> rfl
+    rw [e,merge_degree,marker_degree]
+    exact (Nat.add_comm _ _).trans (inc_add _)
+
+theorem col_degree (t : Table I J) (v : J ⊕ I) :
+    deg (fun x => grow t x v) = inc (Sum.elim (fun b => deg (fun a => t a b)) (fun a => deg (t a)) v) := by
+  cases v with
+  | inl b =>
+    have e : (fun x => grow t x (.inl b)) = Sum.elim (fun a => t a b) (marker b (deg fun a => t a b)) := by
+      funext x; cases x with
+      | inl => rfl
+      | inr j => exact marker_symm j b (fun z => deg fun a => t a z)
+    rw [e,merge_degree,marker_degree]
+    exact inc_add _
+  | inr a =>
+    have e : (fun x => grow t x (.inr a)) = Sum.elim (marker a (deg (t a))) (t a) := by
+      funext x; cases x with
+      | inl j => exact marker_symm j a (fun z => deg (t z))
+      | inr => rfl
+    rw [e,merge_degree,marker_degree]
+    exact (Nat.add_comm _ _).trans (inc_add _)
+end
+
+section
+variable {I J : Type}
+theorem merge_fits (r : I → Cell) (s : J → Cell) (f : I → Fin 3) (g : J → Fin 3)
+    (hr : fits r f) (hs : fits s g) (disjoint : ∀ i j, (r i).isSome → (s j).isSome → f i≠g j) :
+    fits (Sum.elim r s) (Sum.elim f g) := by
+  constructor
+  · rintro (i|j) (k|l) hi hk e
+    · exact congrArg Sum.inl (hr.1 i k hi hk e)
+    · exact (disjoint i l hi hk e).elim
+    · exact (disjoint k j hk hi e.symm).elim
+    · exact congrArg Sum.inr (hs.1 j l hi hk e)
+  · rintro (i|j) k h
+    · exact hr.2 i k h
+    · exact hs.2 j k h
+
+theorem marker_fits [DecidableEq J] (a : J) (d : ℕ) (g : J → Fin 3) : fits (marker a d) g := by
+  constructor
+  · intro j l hj hl _
+    exact ((marker_mem a j d).mp hj).1.trans ((marker_mem a l d).mp hl).1.symm
+  · intro i k h
+    by_cases e : i=a ∧ d<3 <;> simp [marker,e] at h
+
+variable [Fintype I]
+noncomputable def spare (r : I → Cell) (c : I → Fin 3) : Fin 3 :=
+  Classical.epsilon fun k => ∀ i,(r i).isSome → c i≠k
+
+theorem spare_free (r : I → Cell) (c : I → Fin 3) (d : deg r<3) :
+    ∀ i,(r i).isSome → c i≠spare r c := by
+  classical
+  unfold spare
+  apply Classical.epsilon_spec (p := fun k : Fin 3 => ∀ i,(r i).isSome → c i≠k)
+  by_contra! h
+  have sub : univ ⊆ (support r).image c := by
+    intro k _
+    obtain ⟨i,hi,eq⟩ := h k
+    exact mem_image.mpr ⟨i,by simpa [support] using hi,eq⟩
+  have bound := (card_le_card sub).trans card_image_le
+  change (support r).card<3 at d
+  exact (Nat.not_le_of_gt d) (by simpa using bound)
+
+theorem fill_disjoint [DecidableEq J] (r : I → Cell) (c : I → Fin 3) (a : J) (g : J → Fin 3)
+    (value : g a=spare r c) : ∀ i j, (r i).isSome → (marker a (deg r) j).isSome → c i≠g j := by
+  intro i j hi hj
+  obtain ⟨rfl,h⟩ := (marker_mem a j _).mp hj
+  rw [value]
+  exact spare_free r c h i hi
+
+end
+end PathExtension.Completion
+
+namespace PathExtension.Completion
+open Finset
+
+def flip {A B C : Type} (t : A → B → C) (b : B) (a : A) := t a b
+
+section
+variable {I J : Type} [Fintype I] [Fintype J] [DecidableEq I] [DecidableEq J]
+
+def diagonal {X : Type} [DecidableEq X] (f : X → Fin 3) (a b : X) := if a=b then f a else 0
+
+theorem diagonal_symm {X : Type} [DecidableEq X] (f : X → Fin 3) (a b : X) :
+    diagonal f a b = diagonal f b a := by
+  by_cases h : a=b
+  · subst b; rfl
+  · simp [diagonal,h,Ne.symm h]
+
+noncomputable def liftColor (t : Table I J) (c : I → J → Fin 3) : I ⊕ J → J ⊕ I → Fin 3
+  | .inl a,.inl b => c a b
+  | .inr b,.inr a => c a b
+  | .inl a,.inr j => diagonal (fun z => spare (t z) (c z)) a j
+  | .inr b,.inl j => diagonal (fun z => spare (flip t z) (flip c z)) b j
+
+theorem flip_grow (t : Table I J) : flip (grow t) = grow (flip t) := by
+  funext x y
+  rcases x with b|a <;> rcases y with i|j
+  · rfl
+  · exact marker_symm j b (fun z => deg (flip t z))
+  · exact marker_symm i a (fun z => deg (t z))
+  · rfl
+
+omit [Fintype I] [Fintype J] in
+theorem flip_lift (t : Table I J) (c : I → J → Fin 3) :
+    flip (liftColor t c) = liftColor (flip t) (flip c) := by
+  funext x y
+  rcases x with b|a <;> rcases y with i|j
+  · rfl
+  · exact diagonal_symm (fun z => spare (flip t z) (flip c z)) j b
+  · exact diagonal_symm (fun z => spare (t z) (c z)) i a
+  · rfl
+
+theorem lift_rows (t : Table I J) (c : I → J → Fin 3)
+    (rows : ∀ a,fits (t a) (c a)) (cols : ∀ b,fits (flip t b) (flip c b)) (z : I ⊕ J) :
+    fits (grow t z) (liftColor t c z) := by
+  cases z with
+  | inl a =>
+    let g := diagonal (fun z => spare (t z) (c z)) a
+    have eq : grow t (.inl a) = Sum.elim (t a) (marker a (deg (t a))) := by funext j; cases j <;> rfl
+    have e : liftColor t c (.inl a) = Sum.elim (c a) g := by funext j; cases j <;> rfl
+    rw [eq,e]
+    exact merge_fits _ _ _ _ (rows a) (marker_fits _ _ _)
+      (fill_disjoint _ _ a g (by simp [g,diagonal]))
+  | inr b =>
+    let g := diagonal (fun z => spare (flip t z) (flip c z)) b
+    have eq : grow t (.inr b) = Sum.elim (marker b (deg (flip t b))) (flip t b) := by funext j; cases j <;> rfl
+    have e : liftColor t c (.inr b) = Sum.elim g (flip c b) := by funext j; cases j <;> rfl
+    rw [eq,e]
+    exact merge_fits _ _ _ _ (marker_fits _ _ _) (cols b)
+      (fun j i hj hi => (fill_disjoint (flip t b) (flip c b) b g (by simp [g,diagonal]) i j hi hj).symm)
+
+theorem grow_feasible (t : Table I J) : feasible (grow t) ↔ feasible t := by
+  constructor
+  · rintro ⟨c,rows,cols⟩
+    have restrict {A B : Type} (p : A ⊕ B → Cell) (f : A ⊕ B → Fin 3) (h : fits p f) :
+        fits (fun i : A => p (.inl i)) (fun i : A => f (.inl i)) :=
+      ⟨fun i j hi hj e => Sum.inl.inj (h.1 _ _ hi hj e),fun i k hk => h.2 _ k hk⟩
+    exact ⟨fun a b => c (.inl a) (.inl b),
+      fun a => restrict _ _ (rows (.inl a)),fun b => restrict _ _ (cols (.inl b))⟩
+  · rintro ⟨c,rows,cols⟩
+    refine ⟨liftColor t c,lift_rows t c rows cols,?_⟩
+    intro v
+    change fits (flip (grow t) v) (flip (liftColor t c) v)
+    rw [flip_grow,flip_lift]
+    exact lift_rows (flip t) (flip c) cols rows v
+end
+
+def inRange {A B : Type} [Fintype A] [Fintype B] (t : Table A B) (n : ℕ) : Prop :=
+  (∀ a, n≤deg (t a) ∧ deg (t a)≤3) ∧ ∀ b, n≤deg (flip t b) ∧ deg (flip t b)≤3
+
+theorem inc_range (n d : ℕ) (h : n≤d ∧ d≤3) : min 3 (n+1) ≤ inc d ∧ inc d≤3 := by
+  unfold inc
+  split <;> omega
+
+theorem grow_range {A B : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B]
+    (t : Table A B) (n : ℕ) (h : inRange t n) : inRange (grow t) (min 3 (n+1)) := by
+  constructor
+  · intro v
+    rw [row_degree]
+    cases v with
+    | inl a => exact inc_range _ _ (h.1 a)
+    | inr b => exact inc_range _ _ (h.2 b)
+  · intro v
+    change _ ≤ deg (fun x => grow t x v) ∧ deg (fun x => grow t x v) ≤ _
+    rw [col_degree]
+    cases v with
+    | inl b => exact inc_range _ _ (h.2 b)
+    | inr a => exact inc_range _ _ (h.1 a)
+
+abbrev completed {A B : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B] (t : Table A B) :=
+  grow (grow (grow t))
+
+theorem completion_cubic {A B : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B]
+    (t : Table A B) (h : inRange t 0) : inRange (completed t) 3 :=
+  grow_range _ 2 (grow_range _ 1 (grow_range _ 0 h))
+
+theorem completion_extends {A B : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B]
+    (t : Table A B) : feasible (completed t) ↔ feasible t :=
+  (grow_feasible _).trans ((grow_feasible _).trans (grow_feasible _))
+
+end PathExtension.Completion
+
+namespace PathExtension.Completion
+open Finset
+
+def pull {I J A B : Type} (e : A ≃ I) (f : B ≃ J) (t : Table I J) : Table A B :=
+  fun a b => t (e a) (f b)
+
+theorem degree_pull {I A : Type} [Fintype I] [Fintype A] (e : A ≃ I) (r : I → Cell) :
+    deg (fun a => r (e a)) = deg r := by
+  classical
+  have s : (support (fun a => r (e a))).map e.toEmbedding = support r := by
+    ext i; simp [support]
+  rw [deg,deg,←s,card_map]
+
+theorem fits_pull {I A : Type} (e : A ≃ I) (r : I → Cell) (c : I → Fin 3) (h : fits r c) :
+    fits (fun a => r (e a)) (fun a => c (e a)) :=
+  ⟨fun _ _ ha hb eq => e.injective (h.1 _ _ ha hb eq),fun a => h.2 (e a)⟩
+
+theorem feasible_pull {I J A B : Type} (e : A ≃ I) (f : B ≃ J) (t : Table I J) (h : feasible t) :
+    feasible (pull e f t) := by
+  obtain ⟨c,r,s⟩ := h
+  exact ⟨fun a b => c (e a) (f b),fun a => fits_pull f _ _ (r (e a)),fun b => fits_pull e _ _ (s (f b))⟩
+
+theorem pull_iff {I J A B : Type} (e : A ≃ I) (f : B ≃ J) (t : Table I J) :
+    feasible (pull e f t) ↔ feasible t := by
+  refine ⟨fun h => ?_,feasible_pull e f t⟩
+  have q := feasible_pull e.symm f.symm _ h
+  have eq : pull e.symm f.symm (pull e f t) = t := by funext i j; simp [pull]
+  rwa [eq] at q
+
+theorem pull_range {I J A B : Type} [Fintype I] [Fintype J] [Fintype A] [Fintype B]
+    (e : A ≃ I) (f : B ≃ J) (t : Table I J) (k : ℕ) (h : inRange t k) : inRange (pull e f t) k := by
+  constructor
+  · intro a
+    change k≤deg (fun b => t (e a) (f b)) ∧ deg (fun b => t (e a) (f b))≤3
+    rw [degree_pull f (t (e a))]
+    exact h.1 (e a)
+  · intro b
+    change k≤deg (fun a => t (e a) (f b)) ∧ deg (fun a => t (e a) (f b))≤3
+    rw [degree_pull e (fun i => t i (f b))]
+    exact h.2 (f b)
+
+def squareGrow {m n : ℕ} (t : Table (Fin m) (Fin n)) : Table (Fin (m+n)) (Fin (m+n)) :=
+  pull finSumFinEquiv.symm ((finCongr (Nat.add_comm m n)).trans finSumFinEquiv.symm) (grow t)
+
+theorem square_iff {m n} (t : Table (Fin m) (Fin n)) : feasible (squareGrow t) ↔ feasible t :=
+  (pull_iff _ _ _).trans (grow_feasible t)
+
+theorem square_range {m n} (t : Table (Fin m) (Fin n)) (k : ℕ) (h : inRange t k) :
+    inRange (squareGrow t) (min 3 (k+1)) := pull_range _ _ _ _ (grow_range t k h)
+
+def number {m n} (t : Table (Fin m) (Fin n)) := squareGrow (squareGrow (squareGrow t))
+
+theorem number_cubic {m n} (t : Table (Fin m) (Fin n)) (h : inRange t 0) :
+    inRange (number t) 3 := square_range _ 2 (square_range _ 1 (square_range _ 0 h))
+
+theorem number_iff {m n} (t : Table (Fin m) (Fin n)) : feasible (number t) ↔ feasible t :=
+  (square_iff _).trans ((square_iff _).trans (square_iff _))
+
+end PathExtension.Completion
+
+namespace PathExtension.Completion
+open Finset OMA.S_mo_267038
+
+def cells {n} (t : Table (Fin n) (Fin n)) : Edge n → Symbol := fun e => t e.1 e.2
+
+theorem cell_mem {n} (t : Table (Fin n) (Fin n)) (i j : Fin n) :
+    (i,j) ∈ sourceBoard (cells t) ↔ (t i j).isSome := by
+  constructor
+  · exact fun h => (Finset.mem_filter.mp h).2
+  · exact fun h => Finset.mem_filter.mpr ⟨mem_univ _,h⟩
+
+theorem row_size {n} (t : Table (Fin n) (Fin n)) (i : Fin n) :
+    (row (sourceBoard (cells t)) i).card = deg (t i) := by
+  classical
+  let emb : Fin n ↪ Edge n := ⟨fun j => (i,j), fun _ _ h => congrArg Prod.snd h⟩
+  have e : (support (t i)).map emb = row (sourceBoard (cells t)) i := by
+    ext ⟨a,b⟩
+    constructor
+    · intro h
+      obtain ⟨j,hj,eq⟩ := mem_map.mp h
+      change (i,j)=(a,b) at eq
+      cases eq
+      exact mem_filter.mpr ⟨(cell_mem t _ _).mpr (mem_filter.mp hj).2,rfl⟩
+    · intro h
+      obtain ⟨he,ei⟩ := mem_filter.mp h
+      change a=i at ei
+      subst a
+      exact mem_map.mpr ⟨b,mem_filter.mpr ⟨mem_univ _,(cell_mem t _ _).mp he⟩,rfl⟩
+  rw [←e,card_map]; rfl
+
+theorem col_size {n} (t : Table (Fin n) (Fin n)) (j : Fin n) :
+    (col (sourceBoard (cells t)) j).card = deg (flip t j) := by
+  classical
+  let emb : Fin n ↪ Edge n := ⟨fun i => (i,j), fun _ _ h => congrArg Prod.fst h⟩
+  have e : (support (flip t j)).map emb = col (sourceBoard (cells t)) j := by
+    ext ⟨a,b⟩
+    constructor
+    · intro h
+      obtain ⟨i,hi,eq⟩ := mem_map.mp h
+      change (i,j)=(a,b) at eq
+      cases eq
+      exact mem_filter.mpr ⟨(cell_mem t _ _).mpr (mem_filter.mp hi).2,rfl⟩
+    · intro h
+      obtain ⟨he,ej⟩ := mem_filter.mp h
+      change b=j at ej
+      subst b
+      exact mem_map.mpr ⟨a,mem_filter.mpr ⟨mem_univ _,(cell_mem t _ _).mp he⟩,rfl⟩
+  rw [←e,card_map]; rfl
+
+theorem registered_cubic {n} (t : Table (Fin n) (Fin n)) (r : inRange t 3) :
+    cubic (sourceBoard (cells t)) :=
+  ⟨fun i => (row_size t i).trans (Nat.le_antisymm (r.1 i).2 (r.1 i).1),
+   fun j => (col_size t j).trans (Nat.le_antisymm (r.2 j).2 (r.2 j).1)⟩
+
+theorem compatible_iff {n} (t : Table (Fin n) (Fin n)) (r : inRange t 3) :
+    compatible (cells t) ↔ feasible t := by
+  have reg := registered_cubic t r
+  constructor
+  · rintro ⟨c,hc,pins⟩
+    have good := (proper_iff _ c reg).mpr hc
+    refine ⟨fun i j => c (i,j),fun i => ⟨?_,?_⟩,fun j => ⟨?_,?_⟩⟩
+    · intro j k hj hk e
+      by_contra ne
+      exact good (i,j) ((cell_mem t i j).mpr hj) (i,k) ((cell_mem t i k).mpr hk)
+        (fun p => ne (congrArg Prod.snd p)) (Or.inl rfl) e
+    · exact fun j k hk => pins (i,j) k hk
+    · intro a b ha hb e
+      by_contra ne
+      exact good (a,j) ((cell_mem t a j).mpr ha) (b,j) ((cell_mem t b j).mpr hb)
+        (fun p => ne (congrArg Prod.fst p)) (Or.inr rfl) e
+    · exact fun i k hk => pins (i,j) k hk
+  · rintro ⟨c,rows,cols⟩
+    refine ⟨fun e => c e.1 e.2,(proper_iff _ _ reg).mp ?_,fun e k hk => (rows e.1).2 e.2 k hk⟩
+    rintro ⟨i,j⟩ he ⟨k,l⟩ hf diff (same|same) e
+    · change i=k at same
+      subst k
+      have jl := (rows i).1 j l ((cell_mem t _ _).mp he) ((cell_mem t _ _).mp hf) e
+      exact diff (jl ▸ rfl)
+    · change j=l at same
+      subst l
+      have ik := (cols j).1 i k ((cell_mem t _ _).mp he) ((cell_mem t _ _).mp hf) e
+      exact diff (ik ▸ rfl)
+
+/-- A rectangular subcubic table is sent to a promised instance of the actual path problem. -/
+def cubeWord {m n} (t : Table (Fin m) (Fin n)) := sourceWord (cells (number t))
+
+theorem source_iff {m n} (t : Table (Fin m) (Fin n)) (h : inRange t 0) :
+    sourceLanguage (cubeWord t) ↔ feasible t := by
+  have r := number_cubic t h
+  rw [reduce_exact,cubeWord,reduce_table _ (registered_cubic _ r),table_correct _ (registered_cubic _ r)]
+  exact (compatible_iff _ r).trans (number_iff t)
+
+theorem target_iff {m n} (t : Table (Fin m) (Fin n)) (h : inRange t 0) :
+    Recognition (reduceWord (cubeWord t)) ↔ feasible t :=
+  (reduce_exact _).symm.trans (source_iff t h)
+
+theorem target_promised {m n} (t : Table (Fin m) (Fin n)) :
+    promised (reduceWord (cubeWord t)) := reduce_promised _
+
+theorem source_length {n} (t : Edge n → Symbol) : (sourceWord t).length = n+1+3*n*n := by
+  have l := flat_length (pairs n) (fun e => symbolBits (t e)) 3 (fun e => symbol_length _)
+  simp only [sourceWord,List.length_append,List.length_replicate,List.length_cons]
+  rw [l]
+  simp only [pairs,List.length_map,List.length_finRange]
+  ring
+
+theorem cube_length {m n} (t : Table (Fin m) (Fin n)) :
+    (cubeWord t).length = 4*(m+n)+1+48*(m+n)^2 := by
+  unfold cubeWord
+  rw [source_length]
+  ring
+
+end PathExtension.Completion
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source

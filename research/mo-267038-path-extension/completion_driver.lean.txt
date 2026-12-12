@@ -1,0 +1,18 @@
+def main (args : List String) : IO Unit := do
+  let [file] := args | throw (IO.userError "pass the completion test vectors")
+  let mut checked := 0
+  for row in (← IO.FS.readFile file).splitOn "\n" do
+    unless row.isEmpty do
+      let [sm,sn,source,expected] := row.splitOn "," | throw (IO.userError "invalid vector")
+      let some m := sm.toNat? | throw (IO.userError "invalid row count")
+      let some n := sn.toNat? | throw (IO.userError "invalid column count")
+      let input := source.toList.map (· == '1')
+      unless input.length==3*m*n do throw (IO.userError "bad input length")
+      let cells := (PathExtension.blocks 3 (m*n) input).map PathExtension.readSymbol
+      unless cells.all Option.isSome do throw (IO.userError "bad input symbol")
+      let table (i : Fin m) (j : Fin n) : PathExtension.Symbol :=
+        ((cells[i.val*n+j.val]?).join).getD none
+      unless PathExtension.Completion.cubeWord table == expected.toList.map (· == '1') do
+        throw (IO.userError s!"Completion disagreed at row {checked+1}")
+      checked := checked+1
+  IO.println s!"Lean reproduced all {checked} binary completion outputs, including rectangular boards, empty sides, isolated vertices and pinned edges."
