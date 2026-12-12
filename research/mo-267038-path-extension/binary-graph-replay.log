@@ -1,0 +1,5 @@
+'PathExtension.CanonicalNAE.reductionMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.CanonicalNAE.registered_of_nae' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PathExtension.CanonicalNAE.disjoint_paths' depends on axioms: [propext, Classical.choice, Quot.sound]
+65835 raw binary words: 58598 malformed, 6321 satisfiable; parser, recognizer, repair and semantics agreed.
+488912 graph table cells agreed on 115 canonical source formulas.
