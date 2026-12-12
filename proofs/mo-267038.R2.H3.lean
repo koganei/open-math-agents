@@ -3927,6 +3927,93 @@ theorem nae_promised (us : List Triple) : promised (naeGraph us) := graph_promis
 end PathExtension.Formula
 
 
+namespace PathExtension.RectGrid
+open Completion (Table squareGrow)
+
+structure Grid (D : Type) where
+  height : D → ℕ
+  width : D → ℕ
+  cell : D → ℕ → ℕ → Symbol
+
+def Grid.table {D : Type} (g : Grid D) (d : D) : Table (Fin (g.height d)) (Fin (g.width d)) :=
+  fun i j => g.cell d i.val j.val
+
+def rowDegree {D} (g : Grid D) (d : D) (i : ℕ) :=
+  (List.finRange (g.width d)).countP (fun j => (g.cell d i j.val).isSome)
+
+def colDegree {D} (g : Grid D) (d : D) (j : ℕ) :=
+  (List.finRange (g.height d)).countP (fun i => (g.cell d i.val j).isSome)
+
+theorem counted_degree {n : ℕ} (r : Fin n → Symbol) :
+    (List.finRange n).countP (fun i => (r i).isSome)=Completion.deg r := by
+  classical
+  rw [List.countP_eq_length_filter]
+  let xs := (List.finRange n).filter fun i => (r i).isSome
+  have nd : xs.Nodup := (List.nodup_finRange n).filter _
+  have seen : xs.toFinset=Completion.support r := by ext i; simp [xs,Completion.support]
+  change xs.length=(Completion.support r).card
+  rw [←seen,List.toFinset_card_of_nodup nd]
+
+def diagonal (a b deg : ℕ) : Symbol := if b=a ∧ deg<3 then some none else none
+
+def grown {D : Type} (g : Grid D) : Grid D where
+  height d := g.height d+g.width d
+  width d := g.height d+g.width d
+  cell d u v :=
+    if u<g.height d then
+      if v<g.width d then g.cell d u v else diagonal u (v-g.width d) (rowDegree g d u)
+    else if v<g.width d then diagonal (u-g.height d) v (colDegree g d (u-g.height d))
+      else g.cell d (v-g.width d) (u-g.height d)
+
+theorem diag_marker {n : ℕ} (a b : Fin n) (k : ℕ) : diagonal a.val b.val k=Completion.marker a k b := by
+  simp only [diagonal,Completion.marker,Fin.ext_iff]
+
+theorem grow_table {D : Type} (g : Grid D) (d : D) :
+    (grown g).table d=squareGrow (g.table d) := by
+  let m := g.height d
+  let n := g.width d
+  let col : (Fin n ⊕ Fin m) ≃ Fin (m+n) := finSumFinEquiv.trans (finCongr (Nat.add_comm m n)).symm
+  have atPair (a : Fin m ⊕ Fin n) (b : Fin n ⊕ Fin m) :
+      squareGrow (g.table d) (finSumFinEquiv a) (col b)=Completion.grow (g.table d) a b := by
+    simp only [squareGrow,Completion.pull,Equiv.symm_apply_apply,col,Equiv.trans_apply,Equiv.apply_symm_apply]
+  funext i j
+  obtain ⟨a,rfl⟩ := (finSumFinEquiv : (Fin m ⊕ Fin n) ≃ _).surjective i
+  obtain ⟨b,rfl⟩ := col.surjective j
+  rw [atPair]
+  cases a with
+  | inl a => cases b with
+    | inl b =>
+      change (if a.val < m then (if b.val < n then _ else _) else _)=_
+      rw [if_pos a.isLt,if_pos b.isLt]
+      rfl
+    | inr b =>
+      change (if a.val < m then (if n+b.val < n then _ else _) else _)=_
+      rw [if_pos a.isLt,if_neg (by omega : ¬n+b.val < n)]
+      change diagonal a.val (n+b.val-n) (rowDegree g d a.val)=Completion.marker a (Completion.deg (g.table d a)) b
+      rw [Nat.add_sub_cancel_left,show rowDegree g d a.val=Completion.deg (g.table d a) from counted_degree _,diag_marker]
+  | inr a => cases b with
+    | inl b =>
+      change (if m+a.val < m then _ else (if b.val < n then _ else _))=_
+      rw [if_neg (by omega : ¬m+a.val < m),if_pos b.isLt]
+      change diagonal (m+a.val-m) b.val (colDegree g d (m+a.val-m))=Completion.marker a (Completion.deg fun i => g.table d i a) b
+      rw [Nat.add_sub_cancel_left,show colDegree g d a.val=Completion.deg (fun i => g.table d i a) from counted_degree _,diag_marker]
+    | inr b =>
+      change (if m+a.val < m then _ else (if n+b.val < n then _ else _))=_
+      rw [if_neg (by omega : ¬m+a.val < m),if_neg (by omega : ¬n+b.val < n)]
+      change g.cell d (n+b.val-n) (m+a.val-m)=g.cell d b.val a.val
+      simp
+
+def completed {D : Type} (g : Grid D) := grown (grown (grown g))
+
+theorem completed_table {D : Type} (g : Grid D) (d : D) :
+    (completed g).table d=Completion.number (g.table d) := by
+  unfold completed
+  rw [grow_table,grow_table,grow_table]
+  rfl
+
+end PathExtension.RectGrid
+
+
 /-- Once machine hardness for the explicit source and the cost of postcomposition are
 provided, the checked finite reduction satisfies every field of the original hardness child. -/
 theorem PathExtension.lift_source
